@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +73,18 @@ class ProfileSwitchTest {
 
     private fun BoardViewModel.tapFirstWord() {
         onCellClick(checkNotNull(state().board).grid.flatten().filterNotNull().first { it.linkedBoardId == null })
+    }
+
+    @Test
+    fun `switching profiles closes the keyboard`() = runTest(dispatcher) {
+        val anna = createAnna()
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        assertTrue(viewModel.state().isKeyboardOpen)
+
+        repository.switchProfile(anna)
+
+        assertFalse(viewModel.state().isKeyboardOpen)
     }
 
     @Test

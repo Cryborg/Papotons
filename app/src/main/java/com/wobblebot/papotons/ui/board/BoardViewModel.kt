@@ -18,6 +18,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.WordCategory
@@ -125,6 +126,12 @@ class BoardViewModel @Inject constructor(
      */
     private val verbForms = MutableStateFlow<VerbFormsPage?>(null)
 
+    /**
+     * The child's keyboard, in place of the grid, with the word being typed; `null`: closed. Never in
+     * [savedState] either, like the forms page: the word typed goes with it, even with the process.
+     */
+    private val keyboard = MutableStateFlow<KeyboardInput?>(null)
+
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
     private var conjugationTable = ConjugationTable.EMPTY
 
@@ -207,7 +214,9 @@ class BoardViewModel @Inject constructor(
                 editor = secondary.editor,
                 pictogramSearch = secondary.pictogramSearch,
             )
-        }.combine(verbForms) { state, page -> state.copy(verbForms = page) }
+        }.combine(combine(verbForms, keyboard, ::Pair)) { state, (page, typing) ->
+            state.copy(verbForms = page, keyboard = typing)
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
 
     /** L'ouverture du premier écran en cours, pour ne pas la lancer deux fois. */
@@ -242,7 +251,7 @@ class BoardViewModel @Inject constructor(
             // La page vaut pour la grille d'où elle a été ouverte : toute pile changée la referme
             // (grille affichée disparue, grilles remplacées).
             navigation.drop(1).collect {
-                verbForms.value = null
+                closePages()
                 // L'échec d'un déplacement parle de la grille quittée.
                 hasMoveFailed.value = false
             }
@@ -271,12 +280,12 @@ class BoardViewModel @Inject constructor(
 
     /**
      * Appui long sur un verbe (jamais un dossier, jamais en édition) : la page de ses formes. Un verbe
-     * hors de la table parle comme un appui simple. Seul un appui parti pendant le chargement d'une
-     * autre grille reste sans effet, comme pour un dossier.
+     * hors de la table parle comme un appui simple. Un appui parti pendant le chargement d'une autre
+     * grille, ou juste avant l'ouverture du clavier, reste sans effet.
      */
     fun onCellLongClick(cell: Cell) {
         // Comme un dossier : un appui parti pendant qu'une autre grille se charge ne vise plus rien.
-        if (isEditing.value || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
+        if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
         val forms = if (cell.category == WordCategory.VERB) conjugationTable.formsOf(cell.spoken) else null
         if (forms == null) {
             // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
@@ -296,6 +305,28 @@ class BoardViewModel @Inject constructor(
         say(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated))
     }
 
+    /** The keyboard button opens the keyboard in place of the grid, closing the forms page, or closes it. Never in editing. */
+    fun onKeyboardClick() {
+        if (isEditing.value) return
+        verbForms.value = null
+        keyboard.update { typing -> if (typing == null) KeyboardInput() else null }
+    }
+
+    /**
+     * A key of the keyboard, as a change of the word: two keys before the page shows the first both
+     * apply. One arriving after it closed is dropped.
+     */
+    fun onKeyboardInput(change: (KeyboardInput) -> KeyboardInput) {
+        keyboard.update { typing -> typing?.let(change) }
+    }
+
+    /** The word typed enters the sentence like a word of the grid, without a picture or a category. */
+    fun onTypedWord(closesKeyboard: Boolean) {
+        val word = keyboard.value?.word ?: return
+        keyboard.value = if (closesKeyboard) null else KeyboardInput()
+        say(SentenceWord(word, category = null, picture = null))
+    }
+
     private fun say(word: SentenceWord) {
         speaker.speak(word.label, interrupt = false)
         // Au moment de parler : certaines coupures (« Ne pas déranger ») ne se signalent pas.
@@ -304,22 +335,22 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onBack() {
-        // La page des formes se referme d'abord, comme un dossier : la grille d'en dessous ne bouge pas.
-        if (verbForms.value != null) {
-            verbForms.value = null
+        // The forms page or the keyboard closes first, like a folder: the grid below does not move.
+        if (verbForms.value != null || keyboard.value != null) {
+            closePages()
             return
         }
         navigation.update { stack -> if (stack.size > 1 && isShowingTopOf(stack)) stack.removingAt(stack.lastIndex) else stack }
     }
 
     fun onHome() {
-        verbForms.value = null
+        closePages()
         navigation.update { stack -> if (stack.size > 1) persistentListOf(stack.first()) else stack }
     }
 
     /** Un onglet : l'écran [boardId] s'ouvre à sa racine, la phrase reste. */
     fun onScreenChosen(boardId: Long) {
-        verbForms.value = null
+        closePages()
         navigation.update { stack -> if (stack.isEmpty() || stack == persistentListOf(boardId)) stack else persistentListOf(boardId) }
     }
 
@@ -349,7 +380,7 @@ class BoardViewModel @Inject constructor(
             hasMoveFailed.value = false
         }
         settingsPage.value = null
-        verbForms.value = null
+        closePages()
         isEditing.value = true
     }
 
@@ -401,7 +432,7 @@ class BoardViewModel @Inject constructor(
         cellEditing.close()
         hasMoveFailed.value = false
         // Pas seulement le collecteur de pile : une pile qui revient à la même valeur ([1], [], [1]) peut lui échapper.
-        verbForms.value = null
+        closePages()
         cellEditing.onSearchClose()
         viewModelScope.launch {
             homeOpening?.join()
@@ -521,6 +552,12 @@ class BoardViewModel @Inject constructor(
         mediaVolume.release()
     }
 
+    /** The forms page and the keyboard, shown in place of the grid: the grid comes back. */
+    private fun closePages() {
+        verbForms.value = null
+        keyboard.value = null
+    }
+
     private fun isShowingTopOf(stack: PersistentList<Long>): Boolean = uiState.value.board?.id == stack.lastOrNull()
 
     /** [savedStack] : la pile d'avant la mort du processus, à la création seulement. */
@@ -589,7 +626,7 @@ class BoardViewModel @Inject constructor(
             // base et lève l'alerte si c'est une perte.
             if (stack.size == 1) reopenHome()
             // L'accueil réinséré garde son id : la pile ne change pas et le collecteur ne verrait rien.
-            verbForms.value = null
+            closePages()
             return null
         }
         board.cells.filterNot { it.isInside(board.rowCount, board.columnCount) }.forEach { cell ->

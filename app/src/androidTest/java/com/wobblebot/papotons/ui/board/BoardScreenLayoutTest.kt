@@ -30,14 +30,19 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.domain.KeyboardInput
+import com.wobblebot.papotons.domain.KeyboardLayout
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.WordCategory
@@ -746,6 +753,112 @@ class BoardScreenLayoutTest {
         assertEquals(0, settingsClicks)
     }
 
+    /** The keyboard takes the place of the grid, the bar keeps its thickness: closed again, no cell has moved. */
+    @Test
+    fun openingAndClosingTheKeyboardMovesNoCell() {
+        var state by mutableStateOf(homeState)
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = "Léo") } }
+        val original = cellBounds("Manger")
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertIsDisplayed()
+
+        state = homeState.copy(keyboard = KeyboardInput())
+        composeRule.onNodeWithTag(KEYBOARD_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Manger").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_close)).assertIsDisplayed()
+
+        state = homeState
+        assertEquals(original, cellBounds("Manger"))
+    }
+
+    @Test
+    fun theKeyboardButtonIsHiddenWhileEditing() {
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState.copy(isEditing = true), actions = noActions) } }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertDoesNotExist()
+    }
+
+    /** A phone, font doubled, as many long screen names as fit: the button stays whole, away from the first tab. */
+    @Test
+    fun theKeyboardButtonKeepsAwayFromTheScreenTabs() {
+        val screens = (0 until MANY_SCREENS).map { Screen(1000L + it, "Écran au nom très long $it", BoardSize.STANDARD) }.toImmutableList()
+        val state = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT_SCALE)) {
+                    PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = "Marie-Charlotte Dupont-Lefèvre") }
+                }
+            }
+        }
+
+        val button = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).getBoundsInRoot()
+        val row = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
+
+        assertTrue("button is ${button.width} wide", button.width >= CHILD_BUTTON_MIN_WIDTH)
+        assertTrue("button ends at ${button.right}, tabs start at ${row.left}", row.left - button.right >= TARGET_SPACING)
+    }
+
+    /** Letters, a long press for the accent, then validate: the word reaches the sentence once, whole. */
+    @Test
+    fun aWordTypedWithAnAccentReachesTheSentence() {
+        val words = mutableListOf<Pair<String, Boolean>>()
+        val switches = mutableListOf<KeyboardLayout>()
+        setKeyboardContent(words) { it.copy(onSwitchKeyboardLayout = { layout -> switches += layout }) }
+        val validate = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_validate))
+        validate.assertIsNotEnabled()
+
+        for (letter in "caf") composeRule.onNodeWithContentDescription(letter.toString()).performClick()
+        composeRule.onNodeWithContentDescription("e").performTouchInput { longClick() }
+        // The variants row starts with an « e » too: the letter pressed is the one that says so.
+        composeRule.onAllNodesWithContentDescription("e").filterToOne(hasStateDescription(context.getString(R.string.keyboard_accents_shown))).assertExists()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_e_acute)).performClick()
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_word_description, "café")).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_switch_to_alphabetical_description)).performClick()
+        assertEquals(listOf(KeyboardLayout.AZERTY), switches)
+        validate.performClick()
+
+        assertEquals(listOf("café" to true), words)
+        composeRule.onNodeWithTag(KEYBOARD_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun spaceSendsTheWordKeepsTheKeyboardAndEmptiesTheInput() {
+        val words = mutableListOf<Pair<String, Boolean>>()
+        setKeyboardContent(words)
+        val space = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_space_description))
+        val delete = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_delete_letter))
+        fun assertWord(text: String) = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_word_description, text)).assertIsDisplayed()
+
+        for (key in "cat") composeRule.onNodeWithContentDescription(key.toString()).performClick()
+        delete.performClick()
+        assertWord("ca")
+        composeRule.onNodeWithContentDescription("e").performTouchInput { longClick() }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_close_accents)).performClick()
+        composeRule.onNodeWithContentDescription("1").assertIsDisplayed()
+        delete.performClick()
+        space.performClick()
+
+        assertEquals(listOf("ca" to false), words)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_word_empty)).assertIsDisplayed()
+        space.assertIsNotEnabled()
+        delete.assertIsNotEnabled()
+        composeRule.onNodeWithTag(KEYBOARD_TEST_TAG).assertIsDisplayed()
+    }
+
+    /** The board with its keyboard open, standing in for the view model: the sent words land in [words]. */
+    private fun setKeyboardContent(words: MutableList<Pair<String, Boolean>>, extraActions: (BoardActions) -> BoardActions = { it }) {
+        var state by mutableStateOf(homeState.copy(keyboard = KeyboardInput()))
+        val actions = noActions.copy(
+            onKeyboardInput = { change -> state = state.copy(keyboard = state.keyboard?.let(change)) },
+            onTypedWord = { closes ->
+                state.keyboard?.word?.let { words += it to closes }
+                state = state.copy(keyboard = if (closes) null else KeyboardInput())
+            },
+        )
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = extraActions(actions)) } }
+    }
+
     /**
      * La barre de navigation masquée revient par-dessus (glissement, modale, clavier) : son encart ne
      * déplace aucune case. En écran partagé, Android ne la masque pas : sa place est réservée.
@@ -801,5 +914,7 @@ class BoardScreenLayoutTest {
         composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState.copy(board = null), actions = noActions) } }
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).assertIsDisplayed()
+        // Opened now, the first board would close it at once.
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertDoesNotExist()
     }
 }

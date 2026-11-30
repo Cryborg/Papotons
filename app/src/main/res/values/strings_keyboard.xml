@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bouton de la barre du bas qui ouvre ou ferme le clavier de l'enfant. -->
+    <string name="keyboard_open">Ouvrir le clavier</string>
+    <string name="keyboard_close">Fermer le clavier</string>
+    <!-- Titre de volet pour TalkBack, non affiché. -->
+    <string name="keyboard_page_title">Clavier</string>
+    <!-- Le mot en cours de saisie, lu par TalkBack. -->
+    <string name="keyboard_word_description">Mot en cours : %1$s</string>
+    <string name="keyboard_word_empty">Mot en cours : vide</string>
+    <!-- Touches d'action. L'étiquette de la bascule nomme la disposition qu'elle ouvre. -->
+    <string name="keyboard_switch_to_alphabetical">ABC</string>
+    <string name="keyboard_switch_to_alphabetical_description">Passer en ABC, ordre alphabétique</string>
+    <string name="keyboard_switch_to_azerty">AZERTY</string>
+    <string name="keyboard_switch_to_azerty_description">Passer en AZERTY</string>
+    <string name="keyboard_space">espace</string>
+    <string name="keyboard_space_description">Espace</string>
+    <string name="keyboard_delete_letter">Effacer une lettre</string>
+    <string name="keyboard_validate">Valider le mot</string>
+    <string name="keyboard_close_accents">Fermer les accents</string>
+    <!-- Action d'appui long sur une lettre qui a des accents (TalkBack, contacteur). -->
+    <string name="keyboard_accents_action">voir les accents</string>
+    <!-- État de la lettre dont les accents remplacent les chiffres, lu par TalkBack. -->
+    <string name="keyboard_accents_shown">accents affichés au-dessus</string>
+    <!-- Noms lus par TalkBack : la voix lit pareil « è » et « ê », ou « à » et « a ». -->
+    <string name="keyboard_apostrophe">apostrophe</string>
+    <string name="keyboard_hyphen">trait d\'union</string>
+    <string name="keyboard_a_grave">a accent grave</string>
+    <string name="keyboard_a_circumflex">a accent circonflexe</string>
+    <string name="keyboard_ae_ligature">e dans l\'a</string>
+    <string name="keyboard_c_cedilla">c cédille</string>
+    <string name="keyboard_e_acute">e accent aigu</string>
+    <string name="keyboard_e_grave">e accent grave</string>
+    <string name="keyboard_e_circumflex">e accent circonflexe</string>
+    <string name="keyboard_e_diaeresis">e tréma</string>
+    <string name="keyboard_i_circumflex">i accent circonflexe</string>
+    <string name="keyboard_i_diaeresis">i tréma</string>
+    <string name="keyboard_o_circumflex">o accent circonflexe</string>
+    <string name="keyboard_oe_ligature">e dans l\'o</string>
+    <string name="keyboard_u_grave">u accent grave</string>
+    <string name="keyboard_u_circumflex">u accent circonflexe</string>
+    <string name="keyboard_u_diaeresis">u tréma</string>
+    <string name="keyboard_y_diaeresis">y tréma</string>
+</resources>
