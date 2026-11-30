@@ -3,6 +3,8 @@ package com.wobblebot.papotons.print
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,5 +47,27 @@ class PrintedPageTest {
         val box = Rect(Offset(10f, 20f), Size(100f, 100f))
         assertEquals(Rect(Offset(10f, 45f), Size(100f, 50f)), fitCentered(box, Size(200f, 100f)))
         assertEquals(Rect(Offset(35f, 20f), Size(50f, 100f)), fitCentered(box, Size(30f, 60f)))
+    }
+
+    @Test
+    fun `the shared page is A4, turned like the grid`() {
+        assertEquals(IntSize(842, 595), sharedPageSize(rowCount = 3, columnCount = 4))
+        assertEquals(IntSize(595, 842), sharedPageSize(rowCount = 4, columnCount = 3))
+    }
+
+    /** Asymmetric time (month 11, day 30, 14 h 05 min 09 s): a swapped field shows. */
+    @Test
+    fun `each shared file has the board's name and the time, without characters a file system refuses`() {
+        val time = LocalDateTime.of(2026, 11, 30, 14, 5, 9)
+        assertEquals("Papotons Maison 2026-11-30 14h05 09s.pdf", sharedPdfFileName("Papotons Maison", time))
+        assertEquals("Papotons Moi toi 2026-11-30 14h05 09s.pdf", sharedPdfFileName("Papotons Moi/toi", time))
+        assertEquals("Papotons a b 2026-11-30 14h05 09s.pdf", sharedPdfFileName("Papotons a:*?\"<>|\\b", time))
+    }
+
+    @Test
+    fun `a very long board name is cut, never the time`() {
+        val name = sharedPdfFileName("Papotons " + "x".repeat(200), LocalDateTime.of(2026, 11, 30, 14, 5, 9))
+        assertTrue(name.endsWith(" 2026-11-30 14h05 09s.pdf"))
+        assertTrue(name.length < 120)
     }
 }

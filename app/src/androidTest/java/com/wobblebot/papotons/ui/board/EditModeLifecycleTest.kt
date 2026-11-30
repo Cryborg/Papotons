@@ -12,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private const val CAREGIVER_ID = 2L
+
 /**
  * La tablette rendue à l'enfant n'est jamais en édition ni dans les Réglages : un vrai départ de
  * l'appli les ferme, une rotation (recréation de l'activité) les garde. Sur l'émulateur seulement : l'appli réelle se lance.
@@ -30,18 +32,29 @@ class EditModeLifecycleTest {
         return boardViewModel().uiState.value.isEditing
     }
 
+    private fun ActivityScenario<MainActivity>.isCaregiverMode(): Boolean {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        return boardViewModel().uiState.value.isCaregiverMode
+    }
+
     @Test
-    fun leavingTheAppEndsTheEditButARotationKeepsIt() {
+    fun leavingTheAppEndsTheEditAndTheCaregiverModeButARotationKeepsThem() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { ViewModelProvider(it)[BoardViewModel::class.java].onStartEditing() }
+            scenario.onActivity {
+                val viewModel = ViewModelProvider(it)[BoardViewModel::class.java]
+                viewModel.onCaregiverSignedIn(CAREGIVER_ID)
+                viewModel.onStartEditing()
+            }
             assertTrue(scenario.isEditing())
 
             scenario.recreate()
             assertTrue("a rotation must keep the edit mode", scenario.isEditing())
+            assertTrue("a rotation must keep the caregiver mode", scenario.isCaregiverMode())
 
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
             assertFalse("leaving the app must end the edit mode", scenario.isEditing())
+            assertFalse("leaving the app must end the caregiver mode", scenario.isCaregiverMode())
         }
     }
 
@@ -53,7 +66,11 @@ class EditModeLifecycleTest {
     @Test
     fun leavingTheAppClosesTheSettingsButARotationKeepsThem() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { ViewModelProvider(it)[BoardViewModel::class.java].onOpenSettings() }
+            scenario.onActivity {
+                val viewModel = ViewModelProvider(it)[BoardViewModel::class.java]
+                viewModel.onCaregiverSignedIn(CAREGIVER_ID)
+                viewModel.onSettingsRequested()
+            }
             assertTrue(scenario.isSettingsOpen())
 
             scenario.recreate()
@@ -70,6 +87,7 @@ class EditModeLifecycleTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity {
                 val viewModel = ViewModelProvider(it)[BoardViewModel::class.java]
+                viewModel.onCaregiverSignedIn(CAREGIVER_ID)
                 viewModel.onStartEditing()
                 viewModel.onOverlayPermissionRequested()
             }

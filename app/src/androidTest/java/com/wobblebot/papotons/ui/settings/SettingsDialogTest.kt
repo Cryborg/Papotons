@@ -111,6 +111,9 @@ class SettingsDialogTest {
                         preferencesReset = PreferencesReset.None
                     },
                     onClose = { closedCount++ },
+                    onShare = {},
+                    onPrint = {},
+                    onSignOut = {},
                 )
             }
         }

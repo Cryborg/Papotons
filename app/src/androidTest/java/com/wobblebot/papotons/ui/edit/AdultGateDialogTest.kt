@@ -43,17 +43,22 @@ class AdultGateDialogTest {
     private val verified = mutableListOf<Pair<Long, String>>()
     private val recovered = mutableListOf<Pair<Long, String>>()
     private var passedCount = 0
+    private val passedCaregivers = mutableListOf<Long?>()
     private var closedCount = 0
 
-    private fun show(caregivers: List<Caregiver>?, isRightCode: Boolean = true, canWriteRecovered: Boolean = true) {
+    private fun show(caregivers: List<Caregiver>?, isRightCode: Boolean = true, canWriteRecovered: Boolean = true, preselectedId: Long? = null) {
         composeRule.setContent {
             PapotonsTheme {
                 AdultGateDialog(
                     state = CaregiversUiState(caregivers?.let { persistentListOf(*it.toTypedArray()) }),
                     onVerify = { id, code -> verified += id to code; isRightCode },
                     onRecover = { id, code -> recovered += id to code; canWriteRecovered },
-                    onPassed = { passedCount++ },
+                    onPassed = {
+                        passedCount++
+                        passedCaregivers += it
+                    },
                     onClose = { closedCount++ },
+                    preselectedCaregiverId = preselectedId,
                 )
             }
         }
@@ -107,6 +112,23 @@ class AdultGateDialogTest {
 
         composeRule.waitUntil { passedCount == 1 }
         assertEquals(listOf(paul.id to "Lune 7!"), verified)
+        assertEquals(listOf<Long?>(paul.id), passedCaregivers)
+    }
+
+    /** Touché dans la liste des personnes : son code seul, sans la liste, le champ prêt à la saisie. */
+    @Test
+    fun aCaregiverChosenInThePeopleListIsTheOnlyOneAsked() {
+        show(listOf(marie, paul), preselectedId = paul.id)
+
+        composeRule.onNodeWithText(string(R.string.caregiver_gate_title_named, "Paul")).assertExists()
+        composeRule.onNodeWithText("Marie").assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).assertIsFocused()
+        typeCode("Lune 7!")
+        confirm()
+
+        composeRule.waitUntil { passedCount == 1 }
+        assertEquals(listOf(paul.id to "Lune 7!"), verified)
+        assertEquals(listOf<Long?>(paul.id), passedCaregivers)
     }
 
     /** Rien n'aide à deviner : ni la longueur dans un texte, ni « Valider » qui attendrait un nombre de caractères. */

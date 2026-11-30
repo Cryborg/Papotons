@@ -370,22 +370,30 @@ class BoardScreenLayoutTest {
         assertEquals((cell.top + cell.bottom).value / 2, (label.top + label.bottom).value / 2, CENTER_TOLERANCE_DP)
     }
 
+    /**
+     * Le prénom est un bouton, qui dit le mode et ouvre la liste des personnes ; passer en mode
+     * accompagnant ne déplace aucune case (invariant 3), et la barre n'a plus d'icône Imprimer.
+     */
     @Test
-    fun onlyEditingPrintsAndItPrintsTheDisplayedBoard() {
-        val printed = mutableListOf<DisplayedBoard>()
+    fun theFirstNameOpensThePeopleListAndTellsTheModeWithoutMovingACell() {
+        var profileClicks = 0
         var state by mutableStateOf(homeState)
-        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onPrint = { printed += it })) } }
-        val print = context.getString(R.string.print_open)
+        composeRule.setContent {
+            PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onProfileClick = { profileClicks++ }), profileName = "Léo") }
+        }
+        val original = cellBounds("je")
+        val name = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, "Léo"))
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_off)))
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 
-        // Out of editing, the child's screen has no way to print.
-        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
-        // Nothing to print while the grid loads.
-        state = homeState.copy(isEditing = true, board = null)
-        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
-        state = homeState.copy(isEditing = true)
-        composeRule.onNodeWithContentDescription(print).performClick()
+        name.performClick()
+        assertEquals(1, profileClicks)
+        state = homeState.copy(caregiverSession = CaregiverSession(caregiverId = 2))
 
-        assertEquals(listOf(state.board), printed)
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_on)))
+        assertEquals(original, cellBounds("je"))
+        state = homeState.copy(caregiverSession = CaregiverSession(caregiverId = 2), isEditing = true)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.print_open)).assertDoesNotExist()
     }
 
     @Test

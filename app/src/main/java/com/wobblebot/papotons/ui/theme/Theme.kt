@@ -55,6 +55,11 @@ private val QuestionBackground = Color(0xFFE2D3F5)
 private val NegationBackground = Color(0xFFF7C4BF)
 private val LittleWordBackground = Color(0xFFECEFF2)
 
+// Barre du bas en mode accompagnant : fixes, hors du schéma clair ou sombre, car elles signalent le
+// mode et non le thème. Contenu à 4,5:1 au moins, contours des onglets à 3:1 (ThemeColorsTest).
+val CaregiverModeBackground = Color(0xFFFFC94D)
+val CaregiverModeContent = Color(0xFF2E2100)
+
 /** Fond d'une case selon la catégorie de son mot (lu aussi par tools/arasaac pour sa planche). */
 fun wordCategoryBackground(category: WordCategory): Color = when (category) {
     WordCategory.PEOPLE -> PeopleBackground

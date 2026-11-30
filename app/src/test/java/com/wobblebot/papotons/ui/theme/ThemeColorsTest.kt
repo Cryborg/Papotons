@@ -48,4 +48,12 @@ class ThemeColorsTest {
             assertTrue("$category: ${contrast(scheme.outline, background)}", contrast(scheme.outline, background) >= MIN_BORDER_CONTRAST)
         }
     }
+
+    @Test
+    fun `the caregiver mode bar stays readable and its tabs stay visible`() {
+        assertTrue(contrast(CaregiverModeContent, CaregiverModeBackground) >= MIN_TEXT_CONTRAST)
+        for (edge in listOf(scheme.outline, scheme.primary)) {
+            assertTrue("$edge", contrast(edge, CaregiverModeBackground) >= MIN_BORDER_CONTRAST)
+        }
+    }
 }

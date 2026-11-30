@@ -1,6 +1,14 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.stateDescription
+import com.wobblebot.papotons.ui.theme.CaregiverModeBackground
+import com.wobblebot.papotons.ui.theme.CaregiverModeContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Surface
@@ -51,10 +59,12 @@ private val NAME_ICON_SPACING = 6.dp
 
 /**
  * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
- * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), précédé, hors édition et une fois
- * la grille chargée, du bouton Clavier de l'enfant, loin des boutons des adultes, et en édition du
- * bouton Imprimer ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le
+ * ouvert, qui ouvre la liste des personnes (changer d'utilisateur, passer en mode accompagnant ou le
+ * quitter), précédé, hors édition et une fois la grille chargée, du bouton Clavier de l'enfant, loin
+ * des boutons des adultes ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le
  * bouton Bureau et la roue dentée, toujours entiers.
+ * En mode accompagnant, elle passe à l'ambre et la personne devient une clé : l'adulte voit qu'il
+ * ne doit pas rendre la tablette ainsi.
  * Les écrans sont centrés sur la barre, quelle que soit la longueur du prénom : ils prennent au plus
  * la largeur que laissent les deux côtés à part égale, le prénom se coupe pour leur laisser la place.
  * Elle ne réserve pas la place de la barre de navigation du système, masquée : quand celle-ci revient
@@ -64,12 +74,12 @@ private val NAME_ICON_SPACING = 6.dp
 @Composable
 fun BoardAdultBar(
     profileName: String?,
+    isCaregiverMode: Boolean,
+    onProfileClick: () -> Unit,
     /** Le bouton Bureau passe par le contrôle des adultes : grisé, mais toujours touchable. */
     isLeaveGated: Boolean,
     onLeaveClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    /** The print button shows only when set: in editing, behind the adults' gate. */
-    onPrintClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Les écrans de l'utilisateur ; affichés à partir de deux. */
     screens: ImmutableList<Screen>,
@@ -80,29 +90,25 @@ fun BoardAdultBar(
     onKeyboardClick: (() -> Unit)? = null,
     isKeyboardOpen: Boolean = false,
 ) {
+    val contentColor = if (isCaregiverMode) CaregiverModeContent else MaterialTheme.colorScheme.onSurfaceVariant
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (isCaregiverMode) CaregiverModeBackground else MaterialTheme.colorScheme.surfaceVariant)
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .height(ADULT_BAR_THICKNESS),
         content = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING)) {
                 if (onKeyboardClick != null) KeyboardButton(isKeyboardOpen, onKeyboardClick)
-                if (onPrintClick != null) {
-                    IconButton(onClick = onPrintClick) {
-                        Icon(painterResource(R.drawable.ic_print), stringResource(R.string.print_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                // Cut first: the keyboard and print buttons stay whole.
-                ProfileName(profileName, Modifier.weight(1f, fill = false))
+                // Cut first: the keyboard button stays whole.
+                ProfileName(profileName, isCaregiverMode, contentColor, onProfileClick, Modifier.weight(1f, fill = false))
             }
             if (screens.size > 1 && selectedScreenId != null) {
                 ScreenTabs(screens = screens, selectedId = selectedScreenId, onChosen = onScreenChosen)
             } else {
                 Box {}
             }
-            AdultButtons(isLeaveGated, onLeaveClick, onSettingsClick)
+            AdultButtons(isLeaveGated, contentColor, onLeaveClick, onSettingsClick)
         },
     ) { measurables, constraints ->
         val (nameMeasurable, screensMeasurable, buttonsMeasurable) = measurables
@@ -129,19 +135,41 @@ fun BoardAdultBar(
     }
 }
 
-/** Un seul arrêt pour TalkBack, avec son contexte : « Utilisateur ouvert : Léo ». */
+/**
+ * Un seul arrêt pour TalkBack, avec son contexte, son mode et son action : « Utilisateur ouvert : Léo,
+ * Mode utilisateur, bouton ». Région vivante : un changement de mode ou d'utilisateur s'annonce.
+ */
 @Composable
-private fun ProfileName(profileName: String?, modifier: Modifier = Modifier) {
+private fun ProfileName(
+    profileName: String?,
+    isCaregiverMode: Boolean,
+    contentColor: Color,
+    onProfileClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val nameDescription = profileName?.let { stringResource(R.string.adult_bar_profile_description, it) }
+    val mode = stringResource(if (isCaregiverMode) R.string.caregiver_mode_on else R.string.caregiver_mode_off)
+    val actionLabel = stringResource(if (isCaregiverMode) R.string.adult_bar_profile_caregiver_mode_action else R.string.adult_bar_profile_action)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.clearAndSetSemantics { if (nameDescription != null) contentDescription = nameDescription },
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(enabled = profileName != null, onClickLabel = actionLabel, role = Role.Button, onClick = onProfileClick)
+            .clearAndSetSemantics {
+                if (nameDescription != null) {
+                    contentDescription = nameDescription
+                    stateDescription = mode
+                    liveRegion = LiveRegionMode.Polite
+                    role = Role.Button
+                    onClick(label = actionLabel) { onProfileClick(); true }
+                }
+            },
     ) {
         if (profileName != null) {
             Icon(
-                painter = painterResource(R.drawable.ic_person),
+                painter = painterResource(if (isCaregiverMode) R.drawable.ic_key else R.drawable.ic_person),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = contentColor,
                 modifier = Modifier.size(NAME_ICON_SIZE),
             )
             Spacer(modifier = Modifier.width(NAME_ICON_SPACING))
@@ -149,7 +177,7 @@ private fun ProfileName(profileName: String?, modifier: Modifier = Modifier) {
             Text(
                 text = profileName,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -158,18 +186,18 @@ private fun ProfileName(profileName: String?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AdultButtons(isLeaveGated: Boolean, onLeaveClick: () -> Unit, onSettingsClick: () -> Unit) {
+private fun AdultButtons(isLeaveGated: Boolean, contentColor: Color, onLeaveClick: () -> Unit, onSettingsClick: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onLeaveClick) {
             Icon(
                 painter = painterResource(R.drawable.ic_exit_to_app),
                 contentDescription = stringResource(if (isLeaveGated) R.string.adult_bar_leave_gated else R.string.adult_bar_leave),
                 // Grisé sans passer sous 3:1 : la protection se voit, l'icône reste lisible pour l'adulte.
-                tint = if (isLeaveGated) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isLeaveGated) MaterialTheme.colorScheme.outlineVariant else contentColor,
             )
         }
         IconButton(onClick = onSettingsClick) {
-            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_open), tint = contentColor)
         }
     }
 }

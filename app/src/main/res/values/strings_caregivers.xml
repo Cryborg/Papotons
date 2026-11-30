@@ -3,6 +3,8 @@
     <!-- Contrôle des accompagnants : remplace le calcul dès qu'un accompagnant existe. -->
     <string name="caregiver_gate_title">Réservé aux accompagnants</string>
     <string name="caregiver_gate_who">Qui êtes-vous ?</string>
+    <!-- Contrôle d'un accompagnant touché dans la liste des personnes ; %1$s : son prénom. -->
+    <string name="caregiver_gate_title_named">Code de %1$s</string>
     <string name="caregiver_gate_confirm">Valider</string>
     <string name="caregiver_gate_cancel">Annuler</string>
     <string name="caregiver_gate_wrong">Code incorrect</string>
@@ -16,8 +18,8 @@
 
     <!-- Réglages, section Accompagnants. -->
     <string name="settings_caregivers">Accompagnants</string>
-    <string name="settings_caregivers_none">Sans accompagnant, les Réglages ne sont protégés que par un calcul. Ajoutez-en un pour les protéger par un code.</string>
-    <string name="settings_caregivers_explanation">Chaque accompagnant ouvre les Réglages avec son code. Tous ont les mêmes droits.</string>
+    <string name="settings_caregivers_none">Sans accompagnant, le mode accompagnant n\'est protégé que par un calcul. Ajoutez-en un pour le protéger par un code.</string>
+    <string name="settings_caregivers_explanation">Chaque accompagnant passe en mode accompagnant avec son code : Réglages, modification des grilles, sortie de Papotons. Tous ont les mêmes droits.</string>
     <string name="caregiver_add">Ajouter un accompagnant</string>
     <string name="caregiver_edit">Modifier</string>
     <!-- %1$s : la date du changement. -->
@@ -40,8 +42,32 @@
     <string name="caregiver_cancel">Annuler</string>
     <string name="caregiver_delete">Supprimer</string>
     <string name="caregiver_delete_confirm_title">Supprimer %1$s ?</string>
-    <string name="caregiver_delete_confirm_text">Son code n\'ouvrira plus les Réglages.</string>
-    <string name="caregiver_delete_last_confirm_text">C\'est le dernier accompagnant : les Réglages ne seront plus protégés que par un calcul.</string>
+    <string name="caregiver_delete_confirm_text">Son code n\'ouvrira plus le mode accompagnant.</string>
+    <string name="caregiver_delete_last_confirm_text">C\'est le dernier accompagnant : le mode accompagnant ne sera plus protégé que par un calcul.</string>
     <string name="caregiver_not_saved">L\'accompagnant n\'a pas pu être enregistré. Réessayez.</string>
     <string name="caregiver_not_deleted">L\'accompagnant n\'a pas pu être supprimé. Réessayez.</string>
+
+    <!-- Liste des personnes, ouverte par le prénom de la barre du bas. -->
+    <string name="people_title">Qui utilise Papotons ?</string>
+    <string name="people_users">Utilisateurs</string>
+    <string name="people_caregivers">Accompagnants</string>
+    <string name="people_user_mode_explanation">Le mode accompagnant ouvre les Réglages, la modification des grilles et la sortie de Papotons. Touchez votre prénom, puis donnez votre code.</string>
+    <string name="people_caregiver_mode_explanation">Touchez un utilisateur pour ouvrir ses grilles. Pensez à quitter le mode accompagnant avant de rendre la tablette.</string>
+    <string name="people_no_caregiver">Aucun accompagnant : un calcul protège le mode accompagnant. Ajoutez-en un dans Réglages, Accompagnants, pour le protéger par un code.</string>
+    <string name="people_sign_in_by_calculation">Passer en mode accompagnant</string>
+    <!-- Repère de l'accompagnant qui a ouvert le mode avec son code. -->
+    <string name="people_signed_in">Mode ouvert avec son code</string>
+    <string name="caregiver_mode_sign_out">Quitter le mode accompagnant</string>
+    <string name="people_close">Fermer</string>
+
+    <!-- Barre du bas, lus par TalkBack. -->
+    <string name="adult_bar_profile_action">Changer d\'utilisateur ou passer en mode accompagnant</string>
+    <string name="adult_bar_profile_caregiver_mode_action">Changer d\'utilisateur ou quitter le mode accompagnant</string>
+    <!-- État du prénom de la barre du bas, annoncé aussi au changement de mode. -->
+    <string name="caregiver_mode_on">Mode accompagnant</string>
+    <string name="caregiver_mode_off">Mode utilisateur</string>
+
+    <!-- Réglages, carte du mode accompagnant ; %1$s : le prénom de l'accompagnant. -->
+    <string name="settings_caregiver_mode_by">Ouvert par %1$s</string>
+    <string name="settings_caregiver_mode_by_calculation">Ouvert par le calcul</string>
 </resources>

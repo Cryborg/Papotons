@@ -48,7 +48,8 @@
             </intent-filter>
         </activity>
         <!-- La prise de vue d'une carte personnalisée : l'appli photo du système écrit ce seul
-             fichier du cache. Aucune permission CAMERA (le manifeste n'en déclare pas). -->
+             fichier du cache. Aucune permission CAMERA (le manifeste n'en déclare pas). Sert aussi
+             au partage d'une grille en PDF, lu par l'appli que choisit l'adulte. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photos"

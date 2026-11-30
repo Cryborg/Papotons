@@ -28,9 +28,9 @@ private const val TAG = "ExitLock"
 
 /**
  * Le bouton Bureau passe par le contrôle des adultes : option cochée, ou pas encore lue (jamais de
- * sortie libre par défaut). En édition, l'adulte est déjà passé par le contrôle, comme pour la roue.
+ * sortie libre par défaut). En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour la roue.
  */
-fun needsGateToLeave(isExitLocked: Boolean?, isEditing: Boolean): Boolean = !isEditing && isExitLocked != false
+fun needsGateToLeave(isExitLocked: Boolean?, isCaregiverMode: Boolean): Boolean = !isCaregiverMode && isExitLocked != false
 
 /**
  * Demande l'épinglage tant que l'utilisateur ouvert est protégé, s'il n'est pas déjà épinglé et pas encore
