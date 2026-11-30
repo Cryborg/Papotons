@@ -71,6 +71,16 @@
     <string name="editor_failed_conflict">Cette place vient d\'être prise, ou la case n\'existe plus. Fermez et réessayez.</string>
     <string name="editor_delete_word_confirm">Supprimer « %1$s » ?</string>
     <string name="editor_delete_folder_confirm">Supprimer le dossier « %1$s » ? Le dossier et tout ce qu\'il contient seront supprimés.</string>
+    <string name="editor_delete_shared_folder_confirm">Supprimer le dossier « %1$s » d\'ici ? Il reste ailleurs, avec tout ce qu\'il contient.</string>
+    <!-- Un dossier existant posé sur un autre emplacement : le même, pas une copie. -->
+    <string name="editor_folder_which">Quel dossier ?</string>
+    <string name="editor_folder_new">Un nouveau dossier</string>
+    <!-- Nom du dossier, puis les écrans d'où on l'atteint. -->
+    <string name="editor_folder_existing">%1$s (%2$s)</string>
+    <!-- Nom du dossier, écrans d'où on l'atteint, puis ses lignes et colonnes : il n'a pas la taille de l'écran affiché. -->
+    <string name="editor_folder_existing_other_size">%1$s (%2$s, %3$d × %4$d)</string>
+    <string name="editor_folder_same_everywhere">Le même dossier « %1$s », pas une copie : son nom et ce qu\'il contient changent partout où il est.</string>
+    <string name="editor_folder_shared">Ce dossier est aussi ailleurs : son nom et ce qu\'il contient changent partout.</string>
     <!-- Noms des catégories de mots (couleurs de la grille). -->
     <string name="category_people">Personnes</string>
     <string name="category_verb">Actions</string>

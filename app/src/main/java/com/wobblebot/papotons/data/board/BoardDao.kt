@@ -13,6 +13,8 @@ import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import kotlinx.coroutines.flow.Flow
 
@@ -55,6 +57,9 @@ class TooManyProfilesException : SQLiteException("Too many profiles")
 
 /** La grille parente d'un nouveau dossier a disparu : on ne sait pas à quel utilisateur le rattacher. */
 class BoardNotFoundException(boardId: Long) : SQLiteException("Board $boardId not found")
+
+/** Le dossier choisi a disparu, est un écran, appartient à un autre utilisateur, est déjà ouvert depuis la grille, ou y poser la case ferait une boucle. */
+class FolderNotLinkableException(folderBoardId: Long, reason: String) : SQLiteException("Folder $folderBoardId cannot be linked: $reason")
 
 /** Au-delà, la sauvegarde refuserait la base : l'export doit rester possible (invariant 4). */
 class TooManyBoardsException : SQLiteException("Too many boards")
@@ -318,7 +323,7 @@ abstract class BoardDao {
     @Query("SELECT * FROM boards WHERE id = :boardId")
     abstract fun observeBoard(boardId: Long): Flow<BoardWithCells?>
 
-    /** Sans plafond : une case de l'adulte passe par [insertWord] ou [insertFolder]. */
+    /** Sans plafond : une case de l'adulte passe par [insertWord], [insertFolder] ou [insertFolderLink]. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertCell(cell: CellEntity): Long
 
@@ -410,8 +415,8 @@ abstract class BoardDao {
     abstract suspend fun deleteBoard(boardId: Long): Int
 
     /**
-     * Contenu de la case et, pour un dossier, nom de sa grille, ensemble ou pas du tout. Rend la photo
-     * d'avant. Refusé si la case ne porte plus [expectedPhoto], la photo lue par l'éditeur.
+     * Contenu de la case et, pour un dossier, nom de sa grille et libellé de toutes les cases qui
+     * l'ouvrent, ensemble ou pas du tout. Rend la photo d'avant. Refusé si la case ne porte plus [expectedPhoto], la photo lue par l'éditeur.
      */
     @Transaction
     open suspend fun updateCellContentAndFolderName(
@@ -430,8 +435,54 @@ abstract class BoardDao {
         // Supprimée entre-temps : un échec d'écriture comme un autre, que l'éditeur affiche.
         val isUpdated = updateCellContent(cellId, label, pictogramId, category, photoFile, spokenText) == 1
         if (!isUpdated) throw CellNotFoundException(cellId)
-        if (linkedBoardId != null) renameBoard(linkedBoardId, label)
+        if (linkedBoardId != null) renameFolder(linkedBoardId, label)
         return previousPhoto
+    }
+
+    @Query("UPDATE cells SET label = :name WHERE linked_board_id = :boardId")
+    abstract suspend fun renameFolderCells(boardId: Long, name: String): Int
+
+    /** Un nom par dossier : sa grille et toutes les cases qui l'ouvrent (à appeler dans une transaction). */
+    protected suspend fun renameFolder(boardId: Long, name: String) {
+        renameBoard(boardId, name)
+        renameFolderCells(boardId, name)
+    }
+
+    @Query("SELECT * FROM boards WHERE profile_id = :profileId")
+    abstract suspend fun boardsOfProfile(profileId: Long): List<BoardEntity>
+
+    @Query("SELECT * FROM cells WHERE linked_board_id IS NOT NULL AND board_id IN (SELECT id FROM boards WHERE profile_id = :profileId)")
+    abstract suspend fun folderCellsOfProfile(profileId: Long): List<CellEntity>
+
+    /** Les dossiers existants qu'une case de [boardId] peut ouvrir, selon [folderChoices] ; vide si la grille a disparu. */
+    @Transaction
+    open suspend fun folderChoicesFor(boardId: Long, size: BoardSize): List<FolderChoice> {
+        val profileId = profileOf(boardId) ?: return emptyList()
+        return folderChoices(boardsOfProfile(profileId), folderCellsOfProfile(profileId), boardId, size)
+    }
+
+    /**
+     * Une case qui ouvre un dossier existant ([CellEntity.linkedBoardId]) : le même, pas une copie.
+     * Jamais au-delà de [MAX_CELLS] cases ; refusé ([FolderNotLinkableException]) si le dossier a
+     * disparu, est un écran (il ne se supprimerait plus), appartient à un autre utilisateur (la
+     * sauvegarde le refuserait), est déjà ouvert depuis cette grille (on y retrouve la case d'un
+     * dossier par sa grille), ou si la grille qui porte la case s'atteint depuis lui (boucle).
+     * Le libellé devient le nom du dossier partout. Rend l'id de la case.
+     */
+    @Transaction
+    open suspend fun insertFolderLink(cell: CellEntity): Long {
+        val folderBoardId = requireNotNull(cell.linkedBoardId) { "A folder link opens a board" }
+        if (countCells() >= MAX_CELLS) throw TooManyCellsException()
+        val profileId = profileOf(cell.boardId) ?: throw BoardNotFoundException(cell.boardId)
+        val folder = board(folderBoardId) ?: throw FolderNotLinkableException(folderBoardId, "missing")
+        if (folder.profileId != profileId) throw FolderNotLinkableException(folderBoardId, "other profile")
+        if (folder.screenPosition != null) throw FolderNotLinkableException(folderBoardId, "screen")
+        val cells = folderCellsOfProfile(profileId)
+        if (cells.any { it.boardId == cell.boardId && it.linkedBoardId == folderBoardId }) throw FolderNotLinkableException(folderBoardId, "already here")
+        if (wouldLoop(folderBoardId, cell.boardId, cells)) throw FolderNotLinkableException(folderBoardId, "loop")
+        val cellId = insertCell(cell)
+        renameFolder(folderBoardId, cell.label)
+        return cellId
     }
 
     /** Le prochain id d'une grille de l'adulte : après la plus grande, jamais sous les ids réservés au vocabulaire de base. */

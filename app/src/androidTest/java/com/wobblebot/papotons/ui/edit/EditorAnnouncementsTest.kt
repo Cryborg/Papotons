@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditTarget
 import com.wobblebot.papotons.ui.board.FoundPictogram
@@ -22,7 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Ce que TalkBack annonce de lui-même pendant une recherche de picto et pendant l'import d'une photo. */
+/** Ce que TalkBack annonce de lui-même pendant une recherche de picto, pendant l'import d'une photo et au choix d'un dossier existant. */
 @RunWith(AndroidJUnit4::class)
 class EditorAnnouncementsTest {
     @get:Rule
@@ -64,6 +65,7 @@ class EditorAnnouncementsTest {
                     onOpenFolder = {},
                     onSearchPictogram = {},
                     onRemovePictogram = {},
+                    onFolderChosen = {},
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},
@@ -72,6 +74,25 @@ class EditorAnnouncementsTest {
         }
 
         composeRule.onNodeWithText(context.getString(R.string.editor_photo_importing)).assert(announced)
+    }
+
+    @Test
+    fun anExistingFolderChosenIsAnnouncedAsTheSameEverywhere() {
+        val folder = FolderChoice(
+            boardId = 2,
+            name = "Jeux",
+            screenNames = persistentListOf("Accueil"),
+            pictogramId = null,
+            category = null,
+            rowCount = 4,
+            columnCount = 6,
+            isOtherSize = false,
+        )
+        composeRule.setContent {
+            PapotonsTheme { FolderChoiceSection(persistentListOf(folder), chosen = folder, enabled = true, onChoose = {}) }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.editor_folder_same_everywhere, folder.name)).assert(announced)
     }
 
     @Test
@@ -86,6 +107,7 @@ class EditorAnnouncementsTest {
                     onOpenFolder = {},
                     onSearchPictogram = {},
                     onRemovePictogram = {},
+                    onFolderChosen = {},
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},

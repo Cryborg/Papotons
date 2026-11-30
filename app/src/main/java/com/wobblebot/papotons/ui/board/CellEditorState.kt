@@ -6,6 +6,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.domain.FolderChoice
 
 /** La case qu'ouvre l'éditeur : un emplacement libre à remplir, ou une case existante. */
 @Immutable
@@ -43,6 +44,12 @@ data class CellEditorState(
     val isImportingPhoto: Boolean = false,
     /** Pourquoi la dernière photo n'a pas pu servir. */
     val photoFailure: PhotoFailure? = null,
+    /** Les dossiers existants qu'un emplacement libre peut ouvrir ; vide tant qu'ils ne sont pas lus. */
+    val folderChoices: ImmutableList<FolderChoice> = persistentListOf(),
+    /** Le dossier existant que la nouvelle case ouvrira ; `null` : un nouveau dossier. */
+    val chosenFolder: FolderChoice? = null,
+    /** La case-dossier ouverte n'est pas la seule à ouvrir son dossier. */
+    val isSharedFolder: Boolean = false,
 )
 
 enum class PhotoFailure { UnusableImage, NoPhotoApp }

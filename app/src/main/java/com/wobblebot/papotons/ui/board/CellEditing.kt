@@ -7,6 +7,7 @@ import android.util.Log
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellChangedException
 import com.wobblebot.papotons.data.board.CellNotFoundException
+import com.wobblebot.papotons.data.board.FolderNotLinkableException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
@@ -14,6 +15,7 @@ import com.wobblebot.papotons.data.pictogram.TooManyResultsException
 import com.wobblebot.papotons.data.pictogram.isSearchable
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
+import com.wobblebot.papotons.domain.FolderChoice
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,8 +38,9 @@ internal const val PHOTO_REQUEST_TIMEOUT_MS = 2 * 60 * 1000L
 
 /**
  * L'édition d'une case pour [BoardViewModel], dans sa portée [scope] : l'éditeur, sa photo, la
- * recherche de picto et l'écriture. [openRootBoardId] lit le bas de la pile ouverte ; [onPhotoTooLate]
- * termine l'édition quand une photo revient trop tard.
+ * recherche de picto et l'écriture. [openRootBoardId] lit le bas de la pile ouverte ; [folderSize] la
+ * taille des dossiers de l'écran affiché ; [onPhotoTooLate] termine l'édition quand une photo revient
+ * trop tard.
  */
 internal class CellEditing(
     private val scope: CoroutineScope,
@@ -47,6 +50,7 @@ internal class CellEditing(
     private val photos: PhotoStore,
     private val elapsedRealtimeMs: () -> Long,
     private val openRootBoardId: () -> Long,
+    private val folderSize: () -> BoardSize,
     private val onPhotoTooLate: () -> Unit,
 ) {
     private val mutableEditor = MutableStateFlow<CellEditorState?>(null)
@@ -79,7 +83,56 @@ internal class CellEditing(
     val isAwaitingPhoto: Boolean get() = photoRequestedAtMs != null
 
     fun open(target: EditTarget) {
-        mutableEditor.value = CellEditorState(target)
+        val opened = CellEditorState(target)
+        mutableEditor.value = opened
+        scope.launch { readFolderFacts(opened) }
+    }
+
+    /**
+     * Ce que l'éditeur dit des dossiers : ceux qu'un emplacement libre peut ouvrir, ou le partage d'une
+     * case-dossier. Appliqué seulement à l'éditeur qui l'a demandé ; illisible, l'éditeur reste celui
+     * d'un dossier seul (message de suppression complète, le plus prudent).
+     */
+    private suspend fun readFolderFacts(opened: CellEditorState) {
+        try {
+            when (val target = opened.target) {
+                is EditTarget.NewCell -> {
+                    val choices = repository.folderChoices(target.boardId, folderSize()).toImmutableList()
+                    updateIfStillOpen(opened) { it.copy(folderChoices = choices) }
+                }
+                is EditTarget.ExistingCell -> {
+                    val folderBoardId = target.cell.linkedBoardId ?: return
+                    val isShared = repository.isSharedFolder(folderBoardId)
+                    updateIfStillOpen(opened) { it.copy(isSharedFolder = isShared) }
+                }
+            }
+        } catch (exception: SQLiteException) {
+            Log.e(TAG, "Folders of board ${opened.target.boardId} could not be read", exception)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: IllegalStateException) {
+            // Base fermée (remplacée ou restaurée) : comme une lecture ratée.
+            Log.e(TAG, "Folders of board ${opened.target.boardId} could not be read", exception)
+        }
+    }
+
+    /**
+     * Seulement l'éditeur [opened], et jamais pendant une écriture : sa fin compare l'éditeur à celui
+     * qu'elle a posé, et un éditeur changé entre-temps resterait figé en écriture.
+     */
+    private fun updateIfStillOpen(opened: CellEditorState, change: (CellEditorState) -> CellEditorState) {
+        mutableEditor.update { if (it != null && it.openingId == opened.openingId && !it.isWriting) change(it) else it }
+    }
+
+    /**
+     * Le dossier existant que la nouvelle case ouvrira, ou `null` pour un nouveau dossier. Le picto ou
+     * la photo choisis avant sont oubliés : le dossier apporte le sien au brouillon (dans le geste de
+     * l'éditeur), et l'éditeur les réappliquerait par-dessus (rotation).
+     */
+    fun onFolderChosen(choice: FolderChoice?) {
+        if (mutableEditor.value?.isWriting == true) return
+        if (choice != null) forgetChosenPicture()
+        mutableEditor.update { it?.copy(chosenFolder = choice) }
     }
 
     /** Ferme l'éditeur sans garde : la photo prise et pas enregistrée part avec lui. */
@@ -185,6 +238,10 @@ internal class CellEditing(
     fun onChosenPictogramRemoved() {
         // Pendant une écriture, l'éditeur ne change pas : son résultat doit pouvoir le refermer.
         if (mutableEditor.value?.isWriting == true) return
+        forgetChosenPicture()
+    }
+
+    private fun forgetChosenPicture() {
         chosenBytes = null
         // Un import en cours est abandonné avec : l'éditeur ne reste pas bloqué à l'attendre.
         discardUnsavedPhoto()
@@ -268,6 +325,7 @@ internal class CellEditing(
     /** [asFolder] ne compte que pour une nouvelle case : une case existante garde son type ; un nouveau dossier prend [folderSize]. */
     fun onEditorSave(content: CellContent, asFolder: Boolean, folderSize: BoardSize) {
         if (mutableEditor.value?.isImportingPhoto == true) return
+        val chosenFolder = mutableEditor.value?.chosenFolder
         writeFromEditor { target, writeToken ->
             // La photo validée d'abord ; validation idempotente : un nouvel essai après un échec en
             // base réutilise le même fichier.
@@ -285,7 +343,7 @@ internal class CellEditing(
                 // Seule la photo choisie dans cet éditeur est à valider : une photo déjà dans la case l'est,
                 // et l'exiger bloquerait l'édition d'une case dont le fichier a disparu.
                 if (ownedPhoto != null && !photos.commit(ownedPhoto)) throw IOException("Photo could not be committed")
-                writeCellContent(target, content, asFolder, folderSize)
+                writeCellContent(target, content, asFolder, folderSize, chosenFolder)
             } catch (exception: Exception) {
                 if (ownedPhoto != null) {
                     // Rendue à son éditeur s'il est toujours là ; sinon elle n'est plus à personne, et
@@ -302,7 +360,13 @@ internal class CellEditing(
     }
 
     /** Picto choisi gardé, case écrite, puis ancienne photo effacée si elle n'appartient plus à personne. */
-    private suspend fun writeCellContent(target: EditTarget, content: CellContent, asFolder: Boolean, folderSize: BoardSize) {
+    private suspend fun writeCellContent(
+        target: EditTarget,
+        content: CellContent,
+        asFolder: Boolean,
+        folderSize: BoardSize,
+        chosenFolder: FolderChoice?,
+    ) {
         // Le picto choisi d'abord : la case ne vise jamais un picto absent de l'appareil (invariant 2).
         val chosen = chosenBytes
         if (chosen != null && content.pictogramId == chosen.first && !pictogramStore.store(chosen.first, chosen.second)) {
@@ -310,11 +374,11 @@ internal class CellEditing(
         }
         when (target) {
             is EditTarget.NewCell ->
-                if (asFolder) {
+                when {
+                    !asFolder -> repository.addWord(target.boardId, target.row, target.column, content)
+                    chosenFolder != null -> repository.addFolderLink(target.boardId, target.row, target.column, content, chosenFolder.boardId)
                     // Un dossier de grandes cases reste en grandes cases.
-                    repository.addFolder(target.boardId, target.row, target.column, content, folderSize)
-                } else {
-                    repository.addWord(target.boardId, target.row, target.column, content)
+                    else -> repository.addFolder(target.boardId, target.row, target.column, content, folderSize)
                 }
             is EditTarget.ExistingCell -> {
                 // L'ancienne photo est lue en base, dans la transaction : jamais un instantané périmé.
@@ -354,6 +418,9 @@ internal class CellEditing(
             } catch (exception: CellNotFoundException) {
                 reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
             } catch (exception: CellChangedException) {
+                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
+            } catch (exception: FolderNotLinkableException) {
+                // Liste des dossiers périmée : celui choisi a disparu ou ne peut plus s'ouvrir d'ici.
                 reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
             } catch (exception: SQLiteException) {
                 // Disque plein : rien n'est écrit à moitié (transactions).
