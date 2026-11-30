@@ -864,6 +864,17 @@ class BoardRepositoryTest {
     }
 
     @Test
+    fun `a stray file among the copies is no loss on a first launch`() = runTest {
+        File(folder.root, CORRUPTED_DATABASES_DIRECTORY).mkdirs()
+        File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY/000001-x").writeText("stray")
+        val repository = BoardRepository(FakeBoardDao(), FakePreferences(), context)
+        repository.ensureHomeBoard()
+
+        assertFalse(repository.observeLostBoards().first())
+        assertFalse(repository.observeUnsavedChanges().first())
+    }
+
+    @Test
     fun `every kind of edit marks the boards unsaved`() = runTest {
         val word = CellContent("eau", null, null, null, null)
         val edits: List<suspend (BoardRepository, FakeBoardDao) -> Unit> = listOf(

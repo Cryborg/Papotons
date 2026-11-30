@@ -28,14 +28,18 @@ private val editLock = Any()
 /**
  * Les copies de bases corrompues (`files/corrupted-databases/<numéro>-<suffixe>/`), partagées par
  * la fabrique qui les fait et le dépôt qui en déduit une perte. Le marqueur de modification vit
- * HORS du dossier : un nom sans numéro y compterait comme la plus ancienne copie.
+ * HORS du dossier.
  */
 class CorruptedDatabaseCopies(filesDirectory: File) {
     val directory = File(filesDirectory, CORRUPTED_DATABASES_DIRECTORY)
     private val editedMarker = File(filesDirectory, "$CORRUPTED_DATABASES_DIRECTORY.edited")
 
-    /** `null` du système (dossier absent, le cas courant, ou illisible) : aucune copie. */
-    fun hasCopies(): Boolean = copyNames().isNotEmpty()
+    /**
+     * The one definition of a kept copy: a directory that is not in progress. A missing folder (the
+     * usual case), an empty one or a stray file counts none. An unreadable one counts none too, since
+     * nothing could be recovered from it (logged by [copyDirectories]).
+     */
+    fun hasCopies(): Boolean = copyDirectories().isNotEmpty()
 
     fun nextName(suffix: String): String = "${(highestSequence() + 1).toString().padStart(SEQUENCE_DIGITS, '0')}-$suffix"
 
@@ -64,13 +68,11 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
     /**
      * Garde la première copie (les grilles d'avant la première perte), la première copie faite
      * après une modification (les grilles refaites depuis), et les plus récentes, dans la limite de
-     * [MAX_KEPT_COPIES]. Les noms sans numéro (restes d'une version de développement) comptent
+     * [MAX_KEPT_COPIES]. Les dossiers sans numéro (restes d'une version de développement) comptent
      * comme les plus anciens.
      */
     fun prune() {
-        val ordered = directory.listFiles().orEmpty()
-            .filterNot { it.name.startsWith(PENDING_COPY_PREFIX) }
-            .sortedWith(compareBy({ sequenceOf(it.name) }, { it.name }))
+        val ordered = copyDirectories().sortedWith(compareBy({ sequenceOf(it.name) }, { it.name }))
         // Marqueur présent mais illisible : on ne sait plus quelle copie protéger, on n'en supprime aucune.
         val edited = editedSequence() ?: run {
             Log.e(TAG, "Edit marker unreadable, no copy pruned")
@@ -100,11 +102,13 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
     }
 
     /** Les copies gardées (une par dossier), sans celles en cours. */
-    fun copyDirectories(): List<File> = directory.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(PENDING_COPY_PREFIX) }
+    fun copyDirectories(): List<File> {
+        val entries = directory.listFiles()
+        if (entries == null && directory.exists()) Log.e(TAG, "Copies folder $directory unreadable, its copies are ignored")
+        return entries.orEmpty().filter { it.isDirectory && !it.name.startsWith(PENDING_COPY_PREFIX) }
+    }
 
-    private fun copyNames(): List<String> = directory.list().orEmpty().filterNot { it.startsWith(PENDING_COPY_PREFIX) }
-
-    private fun highestSequence(): Int = copyNames().maxOfOrNull(::sequenceOf) ?: 0
+    private fun highestSequence(): Int = copyDirectories().maxOfOrNull { sequenceOf(it.name) } ?: 0
 
     /** 0 sans marqueur ; `null` s'il est illisible, jamais une exception qui traverserait `onCorruption`. */
     private fun editedSequence(): Int? = try {

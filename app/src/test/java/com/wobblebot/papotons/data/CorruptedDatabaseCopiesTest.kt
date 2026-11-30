@@ -99,6 +99,25 @@ class CorruptedDatabaseCopiesTest {
     }
 
     @Test
+    fun `a stray file never takes the place of a copy`() {
+        copies.directory.mkdirs()
+        File(copies.directory, "stray").writeText("stray")
+        for (name in listOf("000001-a", "000002-b", "000003-c", "000004-d")) copy(name)
+
+        copies.prune()
+
+        assertEquals(listOf("000001-a", "000003-c", "000004-d", "stray"), kept())
+    }
+
+    @Test
+    fun `a stray file is no copy`() {
+        copies.directory.mkdirs()
+        File(copies.directory, "000001-x").writeText("stray")
+
+        assertFalse(copies.hasCopies())
+    }
+
+    @Test
     fun `simultaneous edits from separate instances never fail`() {
         copy("000001-a")
         val marker = File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY.edited")
