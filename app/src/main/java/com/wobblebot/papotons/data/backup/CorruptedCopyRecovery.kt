@@ -57,10 +57,11 @@ class RecoveredCopy(val content: BackupContent, val leftOut: Map<String, Int>, v
  * reste. Une ligne relue sans erreur peut être fausse : chaque ligne passe les règles de la base et
  * de l'éditeur, sinon elle reste dehors et sa place reste vide (aucune case ne glisse, invariant 3).
  * Un picto ou une photo absent de l'appareil, une catégorie inconnue, une phrase illisible : la case
- * revient sans. Un nom d'utilisateur ou de grille illisible : un nom de repli, la ligne reste. Les schémas 1 à 4 se lisent comme les formats de sauvegarde de leur époque, par
- * [backupContent], qui fait le travail des migrations (à ceci près que les grilles visées se
- * déduisent des seules cases gardées). Le premier id gagne une place disputée. Au-delà des bornes
- * de la sauvegarde, le reste est écarté : ce qui revient passe toujours [validate].
+ * revient sans. Un nom d'utilisateur ou de grille illisible : un nom de repli, la ligne reste. Les
+ * schémas 1 à 4 se lisent comme les formats de sauvegarde de leur époque, par [backupContent], qui
+ * fait le travail des migrations (à ceci près que les grilles visées se déduisent des seules cases
+ * gardées). Le premier id gagne une place disputée. Au-delà des bornes de la sauvegarde, le reste
+ * est écarté : ce qui revient passe toujours [validate].
  */
 suspend fun recoverContent(
     tables: CopyTables,
@@ -77,47 +78,86 @@ suspend fun recoverContent(
     fun degrade(part: String) {
         degraded[part] = (degraded[part] ?: 0) + 1
     }
-    // Un picto téléchargé se décode pour être vérifié : une fois par id, pas par case.
-    val pictogramsOnDevice = HashMap<Long, Boolean>()
-    suspend fun isPictogramKnown(id: Long): Boolean = pictogramsOnDevice[id] ?: isPictogramOnDevice(id).also { pictogramsOnDevice[id] = it }
-    val hasProfiles = tables.schemaVersion >= FIRST_SCHEMA_WITH_PROFILES
-    val hasScreens = tables.schemaVersion >= FIRST_SCHEMA_WITH_SCREENS
+    val profiles = if (tables.hasProfiles) recoverProfiles(tables.profiles, defaultProfileName, ::leaveOut, ::degrade) else LinkedHashMap()
+    val boards = recoverBoards(tables, profiles, defaultProfileName, defaultBoardName, ::leaveOut, ::degrade)
+    val cells = recoverCells(tables.cells, boards.byId, isPictogramOnDevice, isPhotoOnDevice, ::leaveOut, ::degrade)
 
+    val manifest = BackupManifest(
+        version = when {
+            tables.hasScreens -> BACKUP_FORMAT_VERSION.toLong()
+            tables.hasProfiles -> BEFORE_SCREENS_FORMAT_VERSION.toLong()
+            else -> SINGLE_PROFILE_FORMAT_VERSION.toLong()
+        },
+        boardPaths = emptyList(),
+        profiles = if (tables.hasProfiles) profiles.values.toList() else null,
+    )
+    val read = backupContent(manifest, boards.byId.values.toList(), cells, defaultProfileName)
+    val placed = withScreensForEveryone(read.boards, boards.unplacedScreens, read.cells, ::leaveOut)
+    // Sans grille, un utilisateur ne s'ouvrirait plus.
+    val withBoards = placed.mapTo(HashSet()) { it.profileId }
+    val keptProfiles = read.profiles.filter { it.id in withBoards }
+    if (keptProfiles.isEmpty()) return null
+    if (keptProfiles.size < read.profiles.size) leftOut["profile without boards"] = read.profiles.size - keptProfiles.size
+    return RecoveredCopy(BackupContent(keptProfiles, placed, read.cells), leftOut, degraded)
+}
+
+private val CopyTables.hasProfiles get() = schemaVersion >= FIRST_SCHEMA_WITH_PROFILES
+
+private val CopyTables.hasScreens get() = schemaVersion >= FIRST_SCHEMA_WITH_SCREENS
+
+private fun recoverProfiles(
+    rows: List<CopyRow>,
+    defaultProfileName: String,
+    leaveOut: (String) -> Unit,
+    degrade: (String) -> Unit,
+): LinkedHashMap<Long, ProfileEntity> {
     val profiles = LinkedHashMap<Long, ProfileEntity>()
-    if (hasProfiles) {
-        for (row in tables.profiles) {
-            val id = row.long("id")?.takeIf { it in 1..MAX_BOARD_ID } ?: run { leaveOut("profile id"); continue }
-            if (id in profiles) {
-                // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
-                // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
-                profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true)
-                degrade("profile id repeated")
-                continue
-            }
-            if (profiles.size >= MAX_PROFILES) run { leaveOut("over the backup limits"); continue }
-            // Un nom brouillé ne fait pas tomber l'utilisateur et toutes ses grilles : un nom de repli, à changer.
-            val name = row.readableText("name")?.takeIf(::isValidProfileName) ?: defaultProfileName.also { degrade("profile name") }
-            // Brouillé : protégé, comme un nouvel utilisateur. Le pire est un adulte qui doit le déverrouiller.
-            val isExitLocked = row.long("is_exit_locked") != 0L
-            profiles[id] = ProfileEntity(id = id, name = name, startBoardId = row.long("start_board_id"), isExitLocked = isExitLocked)
+    for (row in rows) {
+        val id = row.long("id")?.takeIf { it in 1..MAX_BOARD_ID } ?: run { leaveOut("profile id"); continue }
+        if (id in profiles) {
+            // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
+            // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
+            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true)
+            degrade("profile id repeated")
+            continue
         }
+        if (profiles.size >= MAX_PROFILES) run { leaveOut("over the backup limits"); continue }
+        // Un nom brouillé ne fait pas tomber l'utilisateur et toutes ses grilles : un nom de repli, à changer.
+        val name = row.readableText("name")?.takeIf(::isValidProfileName) ?: defaultProfileName.also { degrade("profile name") }
+        // Brouillé : protégé, comme un nouvel utilisateur. Le pire est un adulte qui doit le déverrouiller.
+        val isExitLocked = row.long("is_exit_locked") != 0L
+        profiles[id] = ProfileEntity(id = id, name = name, startBoardId = row.long("start_board_id"), isExitLocked = isExitLocked)
     }
+    return profiles
+}
+
+/** [unplacedScreens]: screens whose rank was unreadable or already taken, to be ranked after the others. */
+private class RecoveredBoards(val byId: Map<Long, BoardEntity>, val unplacedScreens: List<Long>)
+
+/** May add to [profiles] a user that the boards reference but that was not read back (rules below). */
+private fun recoverBoards(
+    tables: CopyTables,
+    profiles: MutableMap<Long, ProfileEntity>,
+    defaultProfileName: String,
+    defaultBoardName: String,
+    leaveOut: (String) -> Unit,
+    degrade: (String) -> Unit,
+): RecoveredBoards {
     // Un utilisateur que les grilles visent mais qu'on n'a pas relu (sa ligne perdue, ou sa clé brouillée
     // sans erreur) revient sous le nom de repli, protégé. Quand d'autres se relisent, seulement s'il a
     // au moins deux grilles : un utilisateur naît avec tout un vocabulaire, un `profile_id` brouillé ne
     // touche qu'une grille, et en inventerait un.
-    val rebuildsEveryProfile = hasProfiles && profiles.isEmpty()
+    val rebuildsEveryProfile = tables.hasProfiles && profiles.isEmpty()
     val boardsByProfile = tables.boards.mapNotNull { it.long("profile_id") }.groupingBy { it }.eachCount()
 
     val boards = LinkedHashMap<Long, BoardEntity>()
     val screenPlaces = HashSet<Pair<Long, Int>>()
-    // Des écrans au rang brouillé ou déjà pris : ils restent des écrans, rangés après les autres.
     val unplacedScreens = ArrayList<Long>()
     for (row in tables.boards) {
         val id = row.long("id")?.takeIf { it in 1..MAX_BOARD_ID } ?: run { leaveOut("board id"); continue }
         if (id in boards) run { leaveOut("board id repeated"); continue }
         if (boards.size >= MAX_BOARDS) run { leaveOut("over the backup limits"); continue }
-        val profileId = if (hasProfiles) {
+        val profileId = if (tables.hasProfiles) {
             val referenced = row.long("profile_id")
             val isWorthRebuilding = rebuildsEveryProfile || (boardsByProfile[referenced] ?: 0) >= MIN_BOARDS_TO_REBUILD_A_PROFILE
             if (referenced != null && referenced in 1..MAX_BOARD_ID && referenced !in profiles && isWorthRebuilding && profiles.size < MAX_PROFILES) {
@@ -132,19 +172,32 @@ suspend fun recoverContent(
         val columnCount = row.int("column_count")?.takeIf { it in 1..MAX_GRID_SIDE } ?: run { leaveOut("board size"); continue }
         // Comme pour un utilisateur : ses cases valent plus que son nom.
         val name = row.readableText("name") ?: defaultBoardName.also { degrade("board name") }
-        val isScreen = hasScreens && row["screen_position"] != null
+        val isScreen = tables.hasScreens && row["screen_position"] != null
         val screenPosition = if (isScreen) row.int("screen_position")?.takeIf { it in 0..MAX_SCREEN_POSITION && screenPlaces.add(profileId to it) } else null
         if (isScreen && screenPosition == null) unplacedScreens += id
         // Brouillé, il changerait la taille des cases et ce que les ajouts de vocabulaire visent : seul un id du vocabulaire de base passe.
         val coreBoardId = row.long("core_board_id")?.takeIf { it in 1 until FIRST_USER_BOARD_ID }
         boards[id] = BoardEntity(id, name, rowCount, columnCount, profileId, coreBoardId, screenPosition)
     }
+    return RecoveredBoards(boards, unplacedScreens)
+}
 
+private suspend fun recoverCells(
+    rows: List<CopyRow>,
+    boards: Map<Long, BoardEntity>,
+    isPictogramOnDevice: suspend (Long) -> Boolean,
+    isPhotoOnDevice: (String) -> Boolean,
+    leaveOut: (String) -> Unit,
+    degrade: (String) -> Unit,
+): List<CellEntity> {
+    // Un picto téléchargé se décode pour être vérifié : une fois par id, pas par case.
+    val pictogramsOnDevice = HashMap<Long, Boolean>()
+    suspend fun isPictogramKnown(id: Long): Boolean = pictogramsOnDevice[id] ?: isPictogramOnDevice(id).also { pictogramsOnDevice[id] = it }
     val cells = ArrayList<CellEntity>()
     val places = HashSet<Triple<Long, Int, Int>>()
     // Pictos (`Long`) et photos (`String`) distincts : ce que la sauvegarde compte.
     val images = HashSet<Any>()
-    for (row in tables.cells) {
+    for (row in rows) {
         // Ni doublon ni id illisible écarté : une clé brouillée porte quand même une case, et la base en
         // donne de neuves à la restauration (zéro, comme dans une sauvegarde). Seule la place compte.
         val id = row.long("id") ?: 0L
@@ -182,24 +235,7 @@ suspend fun recoverContent(
             spokenText = row.readableText("spoken_text").also { if (it == null && row["spoken_text"] != null) degrade("phrase") },
         )
     }
-
-    val manifest = BackupManifest(
-        version = when {
-            hasScreens -> BACKUP_FORMAT_VERSION.toLong()
-            hasProfiles -> BEFORE_SCREENS_FORMAT_VERSION.toLong()
-            else -> SINGLE_PROFILE_FORMAT_VERSION.toLong()
-        },
-        boardPaths = emptyList(),
-        profiles = if (hasProfiles) profiles.values.toList() else null,
-    )
-    val read = backupContent(manifest, boards.values.toList(), cells, defaultProfileName)
-    val placed = withScreensForEveryone(read.boards, unplacedScreens, read.cells, ::leaveOut)
-    // Sans grille, un utilisateur ne s'ouvrirait plus.
-    val withBoards = placed.mapTo(HashSet()) { it.profileId }
-    val keptProfiles = read.profiles.filter { it.id in withBoards }
-    if (keptProfiles.isEmpty()) return null
-    if (keptProfiles.size < read.profiles.size) leftOut["profile without boards"] = read.profiles.size - keptProfiles.size
-    return RecoveredCopy(BackupContent(keptProfiles, placed, read.cells), leftOut, degraded)
+    return cells
 }
 
 /**
