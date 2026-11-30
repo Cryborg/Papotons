@@ -4,11 +4,13 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
@@ -86,6 +88,17 @@ class EditEntryTest {
         composeRule.onNodeWithText(string(R.string.parental_gate_title)).assertDoesNotExist()
         assertFalse(isSettingsOpen())
         assertFalse(isEditing())
+    }
+
+    @Test
+    fun anEmptyAnswerKeepsTheGateOpen() {
+        openGate()
+
+        composeRule.onNodeWithText(string(R.string.parental_gate_confirm)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.parental_gate_answer)).performImeAction()
+
+        composeRule.onNodeWithText(string(R.string.parental_gate_title)).assertIsDisplayed()
+        assertFalse(isSettingsOpen())
     }
 
     private fun openSettings() {

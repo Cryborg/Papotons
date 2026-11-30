@@ -20,10 +20,14 @@ internal val PapotonsColorScheme = lightColorScheme(
     // Contour des cases : au moins 3:1 sur la page et sur chacun des fonds de catégorie.
     outline = Color(0xFF5F6875),
     // Case dossier sans catégorie.
+    // Also the Settings notice of reset preferences.
     secondaryContainer = Color(0xFFFFE7A8),
     onSecondaryContainer = Color(0xFF3B2C00),
     // Alerte « voix indisponible ».
     error = Color(0xFFB3261E),
+    // Settings notice of lost caregivers.
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
     // Réglages : pastilles des grilles et carte de l'utilisateur ouvert (sinon les violets par défaut de Material).
     primaryContainer = Color(0xFFDCE8F7),
     onPrimaryContainer = Color(0xFF0B2E57),

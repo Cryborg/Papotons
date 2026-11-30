@@ -9,6 +9,11 @@
     <string name="settings_open_profile">Utilisateur ouvert</string>
     <string name="settings_change_profile">Changer</string>
     <string name="settings_change_profile_description">Changer d\'utilisateur</string>
+    <!-- Notice at the top of the Settings home until acknowledged: an unreadable preferences file restarted empty. -->
+    <string name="preferences_reset_title">Préférences remises à zéro</string>
+    <string name="preferences_reset_caregivers">Le fichier des accompagnants était abîmé et a dû repartir de zéro : les accompagnants et leurs codes ont été perdus. En attendant, le contrôle des adultes (Réglages, sortie de Papotons) n\'est plus qu\'un calcul. Recréez chaque accompagnant, avec son code, dans Personnes, Accompagnants.</string>
+    <string name="preferences_reset_settings">Le fichier des préférences de l\'appli était abîmé et a dû repartir de zéro. Papotons a pu rouvrir sur un autre utilisateur : vérifiez l\'utilisateur ouvert.</string>
+    <string name="preferences_reset_acknowledge">J\'ai compris</string>
     <!-- Barre des adultes, lu par TalkBack : %1$s est le prénom. -->
     <string name="adult_bar_profile_description">Utilisateur ouvert : %1$s</string>
     <string name="adult_bar_leave">Quitter Papotons pour le bureau</string>

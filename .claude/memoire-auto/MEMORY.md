@@ -1,1 +1,2 @@
 - [Tests instrumentés sur l'émulateur seul](tests-instrumentes-emulateur-seul.md) — ANDROID_SERIAL=emulator-5554 ; tablette et téléphone de Franck : essai visuel par adb install -r seulement
+- [Écrire dans les données de l'appli par adb](adb-run-as-ecrire-fichier.md) — toute la commande entre doubles guillemets, chemin absolu /data/data/…, mkdir -p

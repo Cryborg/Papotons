@@ -73,6 +73,7 @@ import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.CaregiverActions
 import com.wobblebot.papotons.ui.settings.CaregiversUiState
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
+import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
 import com.wobblebot.papotons.ui.settings.ProfileActions
 import com.wobblebot.papotons.ui.settings.ProfilesUiState
 import com.wobblebot.papotons.ui.settings.ProfilesViewModel
@@ -133,6 +134,7 @@ fun BoardRoute(
     profilesViewModel: ProfilesViewModel = hiltViewModel(),
     caregiversViewModel: CaregiversViewModel = hiltViewModel(),
     screensViewModel: ScreensViewModel = hiltViewModel(),
+    preferencesResetViewModel: PreferencesResetViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
@@ -234,6 +236,7 @@ fun BoardRoute(
         caregiversViewModel = caregiversViewModel,
         caregiversState = caregiversState,
         screensViewModel = screensViewModel,
+        preferencesResetViewModel = preferencesResetViewModel,
         updateStatus = updateStatus,
         onStartUpdate = onStartUpdate,
         onInstallUpdate = onInstallUpdate,
@@ -353,11 +356,13 @@ private fun BoardSettingsDialog(
     caregiversViewModel: CaregiversViewModel,
     caregiversState: CaregiversUiState,
     screensViewModel: ScreensViewModel,
+    preferencesResetViewModel: PreferencesResetViewModel,
     updateStatus: UpdateStatus,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
     val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
+    val preferencesReset by preferencesResetViewModel.reset.collectAsStateWithLifecycle()
     val caregiverActions = remember(caregiversViewModel) {
         CaregiverActions(onSave = caregiversViewModel::onSave, onDelete = caregiversViewModel::onDelete)
     }
@@ -399,6 +404,7 @@ private fun BoardSettingsDialog(
                 // Relu seulement Réglages ouverts.
                 isAppPinned = rememberIsPinned(),
                 updateStatus = updateStatus,
+                preferencesReset = preferencesReset,
             ),
             profileActions = profileActions,
             caregiverActions = caregiverActions,
@@ -412,6 +418,7 @@ private fun BoardSettingsDialog(
             },
             onStartUpdate = onStartUpdate,
             onInstallUpdate = onInstallUpdate,
+            onAcknowledgePreferencesReset = preferencesResetViewModel::onAcknowledge,
             onClose = viewModel::onCloseSettings,
         )
     }

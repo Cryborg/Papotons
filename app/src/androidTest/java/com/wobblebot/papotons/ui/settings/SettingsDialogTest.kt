@@ -24,6 +24,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
@@ -55,6 +56,8 @@ class SettingsDialogTest {
     private val homeAndHouse = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
     private var shownScreens by mutableStateOf<ImmutableList<Screen>>(homeAndHouse)
     private var screensState by mutableStateOf(ScreensUiState())
+    private var preferencesReset by mutableStateOf(PreferencesReset.None)
+    private val acknowledgedResets = mutableListOf<PreferencesReset>()
 
     private fun show(
         caregivers: ImmutableList<Caregiver>? = persistentListOf(),
@@ -76,6 +79,7 @@ class SettingsDialogTest {
                         hasUnsavedChanges = false,
                         isAppPinned = isAppPinned,
                         updateStatus = UpdateStatus.None,
+                        preferencesReset = preferencesReset,
                     ),
                     profileActions = ProfileActions(
                         onChosen = {},
@@ -91,6 +95,10 @@ class SettingsDialogTest {
                     onBackup = {},
                     onStartUpdate = {},
                     onInstallUpdate = {},
+                    onAcknowledgePreferencesReset = {
+                        acknowledgedResets += it
+                        preferencesReset = PreferencesReset.None
+                    },
                     onClose = { closedCount++ },
                 )
             }
@@ -202,6 +210,33 @@ class SettingsDialogTest {
     fun withoutCaregiverTheSummarySaysTheSettingsAreOnlyGuardedByASum() {
         show(caregivers = persistentListOf())
         composeRule.onNodeWithText(string(R.string.settings_caregivers_summary_none)).assertIsDisplayed()
+    }
+
+    @Test
+    fun lostCaregiversAreSaidOnTheHomeUntilAcknowledged() {
+        preferencesReset = PreferencesReset.Caregivers
+        show()
+        composeRule.onNodeWithText(string(R.string.preferences_reset_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.preferences_reset_caregivers)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.preferences_reset_acknowledge)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.preferences_reset_title)).assertDoesNotExist()
+        assertEquals(listOf(PreferencesReset.Caregivers), acknowledgedResets)
+    }
+
+    @Test
+    fun resetSettingsAreSaidWithTheirOwnText() {
+        preferencesReset = PreferencesReset.Settings
+        show()
+        composeRule.onNodeWithText(string(R.string.preferences_reset_settings)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.preferences_reset_caregivers)).assertDoesNotExist()
+    }
+
+    @Test
+    fun nothingIsSaidWhileNoPreferencesWereReset() {
+        show()
+        composeRule.onNodeWithText(string(R.string.preferences_reset_title)).assertDoesNotExist()
     }
 
     @Test
