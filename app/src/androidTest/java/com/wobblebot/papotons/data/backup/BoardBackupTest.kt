@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
 import com.wobblebot.papotons.data.OpenedDatabase
+import com.wobblebot.papotons.data.PENDING_COPY_PREFIX
 import com.wobblebot.papotons.data.PapotonsDatabase
 import com.wobblebot.papotons.data.PapotonsDatabases
 import com.wobblebot.papotons.data.board.BoardEntity
@@ -225,6 +226,19 @@ class BoardBackupTest {
         assertFalse(photoImagePath(MISSING_PHOTO) in names)
         // Sans copie corrompue, rien d'autre que le format.
         assertTrue(names.none { it.startsWith("papotons/") })
+    }
+
+    @Test
+    fun anEmptyCopiesFolderOrAnInterruptedCopyCarriesNoRecoveryMaterial() = runBlocking {
+        orphanPictogram.writeBytes(image(Color.BLACK, 64))
+        copies.mkdirs()
+        backup.export(Uri.fromFile(archive))
+        assertTrue(ZipFile(archive).use { zip -> zip.entries().asSequence().none { it.name.startsWith("papotons/") } })
+
+        File(copies, "${PENDING_COPY_PREFIX}x").mkdirs()
+        File(copies, "${PENDING_COPY_PREFIX}x/papotons.db").writeText("à moitié copiée")
+        backup.export(Uri.fromFile(archive))
+        assertTrue(ZipFile(archive).use { zip -> zip.entries().asSequence().none { it.name.startsWith("papotons/") } })
     }
 
     @Test

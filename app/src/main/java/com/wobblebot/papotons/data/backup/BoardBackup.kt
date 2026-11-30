@@ -380,10 +380,11 @@ class BoardBackup @Inject constructor(
      * n'existe nulle part ailleurs).
      */
     private fun putRecoveryMaterial(zip: ZipOutputStream, budget: ArchiveBudget, pictogramIds: Set<Long>, photoFiles: Set<String>) {
-        val copies = CorruptedDatabaseCopies(context.filesDir)
-        if (!copies.directory.exists()) return
+        // Same rule as hasCorruptedCopies: an empty folder or an interrupted copy is no loss.
+        val copyDirectories = CorruptedDatabaseCopies(context.filesDir).copyDirectories()
+        if (copyDirectories.isEmpty()) return
         val referencedPictogramFiles = pictogramIds.map { "$it$PICTOGRAM_FILE_EXTENSION" }.toSet()
-        val material = copies.copyDirectories().flatMap { copy ->
+        val material = copyDirectories.flatMap { copy ->
             copy.listFiles().orEmpty().filter { it.isFile }.map { "$CORRUPTED_COPIES_PREFIX/${copy.name}/${it.name}" to it }
         } + downloadedDirectory.listFiles().orEmpty().filter { it.isFile && it.name !in referencedPictogramFiles }.map { "$UNREFERENCED_PICTOGRAMS_PREFIX/${it.name}" to it } +
             photosDirectory.listFiles().orEmpty().filter { it.isFile && it.name !in photoFiles }.map { "$UNREFERENCED_IMAGES_PREFIX/photos/${it.name}" to it }
