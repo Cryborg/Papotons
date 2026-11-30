@@ -12,6 +12,7 @@ import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.caregiver.CAREGIVER_CODE_LENGTH
 import com.wobblebot.papotons.ui.board.BoardViewModel
+import com.wobblebot.papotons.ui.refusePinConfirmation
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -69,6 +70,9 @@ class CaregiverGateTest {
                 composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
                 composeRule.onAllNodesWithText(string(R.string.caregiver_gate_title)).fetchSemanticsNodes().isNotEmpty()
             } catch (exception: IllegalStateException) {
+                false
+            } catch (exception: AssertionError) {
+                refusePinConfirmation()
                 false
             }
         }

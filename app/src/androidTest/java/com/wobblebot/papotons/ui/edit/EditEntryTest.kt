@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.ui.board.BoardViewModel
+import com.wobblebot.papotons.ui.refusePinConfirmation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,6 +58,9 @@ class EditEntryTest {
                 composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
                 composeRule.onAllNodesWithText(string(R.string.parental_gate_title)).fetchSemanticsNodes().isNotEmpty()
             } catch (exception: IllegalStateException) {
+                false
+            } catch (exception: AssertionError) {
+                refusePinConfirmation()
                 false
             }
         }
