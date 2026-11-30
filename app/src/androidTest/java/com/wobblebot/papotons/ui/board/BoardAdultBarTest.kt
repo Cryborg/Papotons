@@ -1,0 +1,133 @@
+package com.wobblebot.papotons.ui.board
+
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.R
+import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.ui.theme.PapotonsTheme
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+
+private val TABLET_WIDTH = 1280.dp
+private val PHONE_WIDTH = 360.dp
+private val BAR_TEST_HEIGHT = 48.dp
+private const val LARGE_FONT_SCALE = 2f
+private const val TOLERANCE_DP = 2f
+private const val SHORT_NAME = "Léo"
+private const val LONG_NAME = "Marie-Charlotte-Eugénie de la Fontaine"
+private const val FIRST_SCREEN_NAME = "Accueil"
+private val SCREENS = persistentListOf(Screen(1, FIRST_SCREEN_NAME, BoardSize.STANDARD), Screen(2, "Maison", BoardSize.STANDARD))
+private val LONG_PATH = persistentListOf(FIRST_SCREEN_NAME, "Nourriture et boissons", "Fruits et légumes du jardin", "Fruits rouges", "Fraises")
+
+@RunWith(AndroidJUnit4::class)
+class BoardAdultBarTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun setBar(profileName: String, path: ImmutableList<String>, width: Dp, fontScale: Float = 1f) {
+        composeRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(width, BAR_TEST_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
+            ) {
+                PapotonsTheme {
+                    BoardAdultBar(
+                        profileName = profileName,
+                        boardPath = path,
+                        isLeaveGated = false,
+                        onLeaveClick = {},
+                        onSettingsClick = {},
+                        onPrintClick = null,
+                        screens = SCREENS,
+                        selectedScreenId = SCREENS.first().id,
+                        onScreenChosen = {},
+                        onKeyboardClick = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun pathBounds(path: List<String>) = composeRule.onNodeWithContentDescription(
+        context.getString(R.string.adult_bar_path_description, path.joinToString(context.getString(R.string.adult_bar_path_spoken_separator))),
+    ).getBoundsInRoot()
+
+    private fun nameBounds(name: String) =
+        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, name)).getBoundsInRoot()
+
+    /**
+     * A long path takes all the room up to the tabs, not a fixed share a short name would leave. Its
+     * text is not a text node: only the tab holds the first screen's name.
+     */
+    @Test
+    fun aLongPathAfterAShortNameReachesTheTabs() {
+        setBar(SHORT_NAME, LONG_PATH, TABLET_WIDTH, LARGE_FONT_SCALE)
+
+        val firstTab = composeRule.onNodeWithText(FIRST_SCREEN_NAME).getBoundsInRoot()
+        val gap = firstTab.left - pathBounds(LONG_PATH).right
+        assertTrue("gap to the tabs is $gap", abs(gap.value - TARGET_SPACING.value) <= TOLERANCE_DP)
+    }
+
+    @Test
+    fun talkBackReadsTheWholePathWithoutTheShownSeparator() {
+        setBar(SHORT_NAME, LONG_PATH, TABLET_WIDTH, LARGE_FONT_SCALE)
+
+        composeRule.onNodeWithContentDescription("Grille ouverte : Accueil, Nourriture et boissons, Fruits et légumes du jardin, Fruits rouges, Fraises")
+            .assertExists()
+    }
+
+    @Test
+    fun aLongNameStopsAtItsCap() {
+        assertNameCappedAt(fontScale = 1f)
+    }
+
+    @Test
+    fun theCapOfTheNameGrowsWithTheFont() {
+        assertNameCappedAt(fontScale = LARGE_FONT_SCALE)
+    }
+
+    private fun assertNameCappedAt(fontScale: Float) {
+        setBar(LONG_NAME, LONG_PATH, TABLET_WIDTH, fontScale)
+
+        val nameWidth = nameBounds(LONG_NAME).width
+        val cap = PROFILE_NAME_MAX_WIDTH * fontScale
+        assertTrue("name is $nameWidth wide, cap $cap", abs(nameWidth.value - cap.value) <= TOLERANCE_DP)
+    }
+
+    @Test
+    fun noPathIsShownBeforeTheBoardIsRead() {
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, SHORT_NAME)).assertExists()
+        composeRule.onAllNodesWithContentDescription(context.getString(R.string.adult_bar_path_description, ""), substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun onAPhoneTheKeyboardButtonStaysWhole() {
+        setBar(LONG_NAME, LONG_PATH, PHONE_WIDTH, LARGE_FONT_SCALE)
+
+        val keyboard = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).getBoundsInRoot()
+        assertTrue("keyboard is ${keyboard.width} wide", keyboard.width.value >= CHILD_BUTTON_MIN_WIDTH.value - TOLERANCE_DP)
+    }
+}

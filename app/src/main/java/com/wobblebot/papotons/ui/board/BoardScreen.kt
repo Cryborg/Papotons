@@ -638,6 +638,7 @@ fun BoardScreen(
             val board = state.board
             BoardAdultBar(
                 profileName = profileName,
+                boardPath = board?.path ?: persistentListOf(),
                 isLeaveGated = isLeaveGated,
                 onLeaveClick = actions.onLeaveClick,
                 onSettingsClick = actions.onSettingsClick,

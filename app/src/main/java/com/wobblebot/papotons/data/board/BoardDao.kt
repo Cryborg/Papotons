@@ -185,6 +185,10 @@ abstract class BoardDao {
     )
     abstract fun observeScreensOfOwner(boardId: Long): Flow<List<BoardEntity>>
 
+    /** The boards of [boardIds] that exist, in no particular order. */
+    @Query("SELECT * FROM boards WHERE id IN (:boardIds)")
+    abstract fun observeBoards(boardIds: List<Long>): Flow<List<BoardEntity>>
+
     @Query("UPDATE boards SET screen_position = :position WHERE id = :boardId")
     abstract suspend fun setScreenPosition(boardId: Long, position: Int)
 
