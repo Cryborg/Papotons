@@ -352,6 +352,24 @@ class BoardScreenLayoutTest {
     }
 
     @Test
+    fun onlyEditingPrintsAndItPrintsTheDisplayedBoard() {
+        val printed = mutableListOf<DisplayedBoard>()
+        var state by mutableStateOf(homeState)
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onPrint = { printed += it })) } }
+        val print = context.getString(R.string.print_open)
+
+        // Out of editing, the child's screen has no way to print.
+        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
+        // Nothing to print while the grid loads.
+        state = homeState.copy(isEditing = true, board = null)
+        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
+        state = homeState.copy(isEditing = true)
+        composeRule.onNodeWithContentDescription(print).performClick()
+
+        assertEquals(listOf(state.board), printed)
+    }
+
+    @Test
     fun aMessageWordIsCenteredUnderItsPictogram() {
         val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
         // Un mot plus large que son picto : c'est le cas où un alignement à gauche se verrait.

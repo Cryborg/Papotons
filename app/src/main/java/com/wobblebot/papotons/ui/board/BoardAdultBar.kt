@@ -45,8 +45,9 @@ private val NAME_ICON_SPACING = 6.dp
 
 /**
  * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
- * ouvert (pour savoir sur quelles grilles on est, jamais cliquable) ; au centre, ses écrans quand il
- * en a au moins deux ([ScreenTabs]) ; à droite, le bouton Bureau et la roue dentée, toujours entiers.
+ * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), précédé en édition du bouton
+ * Imprimer ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le bouton
+ * Bureau et la roue dentée, toujours entiers.
  * Les écrans sont centrés sur la barre, quelle que soit la longueur du prénom : ils prennent au plus
  * la largeur que laissent les deux côtés à part égale, le prénom se coupe pour leur laisser la place.
  * Elle ne réserve pas la place de la barre de navigation du système, masquée : quand celle-ci revient
@@ -60,6 +61,8 @@ fun BoardAdultBar(
     isLeaveGated: Boolean,
     onLeaveClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    /** The print button shows only when set: in editing, behind the adults' gate. */
+    onPrintClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Les écrans de l'utilisateur ; affichés à partir de deux. */
     screens: ImmutableList<Screen>,
@@ -74,7 +77,14 @@ fun BoardAdultBar(
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .height(ADULT_BAR_THICKNESS),
         content = {
-            ProfileName(profileName)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onPrintClick != null) {
+                    IconButton(onClick = onPrintClick) {
+                        Icon(painterResource(R.drawable.ic_print), stringResource(R.string.print_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                ProfileName(profileName, Modifier.weight(1f, fill = false))
+            }
             if (screens.size > 1 && selectedScreenId != null) {
                 ScreenTabs(screens = screens, selectedId = selectedScreenId, onChosen = onScreenChosen)
             } else {
@@ -109,11 +119,11 @@ fun BoardAdultBar(
 
 /** Un seul arrêt pour TalkBack, avec son contexte : « Utilisateur ouvert : Léo ». */
 @Composable
-private fun ProfileName(profileName: String?) {
+private fun ProfileName(profileName: String?, modifier: Modifier = Modifier) {
     val nameDescription = profileName?.let { stringResource(R.string.adult_bar_profile_description, it) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clearAndSetSemantics { if (nameDescription != null) contentDescription = nameDescription },
+        modifier = modifier.clearAndSetSemantics { if (nameDescription != null) contentDescription = nameDescription },
     ) {
         if (profileName != null) {
             Icon(

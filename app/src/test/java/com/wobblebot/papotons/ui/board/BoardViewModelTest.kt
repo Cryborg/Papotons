@@ -1451,6 +1451,23 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the print dialog keeps the edit within the photo's delay and ends it when closed later`() = runTest(dispatcher) {
+        val (viewModel, _) = editingEmptyHome()
+        viewModel.onPrintOpened()
+        nowMs += PHOTO_REQUEST_TIMEOUT_MS
+        assertTrue(viewModel.isAwaitingPrint)
+        viewModel.onResumed()
+        assertFalse(viewModel.isAwaitingPrint)
+        assertTrue(viewModel.state().isEditing)
+
+        viewModel.onPrintOpened()
+        nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
+        assertFalse(viewModel.isAwaitingPrint)
+        viewModel.onResumed()
+        assertFalse(viewModel.state().isEditing)
+    }
+
+    @Test
     fun `a photo coming back to a recreated process is discarded`() = runTest(dispatcher) {
         val (viewModel, _) = editingEmptyHome()
 
