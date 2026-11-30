@@ -275,7 +275,7 @@ class BoardScreenLayoutTest {
     private fun showInWindow(size: DpSize, state: BoardUiState, fontScale: Float = 1f) {
         val image = bundledPictogramImage()
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
+            SimulatedWindow(size) {
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalPictogramImages provides { image },

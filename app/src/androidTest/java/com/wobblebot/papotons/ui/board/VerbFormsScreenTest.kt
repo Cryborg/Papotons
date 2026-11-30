@@ -22,8 +22,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -134,7 +132,7 @@ class VerbFormsScreenTest {
         val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
         val pictured = verb.copy(pictogramId = BUNDLED_PICTOGRAM_ID)
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
+            SimulatedWindow(size) {
                 CompositionLocalProvider(LocalPictogramImages provides { image }) {
                     PapotonsTheme { BoardScreen(state = homeState.copy(verbForms = VerbFormsPage(pictured, avoir)), actions = actions()) }
                 }
@@ -142,10 +140,12 @@ class VerbFormsScreenTest {
         }
 
         val infinitive = composeRule.onNodeWithContentDescription(context.getString(R.string.conjugation_infinitive_description, "avoir")).getBoundsInRoot()
+        // Its row, not the button: on a row lower than 48 dp, the button's touch target overflows what it draws.
+        val row = composeRule.onNodeWithText(context.getString(R.string.conjugation_tense_past_compound)).getBoundsInRoot()
         val pictogram = composeRule.onNodeWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true).getBoundsInRoot()
         assertTrue(
-            "pictogram ${pictogram.height} in cell ${infinitive.height}",
-            pictogram.height.value >= infinitive.height.value * MIN_WIDE_PICTOGRAM_SHARE,
+            "pictogram ${pictogram.height} in row ${row.height}",
+            pictogram.height.value >= row.height.value * MIN_WIDE_PICTOGRAM_SHARE,
         )
         // Le mot a la moitié droite : un picto au-dessus prendrait toute la largeur.
         assertTrue("pictogram ends at ${pictogram.right} in ${infinitive.left}..${infinitive.right}", pictogram.right < (infinitive.left + infinitive.right) / 2)
