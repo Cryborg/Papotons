@@ -41,9 +41,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.then
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -102,6 +105,10 @@ private const val MANY_SCREENS = 4
 
 /** Un téléphone de 360 dp au zoom d'affichage maximal. */
 private val MAXIMUM_ZOOM_PHONE_WIDTH = 320.dp
+
+/** Téléphones courants (393 dp, 411 dp), de part et d'autre de la borne de « Terminer » écrit avec une alerte. */
+private val COMMON_PHONE_WIDTH = 393.dp
+private val WIDE_PHONE_WIDTH = 411.dp
 private val PORTRAIT_PHONE_HEIGHT = 740.dp
 // Un téléphone couché.
 private val LANDSCAPE_PHONE_WIDTH = 740.dp
@@ -183,6 +190,11 @@ class BoardScreenLayoutTest {
         state = homeState.copy(isEditing = true)
         composeRule.onNodeWithContentDescription(context.getString(R.string.edit_add_cell_description, 1, 2)).assertIsDisplayed()
         assertEquals("edit mode", original, cellBounds("Manger"))
+        // Dans un dossier, son nom (même long) prend la place du titre.
+        val folderName = "Nourriture et boissons du goûter"
+        state = homeState.copy(isEditing = true, board = checkNotNull(homeState.board).copy(name = folderName, canGoBack = true))
+        composeRule.onNodeWithContentDescription(context.getString(R.string.edit_folder_description, folderName)).assertIsDisplayed()
+        assertEquals("edit mode in a folder", original, cellBounds("Manger"))
 
         // Toutes les alertes à la fois : une seule tient en barre étroite, toutes en barre large.
         state = homeState.copy(speechStatus = SpeechStatus.LanguageMissing, isMuted = true, hasLostBoards = true)
@@ -501,6 +513,68 @@ class BoardScreenLayoutTest {
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         assertTrue("sentence is ${sentence.width} wide", sentence.width >= CHILD_BUTTON_MIN_WIDTH)
         assertTrue("clear ends at ${clear.right}", clear.right <= MAXIMUM_ZOOM_PHONE_WIDTH)
+    }
+
+    @Test
+    fun aPhoneWithALargeFontKeepsTheFolderEditableAndDoneReachable() {
+        assertFolderTitleKeepsATarget(PORTRAIT_PHONE_WIDTH, LARGE_FONT_SCALE, isMuted = false)
+    }
+
+    @Test
+    fun commonPhonesWithAnAlertKeepTheFolderEditableAndDoneReachable() {
+        // « Terminer » écrit d'un côté de la borne, en icône de l'autre : le titre garde sa cible.
+        assertFolderTitleKeepsATarget(COMMON_PHONE_WIDTH, fontScale = 1f, isMuted = true)
+        assertFolderTitleKeepsATarget(WIDE_PHONE_WIDTH, fontScale = 1f, isMuted = true)
+    }
+
+    /**
+     * En édition dans un dossier au nom long : entre la dernière icône de gauche et la sauvegarde, la
+     * place d'une cible pour le titre. Pas sa largeur : celle d'un `IconButton` écrasé reste de 40 dp.
+     */
+    private fun assertFolderTitleKeepsATarget(width: Dp, fontScale: Float, isMuted: Boolean) {
+        val folderName = "Nourriture et boissons du goûter"
+        val state = homeState.copy(
+            isEditing = true,
+            isMuted = isMuted,
+            board = checkNotNull(homeState.board).copy(name = folderName, canGoBack = true),
+        )
+        composeRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(width, PORTRAIT_PHONE_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
+            ) {
+                PapotonsTheme { BoardScreen(state = state, actions = noActions) }
+            }
+        }
+
+        val leftmost = if (isMuted) R.string.volume_muted_alert else R.string.board_home
+        val left = composeRule.onNodeWithContentDescription(context.getString(leftmost)).getBoundsInRoot()
+        val backup = composeRule.onNodeWithContentDescription(context.getString(R.string.backup_open)).getBoundsInRoot()
+        val done = composeRule.onNode(
+            hasText(context.getString(R.string.edit_done)) or hasContentDescription(context.getString(R.string.edit_done)),
+        ).getBoundsInRoot()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.edit_folder_description, folderName)).assertIsDisplayed()
+        assertTrue(
+            "title room is ${backup.left - left.right} at $width",
+            backup.left - left.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
+        )
+        assertTrue("done ends at ${done.right} at $width", done.right <= width)
+    }
+
+    @Test
+    fun aPhoneWithANormalFontKeepsDoneWrittenInAFolder() {
+        // « Terminer », seule sortie de l'édition, reste écrit en entrant dans un dossier.
+        val state = homeState.copy(
+            isEditing = true,
+            board = checkNotNull(homeState.board).copy(name = "Nourriture et boissons du goûter", canGoBack = true),
+        )
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+                PapotonsTheme { BoardScreen(state = state, actions = noActions) }
+            }
+        }
+
+        val done = composeRule.onNodeWithText(context.getString(R.string.edit_done)).getBoundsInRoot()
+        assertTrue("done ends at ${done.right}", done.right <= PORTRAIT_PHONE_WIDTH)
     }
 
     @Test

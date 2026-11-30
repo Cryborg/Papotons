@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
@@ -253,13 +254,13 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onCellClick(cell: Cell) {
-        // En édition, rien ne parle et aucun dossier ne s'ouvre : la case s'ouvre dans l'éditeur.
-        if (isEditing.value) {
+        val linkedBoardId = cell.linkedBoardId
+        // En édition, rien ne parle : un mot s'édite au toucher, un dossier de l'intérieur (`onEditFolder`).
+        if (isEditing.value && linkedBoardId == null) {
             val boardId = uiState.value.board?.id ?: return
             cellEditing.open(EditTarget.ExistingCell(boardId, cell))
             return
         }
-        val linkedBoardId = cell.linkedBoardId
         if (linkedBoardId != null) {
             // Un second appui pendant que la grille suivante se charge viserait encore l'ancienne
             // grille affichée : il n'empile rien.
@@ -485,12 +486,27 @@ class BoardViewModel @Inject constructor(
 
     fun onEditorDelete() = cellEditing.onEditorDelete()
 
-    /** Pour modifier le contenu d'un dossier : on y entre, toujours en édition. */
-    fun onEditorOpenFolder() {
-        val target = cellEditing.editor.value?.target as? EditTarget.ExistingCell ?: return
-        val linkedBoardId = target.cell.linkedBoardId ?: return
-        cellEditing.close()
-        navigation.update { stack -> if (isShowingTopOf(stack)) stack.adding(linkedBoardId) else stack }
+    /** En édition, dans un dossier : sa case, dans la grille d'où on l'a ouvert, s'ouvre dans l'éditeur. */
+    fun onEditFolder() {
+        val stack = navigation.value
+        if (!isEditing.value || stack.size < 2 || !isShowingTopOf(stack)) return
+        openFolderCellEditor(parentId = stack[stack.lastIndex - 1], folderId = stack.last(), whileShowing = stack)
+    }
+
+    /**
+     * La case de [parentId] qui mène à [folderId] s'ouvre dans l'éditeur, si l'adulte n'a quitté ni la
+     * pile [whileShowing] ni l'édition, ni ouvert autre chose, le temps de la lecture. Sans case
+     * (supprimée entre-temps avec son dossier), rien ne s'ouvre.
+     */
+    private fun openFolderCellEditor(parentId: Long, folderId: Long, whileShowing: PersistentList<Long>) {
+        viewModelScope.launch {
+            val folderCell = repository.observeBoard(parentId).first()?.cells?.firstOrNull { it.linkedBoardId == folderId }
+            val isUndisturbed = isEditing.value && navigation.value == whileShowing &&
+                cellEditing.editor.value == null && settingsPage.value == null
+            if (folderCell != null && isUndisturbed) {
+                cellEditing.open(EditTarget.ExistingCell(parentId, folderCell))
+            }
+        }
     }
 
     fun onAcknowledgeLostBoards() {
@@ -588,6 +604,12 @@ class BoardViewModel @Inject constructor(
             // s'afficherait plus jusqu'à la fin du processus. `ensureHomeBoard` remet le vocabulaire de
             // base et lève l'alerte si c'est une perte.
             if (stack.size == 1) reopenHome()
+            // En édition, la case d'un dossier perdu s'ouvre dans l'éditeur : l'adulte peut encore la
+            // supprimer ou la refaire, alors qu'un appui ne fait que revenir ici.
+            val parentStack = stack.removingAt(stack.lastIndex)
+            if (isEditing.value && parentStack.isNotEmpty() && navigation.value == parentStack) {
+                openFolderCellEditor(parentId = parentStack.last(), folderId = stack.last(), whileShowing = parentStack)
+            }
             // L'accueil réinséré garde son id : la pile ne change pas et le collecteur ne verrait rien.
             verbForms.value = null
             return null

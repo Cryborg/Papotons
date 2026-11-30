@@ -290,6 +290,7 @@ class BoardViewModelTest {
         viewModel.tap("lost")
 
         assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
+        assertNull(viewModel.state().editor)
     }
 
     @Test
@@ -829,7 +830,6 @@ class BoardViewModelTest {
         assertTrue(viewModel.state().hasMoveFailed)
 
         viewModel.onCellClick(viewModel.cell("A"))
-        viewModel.onEditorOpenFolder()
         assertFalse(viewModel.state().hasMoveFailed)
     }
 
@@ -965,7 +965,7 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `while editing a tap opens the editor, never speaks nor opens a folder`() = runTest(dispatcher) {
+    fun `while editing a word opens the editor, a folder opens, nothing speaks`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.onStartEditing()
 
@@ -976,8 +976,8 @@ class BoardViewModelTest {
 
         assertEquals(emptyList<String>(), speaker.spoken)
         assertEquals(emptyList<String>(), viewModel.messageTexts())
-        assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
-        assertEquals("A", (viewModel.state().editor?.target as? EditTarget.ExistingCell)?.cell?.label)
+        assertEquals(2L, viewModel.state().board?.id)
+        assertNull(viewModel.state().editor)
     }
 
     @Test
@@ -1034,13 +1034,15 @@ class BoardViewModelTest {
         assertNull(viewModel.state().board?.grid?.get(0)?.get(1)?.linkedBoardId)
 
         viewModel.tap("A")
-        viewModel.onEditorOpenFolder()
         viewModel.tap("B")
+        viewModel.onEditFolder()
         viewModel.onEditorDelete()
 
-        // B (grille 3) part ; A (grille 2, ouverte et porteuse de la case) reste.
+        // B (grille 3, ouverte) part avec sa case : on revient dans A (grille 2, porteuse de la case), qui reste.
         assertFalse(dao.boards.value.any { it.id == 3L })
+        assertFalse(dao.cells.value.any { it.id == 5L })
         assertEquals(2L, viewModel.state().board?.id)
+        assertNull(viewModel.state().editor)
     }
 
     @Test
@@ -1114,15 +1116,85 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `a folder opened from the editor stays in edit mode`() = runTest(dispatcher) {
+    fun `a folder tapped in edit mode opens and stays in edit mode`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onStartEditing()
+
+        viewModel.tap("A")
+
+        assertEquals(2L, viewModel.state().board?.id)
+        assertTrue(viewModel.state().isEditing)
+        assertNull(viewModel.state().editor)
+    }
+
+    @Test
+    fun `the open folder is edited from inside, through its cell in the board above`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.onStartEditing()
         viewModel.tap("A")
 
-        viewModel.onEditorOpenFolder()
+        viewModel.onEditFolder()
 
+        val target = viewModel.state().editor?.target as EditTarget.ExistingCell
+        assertEquals(HOME_BOARD_ID, target.boardId)
+        assertEquals(3L, target.cell.id)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
         assertEquals(2L, viewModel.state().board?.id)
-        assertTrue(viewModel.state().isEditing)
+        assertEquals("Animaux", viewModel.state().board?.name)
+    }
+
+    @Test
+    fun `a folder whose board is lost comes back to its cell in the editor, to be deleted`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.onStartEditing()
+
+        viewModel.tap("lost")
+
+        assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
+        assertEquals(4L, (viewModel.state().editor?.target as EditTarget.ExistingCell).cell.id)
+        viewModel.onEditorDelete()
+        assertFalse(dao.cells.value.any { it.id == 4L })
+    }
+
+    @Test
+    fun `the folder editor stays closed when the adult leaves the folder or the edit, or opens the settings, during the read`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.onStartEditing()
+        viewModel.tap("A")
+
+        dao.areReadsHeld.value = true
+        viewModel.onEditFolder()
+        viewModel.onBack()
+        dao.areReadsHeld.value = false
+        assertNull(viewModel.state().editor)
+
+        viewModel.tap("A")
+        dao.areReadsHeld.value = true
+        viewModel.onEditFolder()
+        viewModel.onStopEditing()
+        dao.areReadsHeld.value = false
+        assertNull(viewModel.state().editor)
+
+        viewModel.onStartEditing()
+        dao.areReadsHeld.value = true
+        viewModel.onEditFolder()
+        viewModel.onOpenSettings()
+        dao.areReadsHeld.value = false
+        assertNull(viewModel.state().editor)
+    }
+
+    @Test
+    fun `a screen has no folder to edit, and outside edit mode nothing opens`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onStartEditing()
+        viewModel.onEditFolder()
+        assertNull(viewModel.state().editor)
+
+        viewModel.onStopEditing()
+        viewModel.tap("A")
+        viewModel.onEditFolder()
         assertNull(viewModel.state().editor)
     }
 
@@ -1602,21 +1674,17 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `stopping the edit or opening a folder deletes the photo not yet saved`() = runTest(dispatcher) {
+    fun `stopping the edit deletes the photo not yet saved`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.onStartEditing()
         viewModel.tap("A")
+        viewModel.onEditFolder()
         viewModel.onGalleryRequested()
         viewModel.onPhotoResult(gallery)
 
-        viewModel.onEditorOpenFolder()
-        assertEquals(listOf("photo1.jpg"), photos.deleted)
-
-        viewModel.tap("B")
-        viewModel.onGalleryRequested()
-        viewModel.onPhotoResult(gallery)
         viewModel.onStopEditing()
-        assertEquals(listOf("photo1.jpg", "photo2.jpg"), photos.deleted)
+
+        assertEquals(listOf("photo1.jpg"), photos.deleted)
     }
 
     @Test

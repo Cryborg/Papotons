@@ -21,7 +21,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +75,6 @@ fun CellEditorDialog(
     state: CellEditorState,
     onSave: (CellContent, asFolder: Boolean) -> Unit,
     onDelete: () -> Unit,
-    onOpenFolder: () -> Unit,
     onSearchPictogram: (query: String) -> Unit,
     onRemovePictogram: () -> Unit,
     /** `null` : l'appareil n'a pas d'appareil photo, le bouton n'est pas proposé. */
@@ -85,7 +83,7 @@ fun CellEditorDialog(
     onClose: () -> Unit,
 ) {
     key(state.openingId) {
-        CellEditor(state, onSave, onDelete, onOpenFolder, onSearchPictogram, onRemovePictogram, onTakePhoto, onChoosePhoto, onClose)
+        CellEditor(state, onSave, onDelete, onSearchPictogram, onRemovePictogram, onTakePhoto, onChoosePhoto, onClose)
     }
 }
 
@@ -95,7 +93,6 @@ private fun CellEditor(
     state: CellEditorState,
     onSave: (CellContent, asFolder: Boolean) -> Unit,
     onDelete: () -> Unit,
-    onOpenFolder: () -> Unit,
     onSearchPictogram: (query: String) -> Unit,
     onRemovePictogram: () -> Unit,
     onTakePhoto: (() -> Unit)?,
@@ -216,16 +213,6 @@ private fun CellEditor(
                     if (existing != null) {
                         TextButton(onClick = { isDeleteConfirmOpen = true }, enabled = !state.isWriting && !state.isImportingPhoto) {
                             Text(stringResource(R.string.editor_delete), color = MaterialTheme.colorScheme.error)
-                        }
-                        if (existing.linkedBoardId != null) {
-                            // Seulement sans modification ni photo en cours d'import : ouvrir le dossier ferme
-                            // l'éditeur et jetterait le brouillon sans le dire.
-                            val isUnchanged = label == existing.label && pictogramId == existing.pictogramId &&
-                                categoryName == existing.category?.name && photoFile == existing.photoFile &&
-                                spokenText == existing.spokenText.orEmpty()
-                            OutlinedButton(onClick = onOpenFolder, enabled = !state.isWriting && !state.isImportingPhoto && isUnchanged) {
-                                Text(stringResource(R.string.editor_open_folder))
-                            }
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))

@@ -164,9 +164,8 @@ private fun CellButton(
     // En édition, il soulève la case (`cellDrag`).
     val hasForms = cell.category == WordCategory.VERB && !isFolder && !isEditing
     val description = when {
-        isEditing && isFolder -> stringResource(R.string.edit_folder_description, cell.label)
-        isEditing -> stringResource(R.string.edit_cell_description, cell.label)
         isFolder -> stringResource(R.string.board_folder_description, cell.label)
+        isEditing -> stringResource(R.string.edit_cell_description, cell.label)
         else -> null
     }
     CellCard(

@@ -117,6 +117,7 @@ data class BoardActions(
     val onLeaveClick: () -> Unit = {},
     val onScreenChosen: (Long) -> Unit = {},
     val onCellMoved: (cell: Cell, toRow: Int, toColumn: Int) -> Unit = { _, _, _ -> },
+    val onEditFolder: () -> Unit = {},
 )
 
 /** Ce qu'ouvre le contrôle des adultes (code d'un accompagnant, ou calcul) quand il est passé. */
@@ -184,6 +185,7 @@ fun BoardRoute(
             onEmptySlotClick = viewModel::onEmptySlotClick,
             onStopEditing = viewModel::onStopEditing,
             onBackupClick = backupViewModel::onOpen,
+            onEditFolder = viewModel::onEditFolder,
             onCellLongClick = viewModel::onCellLongClick,
             onVerbFormClick = viewModel::onVerbFormClick,
             onLeaveClick = {
@@ -436,7 +438,6 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
             state = editor,
             onSave = viewModel::onEditorSave,
             onDelete = viewModel::onEditorDelete,
-            onOpenFolder = viewModel::onEditorOpenFolder,
             onSearchPictogram = viewModel::onSearchOpen,
             onRemovePictogram = viewModel::onChosenPictogramRemoved,
             onTakePhoto = if (canTakePhoto) {
@@ -541,9 +542,11 @@ fun BoardScreen(
                     EditBanner(
                         onDone = actions.onStopEditing,
                         onBackup = actions.onBackupClick,
+                        onEditFolder = actions.onEditFolder,
                         hasUnsavedChanges = hasUnsavedChanges,
-                        modifier = Modifier.weight(1f),
+                        folderName = state.board?.takeIf { it.canGoBack }?.name,
                         hasMoveFailed = state.hasMoveFailed,
+                        modifier = Modifier.weight(1f),
                     )
                 } else {
                     MessageBar(

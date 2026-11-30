@@ -66,7 +66,6 @@
     <string name="editor_save">Enregistrer</string>
     <string name="editor_cancel">Annuler</string>
     <string name="editor_delete">Supprimer</string>
-    <string name="editor_open_folder">Ouvrir le dossier</string>
     <string name="editor_failed_storage">L\'enregistrement a échoué. Réessayez ; si cela continue, la mémoire de l\'appareil est peut-être pleine.</string>
     <string name="editor_failed_conflict">Cette place vient d\'être prise, ou la case n\'existe plus. Fermez et réessayez.</string>
     <string name="editor_delete_word_confirm">Supprimer « %1$s » ?</string>
