@@ -194,12 +194,13 @@ Aucun réseau. Un lancement raté se refait par un nouvel appui (la session est 
 
 **Reste pour la tablette de Franck** : verrouillage par code, confirmation d'épinglage au retour devant l'enfant, retour automatique d'une vraie appli (YouTube Kids, un jeu), bulle par-dessus une appli plein écran, écran éteint longtemps, « paramètres restreints » pour une appli installée par adb, surcouche du constructeur.
 
-## Points ouverts pour Franck
+## Points tranchés par Franck le 2026-11-30
 
-1. **Service au premier plan `specialUse`**, sa déclaration Play avec vidéo, et une première publication sur la piste de test fermé (un refus bloquerait toute mise à jour). Repli si refus : alarme exacte sans bulle. Recommandé : le service et la bulle.
-2. **Toujours un temps** (recommandé) : « Sans limite » rendrait la tablette à l'enfant pour de bon, même pour un utilisateur protégé. Autres choix : « Sans limite » seulement pour un utilisateur non protégé, ou avec une bulle « Revenir » sans fin.
-3. **Une case Appli parle-t-elle ?** Recommandé : non, comme un dossier. Sinon elle dit son libellé avant de lancer l'appli (sans entrer dans la phrase).
-4. **Bulle** en haut à droite, fixe (recommandé), ou un autre coin ; elle peut cacher un bouton de l'appli lancée.
-5. **Durées** : 5, 10, 15, 20, 30, 45 min et 1 h, 15 min par défaut.
-6. **Retour anticipé** : revenir sur Papotons, par n'importe quel chemin, termine le temps (recommandé), plutôt que de garder le temps restant.
-7. **Trois autorisations de plus** dans le manifeste (et dans `InvariantsTest`) : à acter comme compatibles avec l'invariant 1.
+Toutes les recommandations retenues : service au premier plan `specialUse` et bulle, première publication sur la piste de test fermé ; toujours un temps ; une case Appli ne parle pas ; bulle en haut à droite, fixe ; durées 5, 10, 15, 20, 30, 45 min et 1 h, 15 min par défaut ; tout retour termine le temps ; trois autorisations de plus, compatibles avec l'invariant 1.
+
+## Écarts de l'implémentation au plan
+
+- **Pas de `CellKind`** : l'éditeur garde `onSave(CellContent, asFolder)`. Une case Appli s'écrit comme un mot (`addWord`), son appli voyage dans `CellContent.app` ; un troisième genre ne changeait rien à l'écriture et touchait tous les tests d'édition. Le genre de la nouvelle case reste local à l'éditeur (`NewCellKind`).
+- **Attente de la page d'autorisation libérée à `ON_START`**, pas par un `StartActivityForResult` : la page d'Android peut s'ouvrir dans sa propre tâche et rendre un résultat avant même le passage de Papotons par `ON_STOP`. Le retard se mesure au retour (`CellEditing.onReturnToForeground`).
+- **Disponibilité, icônes et liste** fournies par `MainActivity` (`LocalAppAvailability`, `LocalAppIcons`, `LocalAppIconLoader`), comme les pictos et les photos ; `AppsViewModel` porte la session, l'intent de lancement et la relecture à la reprise.
+- **Notification fixe** (« Touchez pour revenir à Papotons. ») : le temps restant se lit sur la bulle.
