@@ -1,6 +1,5 @@
 package com.wobblebot.papotons.ui.board
 
-import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.SystemClock
@@ -14,10 +13,6 @@ import com.wobblebot.papotons.data.conjugation.Conjugations
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
-import com.wobblebot.papotons.data.pictogram.TooManyResultsException
-import com.wobblebot.papotons.data.pictogram.isSearchable
-import com.wobblebot.papotons.data.board.CellChangedException
-import com.wobblebot.papotons.data.board.CellNotFoundException
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
@@ -54,19 +49,12 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 import javax.inject.Inject
 
 private const val TAG = "BoardViewModel"
-private const val PARALLEL_THUMBNAILS = 4
-
-/** Au-delà, une photo revenue de l'appli photo est ignorée et l'édition se termine. */
-internal const val PHOTO_REQUEST_TIMEOUT_MS = 2 * 60 * 1000L
 
 /** Ce que l'écran lit en plus de la grille et de la phrase, regroupé pour tenir dans un `combine`. */
 private data class SecondaryState(
@@ -91,9 +79,9 @@ class BoardViewModel @Inject constructor(
     private val repository: BoardRepository,
     private val speaker: Speaker,
     private val mediaVolume: MediaVolume,
-    private val arasaac: ArasaacClient,
-    private val pictogramStore: PictogramStore,
-    private val photos: PhotoStore,
+    arasaac: ArasaacClient,
+    pictogramStore: PictogramStore,
+    photos: PhotoStore,
     private val conjugations: Conjugations,
     /**
      * Miroir de la pile et de la phrase, pour survivre à la mort du processus : lu une seule fois
@@ -130,30 +118,6 @@ class BoardViewModel @Inject constructor(
 
     /** Monte à chaque entrée en édition : l'échec d'un déplacement ne s'affiche que dans l'édition qui l'a lancé. */
     private var editSession = 0L
-    private val editor = MutableStateFlow<CellEditorState?>(null)
-    private var writeCount = 0L
-
-    /** La recherche ouverte, ses images téléchargées, et le picto choisi : jamais sauvés, comme l'édition. */
-    private val pictogramSearch = MutableStateFlow<PictogramSearchState?>(null)
-    private var searchJob: Job? = null
-    private val foundBytes = HashMap<Long, ByteArray>()
-    private var chosenBytes: Pair<Long, ByteArray>? = null
-
-    /** Change à chaque recherche : une vignette d'une recherche remplacée ne touche plus rien. */
-    private var searchCount = 0L
-
-    /** Une photo préparée dans l'éditeur et écrite dans aucune case : à effacer si on y renonce. */
-    private var unsavedPhoto: String? = null
-
-    /** Change à chaque photo demandée ou abandonnée : un import arrivé trop tard est jeté. */
-    private var photoCount = 0L
-
-    /** Change à chaque import lancé : seul le dernier vide la prise de vue. */
-    private var importCount = 0L
-
-    /** Depuis quand l'appli photo ou le sélecteur sont ouverts ; `null` sinon. */
-    private var photoRequestedAtMs: Long? = null
-    private var cameraCapture: Uri? = null
 
     /**
      * La page des formes ouverte par un appui long, à la place de la grille. Jamais dans [savedState] :
@@ -167,8 +131,19 @@ class BoardViewModel @Inject constructor(
     /** L'horloge du délai de prise de vue ; remplaçable en test. */
     internal var elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime
 
+    private val cellEditing = CellEditing(
+        scope = viewModelScope,
+        repository = repository,
+        arasaac = arasaac,
+        pictogramStore = pictogramStore,
+        photos = photos,
+        elapsedRealtimeMs = { elapsedRealtimeMs() },
+        openRootBoardId = { navigation.value.first() },
+        onPhotoTooLate = ::onStopEditing,
+    )
+
     /** Un choix de photo est en cours : l'appli passe par `ON_STOP` sans que l'adulte soit parti. */
-    val isAwaitingPhoto: Boolean get() = photoRequestedAtMs != null
+    val isAwaitingPhoto: Boolean get() = cellEditing.isAwaitingPhoto
 
     /**
      * La grille affichée reste la précédente tant que la suivante n'est pas lue : une grille
@@ -205,8 +180,8 @@ class BoardViewModel @Inject constructor(
                 mediaVolume.isMuted,
                 isVolumeLockedDialogOpen,
                 combine(isEditing, settingsPage, hasMoveFailed, ::AdultState),
-                editor,
-                pictogramSearch,
+                cellEditing.editor,
+                cellEditing.pictogramSearch,
             ) { isMuted, isDialogOpen, adult, editor, search ->
                 SecondaryState(
                     isMuted = isMuted,
@@ -281,7 +256,7 @@ class BoardViewModel @Inject constructor(
         // En édition, rien ne parle et aucun dossier ne s'ouvre : la case s'ouvre dans l'éditeur.
         if (isEditing.value) {
             val boardId = uiState.value.board?.id ?: return
-            editor.value = CellEditorState(EditTarget.ExistingCell(boardId, cell))
+            cellEditing.open(EditTarget.ExistingCell(boardId, cell))
             return
         }
         val linkedBoardId = cell.linkedBoardId
@@ -407,15 +382,8 @@ class BoardViewModel @Inject constructor(
     fun onStopEditing() {
         isEditing.value = false
         hasMoveFailed.value = false
-        closeEditor()
-        onSearchClose()
-    }
-
-    /** Ferme l'éditeur sans garde : la photo prise et pas enregistrée part avec lui. */
-    private fun closeEditor() {
-        editor.value = null
-        chosenBytes = null
-        discardUnsavedPhoto()
+        cellEditing.close()
+        cellEditing.onSearchClose()
     }
 
     /** Un autre utilisateur : ses grilles, et pas la phrase de l'autre. */
@@ -430,11 +398,11 @@ class BoardViewModel @Inject constructor(
      * on l'attend, puis on relit.
      */
     private fun reopenFromStart() {
-        closeEditor()
+        cellEditing.close()
         hasMoveFailed.value = false
         // Pas seulement le collecteur de pile : une pile qui revient à la même valeur ([1], [], [1]) peut lui échapper.
         verbForms.value = null
-        onSearchClose()
+        cellEditing.onSearchClose()
         viewModelScope.launch {
             homeOpening?.join()
             navigation.value = persistentListOf()
@@ -485,305 +453,44 @@ class BoardViewModel @Inject constructor(
     fun onEmptySlotClick(row: Int, column: Int) {
         if (!isEditing.value) return
         val boardId = uiState.value.board?.id ?: return
-        editor.value = CellEditorState(EditTarget.NewCell(boardId, row, column))
+        cellEditing.open(EditTarget.NewCell(boardId, row, column))
     }
 
-    fun onEditorClose() {
-        editor.update { current -> if (current?.isWriting == true) current else null }
-        if (editor.value == null) {
-            chosenBytes = null
-            discardUnsavedPhoto()
-        }
-    }
+    fun onEditorClose() = cellEditing.onEditorClose()
 
-    /** Juste avant d'ouvrir l'appli photo : le fichier où elle écrit, vidé d'avance. */
-    fun onCameraRequested(): Uri {
-        photoRequestedAtMs = elapsedRealtimeMs()
-        return photos.freshCameraCapture().also { cameraCapture = it }
-    }
+    fun onCameraRequested(): Uri = cellEditing.onCameraRequested()
 
-    fun onGalleryRequested() {
-        photoRequestedAtMs = elapsedRealtimeMs()
-    }
+    fun onGalleryRequested() = cellEditing.onGalleryRequested()
 
-    /** Aucune appli photo ni sélecteur : un message, jamais un plantage. */
-    fun onPhotoRequestFailed() {
-        photoRequestedAtMs = null
-        editor.update { it?.copy(photoFailure = PhotoFailure.NoPhotoApp) }
-    }
+    fun onPhotoRequestFailed() = cellEditing.onPhotoRequestFailed()
 
-    /** L'appareil photo a rendu la main ; [isSaved] faux si l'adulte a renoncé. */
-    fun onCameraResult(isSaved: Boolean) {
-        onPhotoResult(if (isSaved) cameraCapture else null)
-    }
+    fun onCameraResult(isSaved: Boolean) = cellEditing.onCameraResult(isSaved)
 
-    /**
-     * Une photo revenue de l'appareil photo ou du sélecteur. Revenue plus de [PHOTO_REQUEST_TIMEOUT_MS]
-     * après la demande, l'adulte est sans doute parti et l'enfant a repris la tablette dans la tâche
-     * de l'appli photo : l'édition se termine, la photo est ignorée.
-     */
-    fun onPhotoResult(source: Uri?) {
-        // Process killed while the camera was open: the photo the adult took must not stay in the cache.
-        val requestedAt = photoRequestedAtMs ?: run {
-            photos.discardCameraCapture()
-            return
-        }
-        photoRequestedAtMs = null
-        if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Photo came back too late, edit mode ended")
-            photos.discardCameraCapture()
-            onStopEditing()
-            return
-        }
-        // Pendant une écriture, l'éditeur ne change pas (la photo en cours de validation lui appartient).
-        if (source == null || editor.value == null || editor.value?.isWriting == true) {
-            photos.discardCameraCapture()
-            return
-        }
-        val photoNumber = ++photoCount
-        val importNumber = ++importCount
-        editor.update { it?.copy(isImportingPhoto = true, photoFailure = null) }
-        viewModelScope.launch {
-            val name = photos.prepare(source)
-            // « Retirer » rend les boutons pendant l'import : une photo demandée depuis écrit peut-être
-            // déjà dans la prise de vue, c'est son propre retour qui la videra.
-            if (importNumber == importCount && photoRequestedAtMs == null) photos.discardCameraCapture()
-            if (photoNumber != photoCount || editor.value == null) {
-                if (name != null) photos.delete(name)
-                return@launch
-            }
-            if (name == null) {
-                editor.update { it?.copy(isImportingPhoto = false, photoFailure = PhotoFailure.UnusableImage) }
-                return@launch
-            }
-            discardUnsavedPhoto()
-            unsavedPhoto = name
-            // Une photo remplace le picto : la règle de priorité ne sert qu'aux données incohérentes.
-            chosenBytes = null
-            editor.update { it?.copy(isImportingPhoto = false, chosenPhoto = name, chosenPictogram = null) }
-        }
-    }
+    fun onPhotoResult(source: Uri?) = cellEditing.onPhotoResult(source)
 
-    private fun discardUnsavedPhoto() {
-        photoCount++
-        val name = unsavedPhoto ?: return
-        unsavedPhoto = null
-        viewModelScope.launch { photos.delete(name) }
-    }
+    fun onSearchOpen(query: String) = cellEditing.onSearchOpen(query)
 
-    /**
-     * Ouvre la recherche, le champ prérempli avec [query] (le libellé de la case). Rien ne part
-     * avant « Chercher » : le libellé peut être un prénom, l'adulte lit d'abord l'avertissement.
-     */
-    fun onSearchOpen(query: String) {
-        if (editor.value == null) return
-        pictogramSearch.value = PictogramSearchState(query)
-    }
+    fun onChosenPictogramRemoved() = cellEditing.onChosenPictogramRemoved()
 
-    /** « Retirer » dans l'éditeur : le choix fait dans la recherche est oublié (une rotation ne le remet pas). */
-    fun onChosenPictogramRemoved() {
-        // Pendant une écriture, l'éditeur ne change pas : son résultat doit pouvoir le refermer.
-        if (editor.value?.isWriting == true) return
-        chosenBytes = null
-        // Un import en cours est abandonné avec : l'éditeur ne reste pas bloqué à l'attendre.
-        discardUnsavedPhoto()
-        editor.update { it?.copy(chosenPictogram = null, chosenPhoto = null, isImportingPhoto = false, photoFailure = null) }
-    }
+    fun onSearch(query: String) = cellEditing.onSearch(query)
 
-    /**
-     * Une recherche remplace la précédente (annulée, connexions fermées). Vignettes 4 à la fois au
-     * plus ; une vignette qui échoue reste grise, les autres s'affichent.
-     */
-    fun onSearch(query: String) {
-        searchJob?.cancel()
-        foundBytes.clear()
-        val searchNumber = ++searchCount
-        if (!isSearchable(query)) {
-            pictogramSearch.value = PictogramSearchState(query)
-            return
-        }
-        pictogramSearch.value = PictogramSearchState(query, SearchStatus.Loading)
-        searchJob = viewModelScope.launch {
-            val results = try {
-                arasaac.search(query)
-            } catch (exception: TooManyResultsException) {
-                if (searchNumber == searchCount) pictogramSearch.update { it?.copy(status = SearchStatus.TooManyResults) }
-                return@launch
-            } catch (exception: IOException) {
-                // Une recherche déjà remplacée (son délai expire après coup) ne touche plus rien.
-                if (searchNumber != searchCount) return@launch
-                // Ni connexion ni réponse lisible : l'adulte a « Réessayer ».
-                Log.w(TAG, "Pictogram search failed", exception)
-                pictogramSearch.update { it?.copy(status = SearchStatus.Failed) }
-                return@launch
-            }
-            if (searchNumber != searchCount) return@launch
-            pictogramSearch.update { current ->
-                current?.copy(status = SearchStatus.Done, results = results.map { FoundPictogram(it.id, it.keyword) }.toImmutableList())
-            }
-            val permits = Semaphore(PARALLEL_THUMBNAILS)
-            coroutineScope {
-                for (result in results) {
-                    launch { permits.withPermit { loadThumbnail(result.id, searchNumber) } }
-                }
-            }
-        }
-    }
+    fun onSearchPick(pictogramId: Long) = cellEditing.onSearchPick(pictogramId)
 
-    private suspend fun loadThumbnail(pictogramId: Long, searchNumber: Long) {
-        val bytes = try {
-            arasaac.download(pictogramId)
-        } catch (exception: IOException) {
-            Log.w(TAG, "Thumbnail $pictogramId failed", exception)
-            return
-        }
-        val image = pictogramStore.decode(bytes) ?: return
-        if (searchNumber != searchCount) return
-        foundBytes[pictogramId] = bytes
-        pictogramSearch.update { current ->
-            current?.copy(results = current.results.map { if (it.id == pictogramId) it.copy(image = image) else it }.toImmutableList())
-        }
-    }
+    fun onSearchClose() = cellEditing.onSearchClose()
 
-    /** Le picto choisi va dans l'éditeur ; il n'est gardé sur l'appareil qu'à l'« Enregistrer ». */
-    fun onSearchPick(pictogramId: Long) {
-        val bytes = foundBytes[pictogramId] ?: return
-        val image = pictogramSearch.value?.results?.firstOrNull { it.id == pictogramId }?.image ?: return
-        chosenBytes = pictogramId to bytes
-        // Un picto remplace la photo choisie.
-        discardUnsavedPhoto()
-        editor.update { it?.copy(chosenPictogram = ChosenPictogram(pictogramId, image), chosenPhoto = null, photoFailure = null) }
-        onSearchClose()
-    }
-
-    fun onSearchClose() {
-        searchCount++
-        searchJob?.cancel()
-        searchJob = null
-        foundBytes.clear()
-        pictogramSearch.value = null
-    }
-
-    /** [asFolder] ne compte que pour une nouvelle case : une case existante garde son type. */
     fun onEditorSave(content: CellContent, asFolder: Boolean) {
-        if (editor.value?.isImportingPhoto == true) return
         // À l'appui : à la taille des dossiers du jeu affiché, pas de celui ouvert quand l'écriture aboutit.
-        val folderSize = uiState.value.boardSize ?: BoardSize.STANDARD
-        writeFromEditor { target, writeToken ->
-            // La photo validée d'abord ; validation idempotente : un nouvel essai après un échec en
-            // base réutilise le même fichier.
-            val photo = content.photoFile
-            // Seules deux photos peuvent être écrites : celle choisie ici, ou celle que la case a déjà.
-            // Une autre (brouillon en retard d'une frame) viserait un fichier peut-être effacé.
-            if (photo != null && photo != unsavedPhoto && photo != (target as? EditTarget.ExistingCell)?.cell?.photoFile) {
-                throw IOException("Photo is not this editor's")
-            }
-            // L'écriture prend la photo en charge : un « Terminer » ou un départ pendant qu'elle tourne
-            // ne doit pas effacer un fichier que la case va viser. Rendue à l'éditeur si l'écriture échoue.
-            val ownedPhoto = photo?.takeIf { it == unsavedPhoto }
-            if (ownedPhoto != null) unsavedPhoto = null
-            try {
-                // Seule la photo choisie dans cet éditeur est à valider : une photo déjà dans la case l'est,
-                // et l'exiger bloquerait l'édition d'une case dont le fichier a disparu.
-                if (ownedPhoto != null && !photos.commit(ownedPhoto)) throw IOException("Photo could not be committed")
-                writeCellContent(target, content, asFolder, folderSize)
-            } catch (exception: Exception) {
-                if (ownedPhoto != null) {
-                    // Rendue à son éditeur s'il est toujours là ; sinon elle n'est plus à personne, et
-                    // on n'efface qu'elle (jamais la photo d'un éditeur ouvert depuis).
-                    if (editor.value?.writeToken == writeToken && unsavedPhoto == null) {
-                        unsavedPhoto = ownedPhoto
-                    } else {
-                        photos.delete(ownedPhoto)
-                    }
-                }
-                throw exception
-            }
-        }
+        cellEditing.onEditorSave(content, asFolder, folderSize = uiState.value.boardSize ?: BoardSize.STANDARD)
     }
 
-    /** Picto choisi gardé, case écrite, puis ancienne photo effacée si elle n'appartient plus à personne. */
-    private suspend fun writeCellContent(target: EditTarget, content: CellContent, asFolder: Boolean, folderSize: BoardSize) {
-        // Le picto choisi d'abord : la case ne vise jamais un picto absent de l'appareil (invariant 2).
-        val chosen = chosenBytes
-        if (chosen != null && content.pictogramId == chosen.first && !pictogramStore.store(chosen.first, chosen.second)) {
-            throw IOException("Pictogram ${chosen.first} could not be stored")
-        }
-        when (target) {
-            is EditTarget.NewCell ->
-                if (asFolder) {
-                    // Un dossier de grandes cases reste en grandes cases.
-                    repository.addFolder(target.boardId, target.row, target.column, content, folderSize)
-                } else {
-                    repository.addWord(target.boardId, target.row, target.column, content)
-                }
-            is EditTarget.ExistingCell -> {
-                // L'ancienne photo est lue en base, dans la transaction : jamais un instantané périmé.
-                val previousPhoto = repository.updateCell(target.cell, content)
-                // Écrite en base : l'ancienne photo, remplacée ou retirée, n'appartient plus à personne.
-                if (previousPhoto != null && previousPhoto != content.photoFile) photos.delete(previousPhoto)
-            }
-        }
-    }
-
-    fun onEditorDelete() {
-        writeFromEditor { target, writeToken ->
-            if (target is EditTarget.ExistingCell) {
-                val deletedPhotos = repository.deleteCell(target.cell, target.boardId, openRootBoardId = navigation.value.first())
-                for (photo in deletedPhotos) photos.delete(photo)
-                // La photo choisie dans CET éditeur seulement, s'il est encore là.
-                if (editor.value?.writeToken == writeToken) discardUnsavedPhoto()
-            }
-        }
-    }
+    fun onEditorDelete() = cellEditing.onEditorDelete()
 
     /** Pour modifier le contenu d'un dossier : on y entre, toujours en édition. */
     fun onEditorOpenFolder() {
-        val target = editor.value?.target as? EditTarget.ExistingCell ?: return
+        val target = cellEditing.editor.value?.target as? EditTarget.ExistingCell ?: return
         val linkedBoardId = target.cell.linkedBoardId ?: return
-        closeEditor()
+        cellEditing.close()
         navigation.update { stack -> if (isShowingTopOf(stack)) stack.adding(linkedBoardId) else stack }
-    }
-
-    /** [write] reçoit la cible et le jeton de l'écriture : elle ne touche qu'à ce qui est à elle. */
-    private fun writeFromEditor(write: suspend (EditTarget, Long) -> Unit) {
-        val current = editor.value ?: return
-        if (current.isWriting) return
-        val writing = current.copy(isWriting = true, failure = null, writeToken = ++writeCount)
-        editor.value = writing
-        viewModelScope.launch {
-            // Le résultat ne touche que l'éditeur qui l'a lancé : fermé (Terminer, départ) ou rouvert
-            // entre-temps, un autre éditeur ne se referme pas et n'affiche pas l'échec d'un autre.
-            try {
-                write(current.target, writing.writeToken)
-                if (editor.compareAndSet(writing, null)) chosenBytes = null
-            } catch (exception: SQLiteConstraintException) {
-                // Emplacement pris entre-temps (un « + » pas encore rafraîchi) : rien n'est écrit.
-                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
-            } catch (exception: CellNotFoundException) {
-                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
-            } catch (exception: CellChangedException) {
-                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
-            } catch (exception: SQLiteException) {
-                // Disque plein : rien n'est écrit à moitié (transactions).
-                reportEditFailure(current, writing, EditFailure.Storage, exception)
-            } catch (exception: IOException) {
-                // Marqueur des copies ou picto choisi impossible à écrire : rien n'a été écrit en base.
-                reportEditFailure(current, writing, EditFailure.Storage, exception)
-            } catch (exception: CancellationException) {
-                // Une IllegalStateException elle aussi : un écran qui part n'est pas un échec.
-                throw exception
-            } catch (exception: IllegalStateException) {
-                // Base fermée (remplacée ou restaurée pendant l'écriture) : un message, pas un plantage.
-                reportEditFailure(current, writing, EditFailure.Storage, exception)
-            }
-        }
-    }
-
-    private fun reportEditFailure(current: CellEditorState, writing: CellEditorState, failure: EditFailure, exception: Exception) {
-        // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
-        Log.e(TAG, "Edit on board ${current.target.boardId} failed ($failure)", exception)
-        editor.compareAndSet(writing, current.copy(isWriting = false, failure = failure))
     }
 
     fun onAcknowledgeLostBoards() {
