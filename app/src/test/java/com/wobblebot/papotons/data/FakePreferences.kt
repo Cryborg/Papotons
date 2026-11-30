@@ -18,15 +18,19 @@ class FakePreferences(initial: Preferences = emptyPreferences()) : DataStore<Pre
     var writeFailure: IOException? = null
 
     /** Levée à la lecture (fichier inaccessible). */
-    var readFailure: IOException? = null
+    var readFailure: Exception? = null
 
     val current: Preferences get() = state.value
 
     /** Retient la prochaine écriture tant qu'il n'est pas complété (stockage lent), une seule fois. */
     var nextWriteGate: CompletableDeferred<Unit>? = null
 
+    /** Retient les lectures tant qu'il n'est pas complété (stockage lent). */
+    var readGate: CompletableDeferred<Unit>? = null
+
     override val data: Flow<Preferences> = flow {
         readFailure?.let { throw it }
+        readGate?.await()
         emitAll(state)
     }
 

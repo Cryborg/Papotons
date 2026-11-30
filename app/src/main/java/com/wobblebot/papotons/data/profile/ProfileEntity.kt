@@ -3,6 +3,7 @@ package com.wobblebot.papotons.data.profile
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.wobblebot.papotons.domain.LIGHT_THEME_STORED_VALUE
 import com.wobblebot.papotons.domain.NORMAL_SPEECH_RATE_PERCENT
 
 /** `profile_id` d'une grille construite sans utilisateur : la clé étrangère la refuse à l'écriture. */
@@ -35,7 +36,8 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * défaut, un enfant ne quitte pas l'appli par erreur. [voiceName] : la voix du moteur qui lit ses mots,
  * `null` pour la voix automatique ; une voix qui n'est plus installée retombe sur l'automatique.
  * [speechRatePercent] : sa vitesse de parole, en pourcentage du débit de la tablette (relue par
- * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale).
+ * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale). [theme] : son thème, en
+ * valeur stockée de `ThemeChoice` (relue par `ThemeChoice.fromStored` : inconnue, claire).
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -45,4 +47,5 @@ data class ProfileEntity(
     @ColumnInfo(name = "is_exit_locked", defaultValue = "1") val isExitLocked: Boolean = true,
     @ColumnInfo(name = "voice_name") val voiceName: String? = null,
     @ColumnInfo(name = "speech_rate_percent", defaultValue = "$NORMAL_SPEECH_RATE_PERCENT") val speechRatePercent: Int = NORMAL_SPEECH_RATE_PERCENT,
+    @ColumnInfo(name = "theme", defaultValue = LIGHT_THEME_STORED_VALUE) val theme: String = LIGHT_THEME_STORED_VALUE,
 )

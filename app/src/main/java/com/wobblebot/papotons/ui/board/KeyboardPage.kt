@@ -46,6 +46,7 @@ import com.wobblebot.papotons.domain.HYPHEN_KEY
 import com.wobblebot.papotons.domain.KEYBOARD_COLUMN_COUNT
 import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.KeyboardLayout
+import com.wobblebot.papotons.ui.theme.LightCellColors
 
 const val KEYBOARD_TEST_TAG = "keyboard"
 
@@ -99,32 +100,35 @@ fun KeyboardPage(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier = modifier.padding(GRID_PADDING), verticalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
             WordInProgress(input.text)
-            val variants = input.variants
-            if (variants == null) {
-                KeyRow(DIGIT_KEYS, input.variantsOf, onKey = { key -> onInput { it.type(key) } }, onLongKey = { key -> onInput { it.longPress(key) } })
-            } else {
-                VariantsRow(variants, onChoose = { variant -> onInput { it.chooseVariant(variant) } }, onClose = { onInput(KeyboardInput::closeVariants) })
-            }
-            for (row in layout.letterRows) {
-                KeyRow(row, input.variantsOf, onKey = { key -> onInput { it.type(key) } }, onLongKey = { key -> onInput { it.longPress(key) } })
-            }
-            KeyboardRow {
-                val switchLabel = stringResource(if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical else R.string.keyboard_switch_to_azerty)
-                val switchDescription = stringResource(
-                    if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical_description else R.string.keyboard_switch_to_azerty_description,
-                )
-                TextKey(switchLabel, switchDescription, SWITCH_KEY_SPAN, onClick = {
-                    onInput(KeyboardInput::closeVariants)
-                    onSwitchLayout()
-                })
-                TextKey(stringResource(R.string.keyboard_space), stringResource(R.string.keyboard_space_description), SPACE_KEY_SPAN, enabled = hasWord, onClick = {
-                    onWord(false)
-                })
-                IconKey(painterResource(R.drawable.ic_backspace), stringResource(R.string.keyboard_delete_letter), DELETE_KEY_SPAN, enabled = input.text.isNotEmpty()) {
-                    onInput(KeyboardInput::deleteLast)
+            // The keys stay light, like the cells; the word in progress sits on the page.
+            LightCellColors {
+                val variants = input.variants
+                if (variants == null) {
+                    KeyRow(DIGIT_KEYS, input.variantsOf, onKey = { key -> onInput { it.type(key) } }, onLongKey = { key -> onInput { it.longPress(key) } })
+                } else {
+                    VariantsRow(variants, onChoose = { variant -> onInput { it.chooseVariant(variant) } }, onClose = { onInput(KeyboardInput::closeVariants) })
                 }
-                IconKey(painterResource(R.drawable.ic_check), stringResource(R.string.keyboard_validate), VALIDATE_KEY_SPAN, enabled = hasWord) {
-                    onWord(true)
+                for (row in layout.letterRows) {
+                    KeyRow(row, input.variantsOf, onKey = { key -> onInput { it.type(key) } }, onLongKey = { key -> onInput { it.longPress(key) } })
+                }
+                KeyboardRow {
+                    val switchLabel = stringResource(if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical else R.string.keyboard_switch_to_azerty)
+                    val switchDescription = stringResource(
+                        if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical_description else R.string.keyboard_switch_to_azerty_description,
+                    )
+                    TextKey(switchLabel, switchDescription, SWITCH_KEY_SPAN, onClick = {
+                        onInput(KeyboardInput::closeVariants)
+                        onSwitchLayout()
+                    })
+                    TextKey(stringResource(R.string.keyboard_space), stringResource(R.string.keyboard_space_description), SPACE_KEY_SPAN, enabled = hasWord, onClick = {
+                        onWord(false)
+                    })
+                    IconKey(painterResource(R.drawable.ic_backspace), stringResource(R.string.keyboard_delete_letter), DELETE_KEY_SPAN, enabled = input.text.isNotEmpty()) {
+                        onInput(KeyboardInput::deleteLast)
+                    }
+                    IconKey(painterResource(R.drawable.ic_check), stringResource(R.string.keyboard_validate), VALIDATE_KEY_SPAN, enabled = hasWord) {
+                        onWord(true)
+                    }
                 }
             }
         }

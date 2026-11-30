@@ -8,6 +8,7 @@ import com.wobblebot.papotons.data.board.TooManyProfilesException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -22,7 +23,7 @@ import javax.inject.Inject
 private const val TAG = "ProfilesViewModel"
 
 /** Une action sur les utilisateurs qui n'a rien changé. */
-enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, SpeechRateNotSaved, TooMany }
+enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, SpeechRateNotSaved, ThemeNotSaved, TooMany }
 
 @Immutable
 data class ProfilesUiState(
@@ -68,27 +69,27 @@ class ProfilesViewModel @Inject constructor(
     fun onExitLockChanged(profileId: Long, isLocked: Boolean) =
         work.run(ProfileFailure.ExitLockNotSaved, profileId) { repository.setExitLocked(profileId, isLocked) }
 
-    /**
-     * `null` : la voix automatique. Rechoisir la voix enregistrée ne fait rien : pas de « non sauvegardé »
-     * pour rien. Comparé à la voix enregistrée, pas à la coche : une voix absente se remplace bien par « Automatique ».
-     */
-    fun onVoiceChosen(profileId: Long, voiceName: String?) {
-        val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
-        if (profile != null && profile.voiceName == voiceName) return
-        work.run(ProfileFailure.VoiceNotSaved, profileId) { repository.setVoice(profileId, voiceName) }
-    }
+    /** `null` : la voix automatique. Comparé à la voix enregistrée, pas à la coche : une voix absente se remplace bien par « Automatique ». */
+    fun onVoiceChosen(profileId: Long, voiceName: String?) =
+        saveIfChanged(profileId, voiceName, Profile::voiceName, ProfileFailure.VoiceNotSaved) { repository.setVoice(profileId, voiceName) }
 
-    /** Rechoisir la vitesse enregistrée ne fait rien, comme la voix. */
-    fun onSpeechRateChosen(profileId: Long, rate: SpeechRate) {
-        val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
-        if (profile != null && profile.speechRate == rate) return
-        work.run(ProfileFailure.SpeechRateNotSaved, profileId) { repository.setSpeechRate(profileId, rate) }
-    }
+    fun onSpeechRateChosen(profileId: Long, rate: SpeechRate) =
+        saveIfChanged(profileId, rate, Profile::speechRate, ProfileFailure.SpeechRateNotSaved) { repository.setSpeechRate(profileId, rate) }
+
+    fun onThemeChosen(profileId: Long, theme: ThemeChoice) =
+        saveIfChanged(profileId, theme, Profile::theme, ProfileFailure.ThemeNotSaved) { repository.setTheme(profileId, theme) }
 
     /** Toucher l'utilisateur déjà ouvert ne fait rien : la phrase de l'enfant ne se vide pas pour rien. */
     fun onSwitch(profileId: Long) {
         if (profileId == uiState.value.openProfileId) return
         work.run(ProfileFailure.NotSwitched, profileId) { repository.switchProfile(profileId) }
+    }
+
+    /** Re-choosing the saved value does nothing: no "not saved" for nothing. */
+    private fun <T> saveIfChanged(profileId: Long, value: T, savedValue: (Profile) -> T, failure: ProfileFailure, save: suspend () -> Unit) {
+        val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
+        if (profile != null && savedValue(profile) == value) return
+        work.run(failure, profileId, save)
     }
 
     private fun creationFailure(exception: Exception) =

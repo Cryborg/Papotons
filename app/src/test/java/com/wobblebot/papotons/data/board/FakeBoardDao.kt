@@ -299,6 +299,8 @@ class FakeBoardDao(
 
     override suspend fun setSpeechRate(profileId: Long, percent: Int): Int = updateProfile(profileId) { it.copy(speechRatePercent = percent) }
 
+    override suspend fun setTheme(profileId: Long, theme: String): Int = updateProfile(profileId) { it.copy(theme = theme) }
+
     private fun updateProfile(profileId: Long, change: (ProfileEntity) -> ProfileEntity): Int {
         val before = profiles.value
         profiles.value = before.map { if (it.id == profileId) change(it) else it }

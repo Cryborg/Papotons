@@ -13,6 +13,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -294,6 +295,22 @@ class BoardProfilesTest {
         // L'option part dans la sauvegarde : elle est un changement à sauvegarder.
         assertTrue(repository.observeUnsavedChanges().first())
         assertThrows(ProfileNotFoundException::class.java) { runBlocking { repository.setExitLocked(42, isLocked = false) } }
+    }
+
+    @Test
+    fun `a theme is light by default and changes only the profile it targets`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        val (_, count) = repository.snapshot()
+        repository.markSaved(count)
+
+        repository.setTheme(anna, ThemeChoice.DARK)
+
+        assertEquals(mapOf(FIRST_PROFILE_ID to ThemeChoice.LIGHT, anna to ThemeChoice.DARK), repository.observeProfiles().first().associate { it.id to it.theme })
+        // Le thème part dans la sauvegarde : il est un changement à sauvegarder.
+        assertTrue(repository.observeUnsavedChanges().first())
+        assertThrows(ProfileNotFoundException::class.java) { runBlocking { repository.setTheme(42, ThemeChoice.SYSTEM) } }
     }
 
     @Test

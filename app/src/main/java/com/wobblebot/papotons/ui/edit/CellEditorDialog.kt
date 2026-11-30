@@ -61,6 +61,7 @@ import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.takeWhole
 import com.wobblebot.papotons.speech.SpeechStatus
+import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditFailure
 import com.wobblebot.papotons.ui.board.EditTarget
@@ -203,6 +204,7 @@ private fun CellEditor(
         // Bord à bord : safeDrawingPadding tient lui-même compte des barres et du clavier.
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier

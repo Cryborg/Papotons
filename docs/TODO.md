@@ -65,7 +65,6 @@ Ce qui a été tranché, avec la raison et la date. Une revue ou une routine ne 
 ## Feuille de route (MVP)
 
 Retours de test du 2026-11-30, réponses de Franck comprises :
-- **TODO-65** Thème sombre, clair ou système, par utilisateur (aujourd'hui l'appli n'a qu'un thème clair ; les couleurs de catégorie restent fixes en teinte et lisibles ; l'impression reste claire).
 - **TODO-66** Mode accompagnant : par défaut, le mode utilisateur comme aujourd'hui ; toucher le prénom de l'enfant (barre du bas) affiche la liste des accompagnants et des enfants, d'où l'on se connecte (accompagnant puis son code) ; on reste en mode accompagnant jusqu'à en sortir explicitement. Remplace le calcul (« 29 + 7 ») et le contrôle à chaque entrée. Indicateur visuel fort en mode accompagnant (couleur du bandeau). En mode accompagnant, chaque écran de la barre du bas propose « Partager » et « Imprimer ».
 - **TODO-67** Partager la phrase faite, en texte seul ; bouton « ? » qui ajoute un point d'interrogation en fin de phrase, dite alors en question.
 - **TODO-68** Lancer une appli depuis la barre du bas, et plus depuis une case de la grille : revient sur « cases Appli » du 2026-11-30 (`docs/designs/APPLIS.md`).

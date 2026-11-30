@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.domain.Profile
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.board.TARGET_SPACING
 
 /** Les actions sur les utilisateurs, regroupées pour la signature des Réglages. */
@@ -40,6 +41,7 @@ data class ProfileActions(
     val onRename: (Long, String) -> Unit,
     val onDelete: (Long) -> Unit,
     val onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
+    val onThemeChosen: (profileId: Long, theme: ThemeChoice) -> Unit,
 )
 
 /** Pas de modale ouverte. */
@@ -147,7 +149,7 @@ private fun ProfileRow(profile: Profile, isOpen: Boolean, isEnabled: Boolean, on
     }
 }
 
-private val OPTION_FAILURES = setOf(ProfileFailure.ExitLockNotSaved, ProfileFailure.VoiceNotSaved, ProfileFailure.SpeechRateNotSaved)
+private val OPTION_FAILURES = setOf(ProfileFailure.ExitLockNotSaved, ProfileFailure.VoiceNotSaved, ProfileFailure.SpeechRateNotSaved, ProfileFailure.ThemeNotSaved)
 
 internal val ProfileFailure.message: Int
     get() = when (this) {
@@ -158,5 +160,6 @@ internal val ProfileFailure.message: Int
         ProfileFailure.ExitLockNotSaved -> R.string.profile_exit_lock_not_saved
         ProfileFailure.VoiceNotSaved -> R.string.profile_voice_not_saved
         ProfileFailure.SpeechRateNotSaved -> R.string.profile_speech_rate_not_saved
+        ProfileFailure.ThemeNotSaved -> R.string.profile_theme_not_saved
         ProfileFailure.TooMany -> R.string.profile_too_many
     }

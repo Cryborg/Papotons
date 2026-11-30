@@ -35,6 +35,7 @@ import com.wobblebot.papotons.domain.GrammaticalPerson
 import com.wobblebot.papotons.domain.Tense
 import com.wobblebot.papotons.domain.VerbForms
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 
 /** La page des formes ouverte par un appui long sur [cell] : ce qu'on y touche prend son image et sa catégorie. */
@@ -145,27 +146,29 @@ private fun RowScope.Header(text: String) {
 
 @Composable
 private fun RowScope.FormButton(text: String, description: String, cell: Cell, showPicture: Boolean, onChoose: () -> Unit) {
-    Surface(
-        onClick = onChoose,
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            // Le clear efface aussi l'action de clic de Surface : redéclarée, sans quoi TalkBack, l'accès
-            // par contacteur et Voice Access ne pourraient pas activer la forme.
-            .clearAndSetSemantics {
-                role = Role.Button
-                contentDescription = description
-                onClick {
-                    onChoose()
-                    true
-                }
-            },
-        shape = BoardCardShape,
-        // Seul un verbe ouvre la page : toutes ses formes en prennent la couleur.
-        color = wordCategoryBackground(WordCategory.VERB),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
-    ) {
-        CellFace(text, cell.picture.takeIf { showPicture })
+    LightCellColors {
+        Surface(
+            onClick = onChoose,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // Le clear efface aussi l'action de clic de Surface : redéclarée, sans quoi TalkBack, l'accès
+                // par contacteur et Voice Access ne pourraient pas activer la forme.
+                .clearAndSetSemantics {
+                    role = Role.Button
+                    contentDescription = description
+                    onClick {
+                        onChoose()
+                        true
+                    }
+                },
+            shape = BoardCardShape,
+            // Seul un verbe ouvre la page : toutes ses formes en prennent la couleur.
+            color = wordCategoryBackground(WordCategory.VERB),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
+        ) {
+            CellFace(text, cell.picture.takeIf { showPicture })
+        }
     }
 }
