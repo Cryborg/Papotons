@@ -11,9 +11,10 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 /**
  * Une grille appartient à un utilisateur ([profileId], RESTRICT : un utilisateur ne se supprime
  * qu'après ses grilles). [coreBoardId] : l'id, dans `CoreVocabulary`, de la grille du vocabulaire de
- * base dont celle-ci est la copie (c'est par lui qu'on reconnaît l'accueil d'une taille) ; `null`
- * pour une grille de l'adulte. [screenPosition] non nul fait de la grille un écran de son utilisateur
- * (un onglet, dans cet ordre) ; `null` pour une grille de dossier. L'index unique interdit deux écrans
+ * base dont celle-ci est la copie, ou de l'accueil dont elle a la taille pour la racine d'un écran créé
+ * vide (c'est par lui qu'on reconnaît la taille d'un écran) ; `null` pour une grille de l'adulte.
+ * [screenPosition] non nul fait de la grille un écran de son utilisateur (un onglet, dans cet ordre) ;
+ * `null` pour une grille de dossier. L'index unique interdit deux écrans
  * au même rang chez un utilisateur (SQLite tient les `NULL` pour distincts : les dossiers ne gênent pas).
  */
 @Entity(

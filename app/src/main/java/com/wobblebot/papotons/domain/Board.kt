@@ -4,7 +4,11 @@ import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
-/** L'accueil standard dans `CoreVocabulary` : chaque utilisateur en a une copie (`core_board_id`) ; celle de la graine ou de la migration garde cet id. */
+/**
+ * L'accueil standard dans `CoreVocabulary` : chaque utilisateur en reçoit une copie à sa création
+ * (`core_board_id`) ; celle de la graine ou de la migration garde cet id. La racine d'un écran standard
+ * créé vide porte aussi ce `core_board_id`, sans être une copie.
+ */
 const val HOME_BOARD_ID = 1L
 
 /**

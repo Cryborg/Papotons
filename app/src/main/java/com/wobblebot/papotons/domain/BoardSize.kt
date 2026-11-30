@@ -4,7 +4,8 @@ package com.wobblebot.papotons.domain
  * Une taille de cases = un jeu de grilles à part dans `CoreVocabulary` : son accueil a un id fixe
  * ([homeBoardId], vérifié par le générateur et par CoreVocabularyTest), et ses dossiers ont leur
  * taille, reprise par les dossiers que l'adulte y crée. Un écran reçoit à sa création la copie du jeu
- * de sa taille ; on reconnaît sa taille au `core_board_id` de sa racine.
+ * de sa taille, ou seulement une racine sans case aux dimensions de son accueil ; on reconnaît sa taille
+ * au `core_board_id` de sa racine.
  */
 enum class BoardSize(
     val homeBoardId: Long,

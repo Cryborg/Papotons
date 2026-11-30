@@ -5,7 +5,7 @@ Demande de Franck (2026-11-07) : pour chaque utilisateur, des écrans personnali
 Choix tranchés par Franck le 2026-11-07 :
 - **un seul mécanisme** : techniquement il n'y a que des écrans ; l'accueil d'aujourd'hui devient l'écran créé par défaut ;
 - **onglets pour l'enfant** : il passe seul d'un écran à l'autre ;
-- **un nouvel écran reçoit une copie du vocabulaire de base** (mots de base aux mêmes places, dossiers compris), que l'adulte complète ou remplace ;
+- **un nouvel écran reçoit une copie du vocabulaire de base** (mots de base aux mêmes places, dossiers compris), que l'adulte complète ou remplace (révisé le 2026-11-30 : il est créé vide, et reçoit cette copie seulement si l'adulte coche « Partir du vocabulaire de base », `docs/designs/ECRAN-VIDE.md`) ;
 - **la taille de cases se choisit par écran**, à sa création ; la page « Taille des cases » disparaît ;
 - **au lancement (et au changement d'utilisateur), le premier onglet s'ouvre** ; l'adulte ordonne les écrans ;
 - **déplacer une case par glisser-déposer**, en édition, **partout** (écrans et dossiers).
@@ -26,12 +26,12 @@ Deux commits. A se livre seul ; B ne dépend pas de A (mêmes fichiers, donc l'u
 - **Enfant** : au-dessus de la grille, sous la barre du haut, une rangée d'onglets (nom de chaque écran) dès que l'utilisateur ouvert a **au moins deux écrans** ; avec un seul, rien ne change à l'écran. Toucher un onglet ouvre cet écran (pile = cet écran, page des formes fermée, phrase gardée). L'onglet de l'écran ouvert est marqué (couleur et état « sélectionné » pour TalkBack), même dans un de ses dossiers. « Accueil » ramène au bas de la pile, donc à l'écran d'où l'on est parti (inchangé). Rangée défilante si les onglets ne tiennent pas ; hauteur minimale fixe, nom sur une ligne avec points de suspension (grande police) ; les onglets arrivent dans la même émission que la grille (portés par `DisplayedBoard`), jamais une image sans onglets puis avec ; elle apparaît ou disparaît seulement quand l'adulte crée ou supprime le deuxième écran (la grille rétrécit alors d'un coup, aucune case ne change de ligne ni de colonne).
 - **Lancement, changement d'utilisateur, restauration** : le premier écran (plus petit `screen_position`). Une pile sauvée (mort du processus) est gardée si son bas est un écran de l'utilisateur ouvert, quel qu'il soit (l'enfant était sur « Maison », il y revient).
 - **Réglages** : la ligne « Taille des cases » devient « Écrans » (résumé : les noms, séparés comme les prénoms). Page « Écrans (Léo) » : la liste dans l'ordre, chaque ligne avec son nom, sa taille, « Monter », « Descendre » (absents aux bouts) et « Modifier » ; en bas « Ajouter un écran ».
-  - Ajouter : modale « Nouvel écran » : nom (obligatoire, une ligne, 40 caractères au plus comme un prénom, espaces superflus retirés), taille (les trois cartes radio de l'ancienne page, présélection : la taille de l'écran affiché, sinon standard), « Créer ». L'écran arrive en dernier, il ne s'ouvre pas.
+  - Ajouter : modale « Nouvel écran » : nom (obligatoire, une ligne, 40 caractères au plus comme un prénom, espaces superflus retirés), taille (les trois cartes radio de l'ancienne page, présélection : la taille de l'écran affiché, sinon standard), case « Partir du vocabulaire de base » décochée (ajouté le 2026-11-30 : sans elle, l'écran est une grille vide de la taille choisie), « Créer ». L'écran arrive en dernier, il ne s'ouvre pas.
   - Modifier : modale (nom, Enregistrer, Supprimer, Annuler). Supprimer demande confirmation (« L'écran Maison et ses dossiers seront supprimés pour de bon, photos comprises. ») ; le dernier écran ne se supprime pas (bouton absent). Supprimer l'écran affiché ouvre le premier écran restant.
   - Monter / Descendre : échange avec le voisin, tout de suite ; boutons désactivés pendant l'écriture (un double appui ne défait pas le premier).
   - La modale de création défile (nom, puis trois cartes, clavier ouvert sur un téléphone couché) ; la taille présélectionnée vient de `BoardUiState.boardSize`, passée par `SettingsDialog`.
   - Échecs : message sous la liste (« L'écran n'a pas pu être créé. Réessayez. », etc.), comme les utilisateurs.
-- **Taille affichée** : inchangée dans son principe (`BoardSize.withHome(rootCoreBoardId)`) : l'écran garde le `core_board_id` de l'accueil de sa taille, ses dossiers aussi, donc un dossier créé dans un écran en grandes cases est en 2 × 3. Un écran restauré d'avant (sans taille reconnue) donne des dossiers standard, comme aujourd'hui.
+- **Taille affichée** : inchangée dans son principe (`BoardSize.withHome(rootCoreBoardId)`) : l'écran garde le `core_board_id` de l'accueil de sa taille, même créé vide, ses dossiers copiés aussi, donc un dossier créé dans un écran en grandes cases est en 2 × 3. Un écran restauré d'avant (sans taille reconnue) donne des dossiers standard, comme aujourd'hui.
 
 **Données (Room, version 5, migration manuelle 4 → 5).**
 - `BoardEntity.screenPosition: Int? = null` (`screen_position`, en fin de constructeur, valeur par défaut pour `CoreVocabulary.kt` généré, comme `profileId`).
@@ -85,7 +85,7 @@ Deux commits. A se livre seul ; B ne dépend pas de A (mêmes fichiers, donc l'u
 - Écrans distincts des grilles (table `screens`) : une grille de premier niveau suffit, la pile, l'éditeur et la sauvegarde la connaissent déjà.
 - Garder les accueils des trois tailles et un réglage de taille par utilisateur : écarté par Franck (taille par écran) ; il faudrait trois versions cachées de chaque écran.
 - Rendre écrans les accueils cachés des autres tailles à la migration : chaque utilisateur existant aurait trois onglets « Accueil ». Ils restent en base, sans position.
-- Écran vide, ou copie d'un écran existant : écarté par Franck (copie du vocabulaire). Dupliquer un écran : reporté.
+- Écran vide, ou copie d'un écran existant : écarté par Franck (copie du vocabulaire), puis l'écran vide devient le défaut le 2026-11-30 (`docs/designs/ECRAN-VIDE.md`). Dupliquer un écran : reporté.
 - Dossiers partagés entre écrans (copie de la racine seule) : modifier « Manger » dans « Maison » le changerait dans « École », et la suppression d'un écran devrait raisonner sur les partages ; copie profonde, chaque écran a ses propres cases.
 - Choix de l'écran de départ par l'adulte, ou dernier onglet rouvert : écartés par Franck (premier onglet).
 - Glisser-déposer pour ordonner les écrans dans les Réglages : « Monter » et « Descendre » suffisent pour une liste courte et passent avec TalkBack.

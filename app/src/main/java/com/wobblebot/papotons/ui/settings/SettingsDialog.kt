@@ -436,7 +436,7 @@ private fun SettingsDialogPreview() {
         ),
         profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-        screenActions = ScreenActions(onCreate = { _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
+        screenActions = ScreenActions(onCreate = { _, _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
         onPageChosen = {},
         onEditBoards = {},
         onBackup = {},

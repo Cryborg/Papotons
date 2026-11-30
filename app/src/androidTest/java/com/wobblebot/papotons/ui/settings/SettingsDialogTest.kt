@@ -1,25 +1,24 @@
 package com.wobblebot.papotons.ui.settings
 
-import com.wobblebot.papotons.update.UpdateStatus
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +29,7 @@ import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
+import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -52,7 +52,7 @@ class SettingsDialogTest {
     private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true), Profile(2, "Anna", isExitLocked = false))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
-    private val createdScreens = mutableListOf<Pair<String, BoardSize>>()
+    private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
     private val homeAndHouse = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
     private var shownScreens by mutableStateOf<ImmutableList<Screen>>(homeAndHouse)
     private var screensState by mutableStateOf(ScreensUiState())
@@ -89,7 +89,7 @@ class SettingsDialogTest {
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-                    screenActions = ScreenActions(onCreate = { name, size -> createdScreens += name to size }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
+                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
                     onPageChosen = { page = it },
                     onEditBoards = {},
                     onBackup = {},
@@ -327,7 +327,10 @@ class SettingsDialogTest {
         assertEquals(listOf(1000L), deletedScreens)
     }
 
-    /** La taille choisie dans la modale arrive à la création, pas la présélection ; Entrée ne crée rien. */
+    /**
+     * La taille choisie dans la modale arrive à la création, pas la présélection ; Entrée ne crée rien ;
+     * sans toucher la case, l'écran est vide.
+     */
     @Test
     fun aNewScreenIsCreatedWithTheChosenSizeOnlyByCreate() {
         page = SettingsPage.Screens
@@ -336,13 +339,31 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_add)).performClick()
         composeRule.onNodeWithText(string(R.string.screen_name)).performTextInput("École")
         composeRule.onNodeWithText(string(R.string.screen_name)).performImeAction()
-        assertEquals(emptyList<Pair<String, BoardSize>>(), createdScreens)
+        assertEquals(emptyList<Triple<String, BoardSize, Boolean>>(), createdScreens)
         // La carte de la modale, pas la ligne « Maison, Grandes cases » de la liste derrière elle.
         composeRule.onNode(hasText(string(R.string.board_size_large_cells)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
 
-        assertEquals(listOf("École" to BoardSize.LARGE_CELLS), createdScreens)
+        assertEquals(listOf(Triple("École", BoardSize.LARGE_CELLS, false)), createdScreens)
+    }
+
+    /** Toute la ligne coche « Partir du vocabulaire de base », et le choix arrive à la création. */
+    @Test
+    fun aNewScreenGetsTheCoreVocabularyOnlyWhenChecked() {
+        page = SettingsPage.Screens
+        show()
+
+        composeRule.onNodeWithText(string(R.string.screen_add)).performClick()
+        composeRule.onNodeWithText(string(R.string.screen_name)).performTextInput("Maison")
+        val choice = composeRule.onNode(
+            hasText(string(R.string.screen_core_vocabulary)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox),
+        )
+        choice.performScrollTo().assertIsOff()
+        choice.performClick().assertIsOn()
+        composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
+
+        assertEquals(listOf(Triple("Maison", BoardSize.STANDARD, true)), createdScreens)
     }
 
     /** Il faut un écran pour parler : le dernier ne propose pas « Supprimer ». */
