@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.CellContent
+import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.takeWhole
 import com.wobblebot.papotons.ui.board.CellEditorState
@@ -77,13 +78,14 @@ fun CellEditorDialog(
     onDelete: () -> Unit,
     onSearchPictogram: (query: String) -> Unit,
     onRemovePictogram: () -> Unit,
+    onFolderChosen: (FolderChoice?) -> Unit,
     /** `null` : l'appareil n'a pas d'appareil photo, le bouton n'est pas proposé. */
     onTakePhoto: (() -> Unit)?,
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
 ) {
     key(state.openingId) {
-        CellEditor(state, onSave, onDelete, onSearchPictogram, onRemovePictogram, onTakePhoto, onChoosePhoto, onClose)
+        CellEditor(state, onSave, onDelete, onSearchPictogram, onRemovePictogram, onFolderChosen, onTakePhoto, onChoosePhoto, onClose)
     }
 }
 
@@ -95,6 +97,7 @@ private fun CellEditor(
     onDelete: () -> Unit,
     onSearchPictogram: (query: String) -> Unit,
     onRemovePictogram: () -> Unit,
+    onFolderChosen: (FolderChoice?) -> Unit,
     onTakePhoto: (() -> Unit)?,
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
@@ -186,6 +189,19 @@ private fun CellEditor(
                         }
                     }
                 }
+                if (existing == null && asFolder && state.folderChoices.isNotEmpty()) {
+                    FolderChoiceSection(state.folderChoices, state.chosenFolder, enabled = !state.isWriting) { choice ->
+                        // Dans le geste, jamais dans un effet : un effet réécraserait le brouillon à chaque rotation.
+                        if (choice != null) {
+                            label = choice.name
+                            pictogramId = choice.pictogramId
+                            categoryName = choice.category?.name
+                            photoFile = null
+                            isLabelMissing = false
+                        }
+                        onFolderChosen(choice)
+                    }
+                }
                 if (!isFolder) {
                     OutlinedTextField(
                         value = spokenText,
@@ -198,6 +214,7 @@ private fun CellEditor(
                 }
                 PictureSection(state, pictogramId, photoFile, pictureActions)
                 CategoryPicker(categoryName, onCategoryChange = { categoryName = it })
+                if (state.isSharedFolder) Text(stringResource(R.string.editor_folder_shared))
                 state.failure?.let { failure ->
                     Text(
                         stringResource(if (failure == EditFailure.Storage) R.string.editor_failed_storage else R.string.editor_failed_conflict),
@@ -241,6 +258,7 @@ private fun CellEditor(
         DeleteConfirmDialog(
             label = existing.label,
             isFolder = existing.linkedBoardId != null,
+            isSharedFolder = state.isSharedFolder,
             onConfirm = {
                 isDeleteConfirmOpen = false
                 onDelete()
@@ -251,8 +269,12 @@ private fun CellEditor(
 }
 
 @Composable
-private fun DeleteConfirmDialog(label: String, isFolder: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val confirmText = if (isFolder) R.string.editor_delete_folder_confirm else R.string.editor_delete_word_confirm
+private fun DeleteConfirmDialog(label: String, isFolder: Boolean, isSharedFolder: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val confirmText = when {
+        !isFolder -> R.string.editor_delete_word_confirm
+        isSharedFolder -> R.string.editor_delete_shared_folder_confirm
+        else -> R.string.editor_delete_folder_confirm
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),

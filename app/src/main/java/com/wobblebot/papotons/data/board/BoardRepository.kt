@@ -21,6 +21,7 @@ import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -309,7 +310,8 @@ class BoardRepository @Inject constructor(
     }
 
     /**
-     * Supprime l'écran [boardId] de l'utilisateur ouvert et ses dossiers ; jamais son dernier écran
+     * Supprime l'écran [boardId] de l'utilisateur ouvert et ses dossiers, sauf ceux qu'une autre grille
+     * ouvre encore ; jamais son dernier écran
      * ([LastScreenException]). Rend les photos de leurs cases, à effacer.
      */
     suspend fun deleteScreen(boardId: Long): List<String> {
@@ -361,13 +363,31 @@ class BoardRepository @Inject constructor(
         write { boardDao.insertFolder(board, content.toEntity(boardId, row, column, linkedBoardId = null)) }
     }
 
+    /**
+     * Une case qui ouvre le dossier existant [folderBoardId] : le même partout, pas une copie. Son
+     * libellé devient le nom du dossier, sur toutes les cases qui l'ouvrent.
+     */
+    suspend fun addFolderLink(boardId: Long, row: Int, column: Int, content: CellContent, folderBoardId: Long) {
+        write { boardDao.insertFolderLink(content.toEntity(boardId, row, column, linkedBoardId = folderBoardId)) }
+        Log.i(TAG, "Folder $folderBoardId linked from board $boardId")
+    }
+
+    /** Les dossiers existants qu'une case de [boardId] peut ouvrir ; [size] : celle de l'écran affiché. */
+    suspend fun folderChoices(boardId: Long, size: BoardSize): List<FolderChoice> = boardDao.folderChoicesFor(boardId, size)
+
+    /** Vrai si au moins deux cases ouvrent [folderBoardId]. */
+    suspend fun isSharedFolder(folderBoardId: Long): Boolean = boardDao.countLinksTo(folderBoardId) > 1
+
     /** [cell], de la grille [boardId], à ([toRow], [toColumn]) ; une case déjà là prend sa place. */
     suspend fun moveCell(boardId: Long, cell: Cell, toRow: Int, toColumn: Int) {
         val isMoved = write { boardDao.moveCell(cell.id, boardId, cell.row, cell.column, toRow, toColumn) }
         if (isMoved) Log.i(TAG, "Cell ${cell.id} of board $boardId moved")
     }
 
-    /** Le contenu seulement ; un dossier renommé renomme sa grille (titre lu par TalkBack). Rend la photo d'avant. */
+    /**
+     * Le contenu seulement ; un dossier renommé renomme sa grille (titre lu par TalkBack) et toutes les
+     * cases qui l'ouvrent. Rend la photo d'avant.
+     */
     suspend fun updateCell(cell: Cell, content: CellContent): String? = write {
         boardDao.updateCellContentAndFolderName(
             cell.id,

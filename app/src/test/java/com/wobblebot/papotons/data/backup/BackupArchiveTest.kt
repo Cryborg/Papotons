@@ -72,6 +72,19 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `a folder two screens open is written once and comes back opened by both`() {
+        val ime = BoardEntity(id = 20, name = "IME", rowCount = 3, columnCount = 4, profileId = 1, coreBoardId = 13, screenPosition = 1)
+        val shared = content.copy(boards = content.boards + ime, cells = cells + cell(40, 20, 0, 0, "Manger").copy(linkedBoardId = 7))
+        val archive = entries(shared)
+
+        val restored = restore(archive)
+
+        assertEquals(shared.boards.size, readManifest(checkNotNull(archive[MANIFEST_PATH])).boardPaths.size)
+        assertEquals(setOf(1L, 20L), restored.cells.filter { it.linkedBoardId == 7L }.map { it.boardId }.toSet())
+        assertEquals(shared.cells.map { it.copy(id = 0) }.toSet(), restored.cells.toSet())
+    }
+
+    @Test
     fun `boards written without an image never outgrow the place reserved with it`() {
         fun bytes(archive: Map<String, String>) = archive.values.sumOf { it.toByteArray(Charsets.UTF_8).size }
         val withoutPhoto = backupEntries(content, pictogramsInArchive = setOf(6632, 31, 4610), photosInArchive = emptySet())

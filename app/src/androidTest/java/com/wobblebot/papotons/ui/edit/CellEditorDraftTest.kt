@@ -37,6 +37,7 @@ class CellEditorDraftTest {
                 onDelete = {},
                 onSearchPictogram = {},
                 onRemovePictogram = {},
+                onFolderChosen = {},
                 onTakePhoto = null,
                 onChoosePhoto = {},
                 onClose = {},

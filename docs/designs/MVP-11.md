@@ -5,7 +5,7 @@ Demande de Franck (2026-11-07) : pour chaque utilisateur, des écrans personnali
 Choix tranchés par Franck le 2026-11-07 :
 - **un seul mécanisme** : techniquement il n'y a que des écrans ; l'accueil d'aujourd'hui devient l'écran créé par défaut ;
 - **onglets pour l'enfant** : il passe seul d'un écran à l'autre ;
-- **un nouvel écran reçoit une copie du vocabulaire de base** (mots de base aux mêmes places, dossiers compris), que l'adulte complète ou remplace (révisé le 2026-11-30 : il est créé vide, et reçoit cette copie seulement si l'adulte coche « Partir du vocabulaire de base », `docs/designs/ECRAN-VIDE.md`) ;
+- **un nouvel écran reçoit une copie du vocabulaire de base** (mots de base aux mêmes places, dossiers compris), que l'adulte complète ou remplace (révisé le 2026-11-30 : il est créé vide, et reçoit cette copie seulement si l'adulte coche « Partir du vocabulaire de base », `docs/designs/ECRAN-VIDE.md` ; l'adulte peut aussi y poser un dossier existant d'un autre écran, le même partout, `docs/designs/DOSSIER-PARTAGE.md`) ;
 - **la taille de cases se choisit par écran**, à sa création ; la page « Taille des cases » disparaît ;
 - **au lancement (et au changement d'utilisateur), le premier onglet s'ouvre** ; l'adulte ordonne les écrans ;
 - **déplacer une case par glisser-déposer**, en édition, **partout** (écrans et dossiers).
@@ -86,7 +86,7 @@ Deux commits. A se livre seul ; B ne dépend pas de A (mêmes fichiers, donc l'u
 - Garder les accueils des trois tailles et un réglage de taille par utilisateur : écarté par Franck (taille par écran) ; il faudrait trois versions cachées de chaque écran.
 - Rendre écrans les accueils cachés des autres tailles à la migration : chaque utilisateur existant aurait trois onglets « Accueil ». Ils restent en base, sans position.
 - Écran vide, ou copie d'un écran existant : écarté par Franck (copie du vocabulaire), puis l'écran vide devient le défaut le 2026-11-30 (`docs/designs/ECRAN-VIDE.md`). Dupliquer un écran : reporté.
-- Dossiers partagés entre écrans (copie de la racine seule) : modifier « Manger » dans « Maison » le changerait dans « École », et la suppression d'un écran devrait raisonner sur les partages ; copie profonde, chaque écran a ses propres cases.
+- Dossiers partagés entre écrans (copie de la racine seule) : modifier « Manger » dans « Maison » le changerait dans « École », et la suppression d'un écran devrait raisonner sur les partages ; copie profonde, chaque écran a ses propres cases. Révisé le 2026-11-30 : un écran créé avec le vocabulaire de base en reçoit toujours la copie profonde, mais l'adulte peut ensuite poser sur un écran un dossier existant d'un autre, le même partout ; la suppression raisonne déjà sur les grilles encore visées (`docs/designs/DOSSIER-PARTAGE.md`).
 - Choix de l'écran de départ par l'adulte, ou dernier onglet rouvert : écartés par Franck (premier onglet).
 - Glisser-déposer pour ordonner les écrans dans les Réglages : « Monter » et « Descendre » suffisent pour une liste courte et passent avec TalkBack.
 - Déplacer une case vers une autre grille (dossier, autre écran) : reporté.

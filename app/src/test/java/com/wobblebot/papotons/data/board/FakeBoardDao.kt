@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /**
- * Hérite des corps des transactions (`seedIfEmpty`, `insertFolder`, `deleteCellAndOrphanBoards`, `moveCell`,
+ * Hérite des corps des transactions (`seedIfEmpty`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
  * `insertProfileWithCoreVocabulary`, `deleteProfile`), sans leur annulation en cas d'échec.
  * Imite l'index unique des positions, la CASCADE et le RESTRICT des cases, et la clé étrangère des
  * grilles vers leur utilisateur, uniquement sur les nouvelles écritures ; la vraie Room se teste
@@ -141,6 +141,25 @@ class FakeBoardDao(
         val before = boards.value
         boards.value = before.map { if (it.id == boardId) it.copy(name = name) else it }
         return before.count { it.id == boardId }
+    }
+
+    override suspend fun renameFolderCells(boardId: Long, name: String): Int {
+        val before = cells.value
+        cells.value = before.map { if (it.linkedBoardId == boardId) it.copy(label = name) else it }
+        return before.count { it.linkedBoardId == boardId }
+    }
+
+    /** Retient la lecture des dossiers proposables tant qu'il n'est pas complété (lecture tardive). */
+    var folderChoicesGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun boardsOfProfile(profileId: Long): List<BoardEntity> {
+        folderChoicesGate?.await()
+        return boards.value.filter { it.profileId == profileId }
+    }
+
+    override suspend fun folderCellsOfProfile(profileId: Long): List<CellEntity> {
+        val boardIds = boards.value.filter { it.profileId == profileId }.map { it.id }.toSet()
+        return cells.value.filter { it.linkedBoardId != null && it.boardId in boardIds }
     }
 
     override suspend fun cell(cellId: Long): CellEntity? = cells.value.firstOrNull { it.id == cellId }

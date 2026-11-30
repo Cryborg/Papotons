@@ -460,6 +460,7 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
             onDelete = viewModel::onEditorDelete,
             onSearchPictogram = viewModel::onSearchOpen,
             onRemovePictogram = viewModel::onChosenPictogramRemoved,
+            onFolderChosen = viewModel::onFolderChosen,
             onTakePhoto = if (canTakePhoto) {
                 {
                     try {

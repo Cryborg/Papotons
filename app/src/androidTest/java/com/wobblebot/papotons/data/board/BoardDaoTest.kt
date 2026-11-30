@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -131,6 +132,26 @@ class BoardDaoTest {
 
         assertEquals(1, boardDao.countBoards())
         assertEquals(listOf("reste"), checkNotNull(boardDao.observeBoard(1).first()).cells.map { it.label })
+    }
+
+    @Test
+    fun aLinkedFolderIsRenamedEverywhereAndGoesOnlyWithItsLastCell() = runBlocking {
+        val other = BoardEntity(3, "other", 1, 2, profileId = 1)
+        boardDao.insertAll(listOf(home, folderBoard, other), listOf(folder))
+
+        val linkId = boardDao.insertFolderLink(
+            CellEntity(boardId = other.id, row = 0, column = 1, label = "Repas", linkedBoardId = folderBoard.id, pictogramId = null, category = null),
+        )
+        assertThrows(FolderNotLinkableException::class.java) {
+            runBlocking { boardDao.insertFolderLink(folder.copy(row = 0, column = 0)) }
+        }
+
+        assertEquals("Repas", boardDao.board(folderBoard.id)?.name)
+        assertEquals(listOf("Repas"), checkNotNull(boardDao.observeBoard(home.id).first()).cells.map { it.label })
+        assertEquals(0, boardDao.deleteCellAndOrphanBoards(linkId, setOf(home.id)).boardCount)
+        val homeLinkId = checkNotNull(boardDao.observeBoard(home.id).first()).cells.single().id
+        assertEquals(1, boardDao.deleteCellAndOrphanBoards(homeLinkId, setOf(home.id)).boardCount)
+        assertNull(boardDao.board(folderBoard.id))
     }
 
     @Test

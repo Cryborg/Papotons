@@ -18,6 +18,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
+import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
@@ -147,6 +148,7 @@ class BoardViewModel @Inject constructor(
         photos = photos,
         elapsedRealtimeMs = { elapsedRealtimeMs() },
         openRootBoardId = { navigation.value.first() },
+        folderSize = ::displayedFolderSize,
         onPhotoTooLate = ::onStopEditing,
     )
 
@@ -535,8 +537,12 @@ class BoardViewModel @Inject constructor(
 
     fun onEditorSave(content: CellContent, asFolder: Boolean) {
         // À l'appui : à la taille des dossiers du jeu affiché, pas de celui ouvert quand l'écriture aboutit.
-        cellEditing.onEditorSave(content, asFolder, folderSize = uiState.value.boardSize ?: BoardSize.STANDARD)
+        cellEditing.onEditorSave(content, asFolder, folderSize = displayedFolderSize())
     }
+
+    private fun displayedFolderSize(): BoardSize = uiState.value.boardSize ?: BoardSize.STANDARD
+
+    fun onFolderChosen(choice: FolderChoice?) = cellEditing.onFolderChosen(choice)
 
     fun onEditorDelete() = cellEditing.onEditorDelete()
 

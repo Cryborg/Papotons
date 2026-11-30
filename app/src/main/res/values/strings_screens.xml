@@ -25,7 +25,7 @@
     <string name="screen_cancel">Annuler</string>
     <string name="screen_delete">Supprimer</string>
     <string name="screen_delete_confirm_title">Supprimer %1$s ?</string>
-    <string name="screen_delete_confirm_text">L\'écran et ses dossiers seront supprimés pour de bon, photos comprises. Pensez à faire une sauvegarde avant.</string>
+    <string name="screen_delete_confirm_text">L\'écran et ses dossiers seront supprimés pour de bon, photos comprises (un dossier qu\'un autre écran montre aussi reste). Pensez à faire une sauvegarde avant.</string>
     <string name="screen_not_created">L\'écran n\'a pas pu être créé. Réessayez.</string>
     <string name="screen_not_renamed">Le nom n\'a pas pu être changé. Réessayez.</string>
     <string name="screen_not_deleted">L\'écran n\'a pas pu être supprimé. Réessayez.</string>

@@ -147,6 +147,18 @@ class CorruptedCopyRecoveryTest {
     }
 
     @Test
+    fun `a folder two screens open comes back opened by both`() = runTest {
+        val recovered = recover(
+            tables(
+                boards = listOf(board(1, screenPosition = 0), board(2), board(3, screenPosition = 1), board(10, profileId = 2, screenPosition = 0)),
+                cells = listOf(cell(1).apply { put("linked_board_id", 2L) }, cell(2, boardId = 3).apply { put("linked_board_id", 2L) }),
+            ),
+        )!!
+
+        assertEquals(listOf(1L to 2L, 3L to 2L), recovered.content.cells.map { it.boardId to it.linkedBoardId })
+    }
+
+    @Test
     fun `a board with a damaged size or profile is left out with its cells, an unreadable name is replaced`() = runTest {
         val recovered = recover(
             tables(

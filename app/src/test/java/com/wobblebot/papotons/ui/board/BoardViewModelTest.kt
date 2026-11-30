@@ -35,6 +35,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -792,6 +793,147 @@ class BoardViewModelTest {
         val folder = dao.boards.value.single { it.name == "Animaux" }
         assertEquals(BoardSize.LARGE_CELLS.folderRowCount to BoardSize.LARGE_CELLS.folderColumnCount, folder.rowCount to folder.columnCount)
         assertNull(folder.screenPosition)
+    }
+
+    /** Dans « large food » (14), au premier emplacement libre : un éditeur de nouvelle case. */
+    private fun TestScope.editorInLargeFood(dao: FakeBoardDao): BoardViewModel = startViewModel(dao).also { viewModel ->
+        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.tap("food")
+        viewModel.onStartEditing()
+        viewModel.onEmptySlotClick(0, 0)
+    }
+
+    @Test
+    fun `an existing folder chosen in a new cell editor is opened, not copied`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = editorInLargeFood(dao)
+        val boardCount = dao.boards.value.size
+
+        val choices = checkNotNull(viewModel.state().editor).folderChoices
+        assertEquals(listOf(2L, 3L), choices.map { it.boardId })
+        assertTrue(choices.all { it.isOtherSize })
+        viewModel.onFolderChosen(choices.first())
+        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+
+        assertNull(viewModel.state().editor)
+        assertEquals(2L, viewModel.state().board?.grid?.get(0)?.get(0)?.linkedBoardId)
+        assertEquals(boardCount, dao.boards.value.size)
+    }
+
+    @Test
+    fun `back to a new folder, the save creates one`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = editorInLargeFood(dao)
+        val boardCount = dao.boards.value.size
+        val existing = checkNotNull(viewModel.state().editor).folderChoices.first()
+        viewModel.onFolderChosen(existing)
+
+        viewModel.onFolderChosen(null)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+
+        val linked = checkNotNull(viewModel.state().board?.grid?.get(0)?.get(0)?.linkedBoardId)
+        assertEquals("Animaux", dao.boards.value.single { it.id == linked }.name)
+        assertEquals(boardCount + 1, dao.boards.value.size)
+        assertEquals(existing.name, dao.boards.value.single { it.id == existing.boardId }.name)
+    }
+
+    @Test
+    fun `a folder list that cannot be read leaves the editor making a new folder`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        dao.folderChoicesGate = CompletableDeferred<Unit>().apply { completeExceptionally(SQLiteException("disk I/O error")) }
+        val viewModel = editorInLargeFood(dao)
+        val boardCount = dao.boards.value.size
+
+        assertTrue(checkNotNull(viewModel.state().editor).folderChoices.isEmpty())
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+
+        assertNull(viewModel.state().editor)
+        assertEquals(boardCount + 1, dao.boards.value.size)
+    }
+
+    @Test
+    fun `choosing a folder forgets the pictogram chosen before, so it is not put back over the folder's`() = runTest(dispatcher) {
+        val viewModel = editorInLargeFood(FakeBoardDao(screenBoards, screenCells))
+        viewModel.onSearchOpen("pomme")
+        viewModel.onSearch("pomme")
+        viewModel.onSearchPick(20)
+
+        viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
+
+        assertNull(viewModel.state().editor?.chosenPictogram)
+        assertEquals(2L, viewModel.state().editor?.chosenFolder?.boardId)
+    }
+
+    @Test
+    fun `choosing a folder gives up the photo imported before`() = runTest(dispatcher) {
+        val viewModel = editorInLargeFood(FakeBoardDao(screenBoards, screenCells))
+        viewModel.onGalleryRequested()
+        viewModel.onPhotoResult(gallery)
+
+        viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
+
+        assertEquals(listOf("photo1.jpg"), photos.deleted)
+        assertNull(viewModel.state().editor?.chosenPhoto)
+    }
+
+    @Test
+    fun `a folder that can no longer be opened from here makes the save fail as a changed grid`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = editorInLargeFood(dao)
+        viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
+        dao.boards.value = dao.boards.value.map { if (it.id == 2L) it.copy(screenPosition = 2) else it }
+
+        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+
+        assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
+    }
+
+    @Test
+    fun `a folder cell says whether another cell opens its folder too`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = startViewModel(dao)
+        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onStartEditing()
+        viewModel.tap("food")
+        assertFalse(checkNotNull(viewModel.state().editor).isSharedFolder)
+        viewModel.onEditorClose()
+
+        dao.cells.value += CellEntity(id = 30, boardId = 2, row = 0, column = 1, label = "food", linkedBoardId = 14, pictogramId = null, category = null)
+        viewModel.tap("food")
+
+        assertTrue(checkNotNull(viewModel.state().editor).isSharedFolder)
+    }
+
+    @Test
+    fun `a folder list read after its editor gave way to another never lands in it`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = editorInLargeFood(dao)
+        viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
+        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+        dao.folderChoicesGate = CompletableDeferred()
+        viewModel.onEmptySlotClick(0, 1)
+        viewModel.onEditorClose()
+
+        viewModel.tap("second")
+        checkNotNull(dao.folderChoicesGate).complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(checkNotNull(viewModel.state().editor).folderChoices.isEmpty())
+    }
+
+    @Test
+    fun `a folder list read during a save never leaves the editor stuck writing`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        dao.folderChoicesGate = CompletableDeferred()
+        val viewModel = editorInLargeFood(dao)
+        dao.insertGate = CompletableDeferred()
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = false)
+
+        checkNotNull(dao.folderChoicesGate).complete(Unit)
+        checkNotNull(dao.insertGate).complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(viewModel.state().editor)
     }
 
     private fun BoardViewModel.labelAt(row: Int, column: Int) = checkNotNull(state().board).grid[row][column]?.label
