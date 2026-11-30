@@ -262,12 +262,6 @@ class BoardBackup @Inject constructor(
 
     private fun photoFile(name: String): File? = File(photosDirectory, name).takeIf { it.isFile }
 
-    private fun isReadablePhoto(file: File): Boolean {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        return bounds.outWidth > 0 && bounds.outHeight > 0
-    }
-
     /** La règle de la restauration (voir [imageRefusal]), appliquée avant d'écrire une image. */
     private suspend fun isRestorable(bytes: ByteArray, isPictogram: Boolean): Boolean = imageRefusal(bytes, isPictogram) == null
 
@@ -519,9 +513,9 @@ class BoardBackup @Inject constructor(
                 }
                 for (name in pending.content.cells.mapNotNull { it.photoFile }.toSet()) {
                     // Déjà là et lisible (même nom unique, donc même photo) : ni réécrite ni recompressée.
-                    // Abîmée sur l'appareil : la copie de l'archive est la seule qui reste, on la reprend.
+                    // Not displayable on the device: the archive holds the only copy left, it is taken back.
                     val present = photoFile(name)
-                    if (present != null && isReadablePhoto(present)) {
+                    if (present != null && photos.isDisplayable(name)) {
                         present.setLastModified(System.currentTimeMillis())
                         continue
                     }

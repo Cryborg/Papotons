@@ -556,6 +556,24 @@ class BoardBackupTest {
         assertArrayEquals(before, File(photosDirectory, PHOTO).readBytes())
     }
 
+    @Test
+    fun aPhotoDamagedOnTheDeviceBehindAnIntactHeaderIsTakenBackFromTheBackup() = runBlocking {
+        backup.export(Uri.fromFile(archive))
+        val photo = File(photosDirectory, PHOTO)
+        // A truncated file still decodes (the missing rows are filled in): scrambled compressed pixels do not.
+        val bytes = photo.readBytes()
+        bytes.fill(0x55, String(bytes, Charsets.ISO_8859_1).indexOf("IDAT") + 24, bytes.size - 20)
+        photo.writeBytes(bytes)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photo.path, bounds)
+        assertEquals(1600 to 900, bounds.outWidth to bounds.outHeight)
+
+        backup.restore(backup.analyze(Uri.fromFile(archive)))
+
+        val restored = checkNotNull(BitmapFactory.decodeFile(photo.path))
+        assertEquals(480 to 480, restored.width to restored.height)
+    }
+
     /** Copie [archive] dans [crafted] en transformant ses entrées. */
     private fun rewrite(transform: (String, ByteArray) -> ByteArray) {
         ZipFile(archive).use { source ->
