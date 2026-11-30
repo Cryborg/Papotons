@@ -179,7 +179,7 @@ class DatabaseCorruptionFixturesTest {
                     boards = rows.intactCount("boards", reference),
                     cells = rows.intactCount("cells", reference),
                 ),
-                altered = IDS.keys.sumOf { table -> rows.getValue(table).count { (id, row) -> reference.getValue(table)[id] != row } },
+                altered = IDS.keys.sumOf { table -> rows.getValue(table).count { (id, row) -> !row.matches(reference.getValue(table)[id]) } },
             )
         } finally {
             opened.close()
@@ -226,7 +226,7 @@ class DatabaseCorruptionFixturesTest {
     }
 
     /** Par table, les lignes relues une à une par leur id (chaque colonne en texte) ; vide si la base ne s'ouvre pas. */
-    private fun rowsOf(file: File): Map<String, Map<Long, List<String?>>> = try {
+    private fun rowsOf(file: File): Map<String, Map<Long, Map<String, String?>>> = try {
         openForAnalysis(file).use { database ->
             IDS.mapValues { (table, ids) -> ids.mapNotNull { id -> database.row(table, id)?.let { id to it } }.toMap() }
         }
@@ -236,16 +236,23 @@ class DatabaseCorruptionFixturesTest {
     }
 
     /** L'id est l'alias du rowid : seul l'arbre de la table est lu, aucun index. */
-    private fun SQLiteDatabase.row(table: String, id: Long): List<String?>? = try {
+    private fun SQLiteDatabase.row(table: String, id: Long): Map<String, String?>? = try {
         rawQuery("SELECT * FROM $table WHERE id = ?", arrayOf(id.toString())).use { cursor ->
-            if (cursor.moveToFirst()) (0 until cursor.columnCount).map(cursor::getString) else null
+            if (cursor.moveToFirst()) (0 until cursor.columnCount).associate { cursor.getColumnName(it) to cursor.getString(it) } else null
         }
     } catch (exception: SQLiteException) {
         null
     }
 
-    private fun Map<String, Map<Long, List<String?>>>.intactCount(table: String, reference: Map<String, Map<Long, List<String?>>>): Int =
-        getValue(table).count { (id, row) -> reference.getValue(table)[id] == row }
+    private fun Map<String, Map<Long, Map<String, String?>>>.intactCount(table: String, reference: Map<String, Map<Long, Map<String, String?>>>): Int =
+        getValue(table).count { (id, row) -> row.matches(reference.getValue(table)[id]) }
+
+    /**
+     * Sur les colonnes de la base saine seulement : ouverte par l'appli, une base d'un ancien schéma
+     * gagne les colonnes des migrations suivantes, qui ne disent rien de ce que la panne a abîmé.
+     */
+    private fun Map<String, String?>.matches(reference: Map<String, String?>?): Boolean =
+        reference != null && filterKeys(reference::containsKey) == reference
 
     /** Lecture seule, et surtout pas le gestionnaire par défaut, qui supprimerait la base abîmée. */
     private fun openForAnalysis(file: File): SQLiteDatabase = SQLiteDatabase.openDatabase(

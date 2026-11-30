@@ -545,10 +545,14 @@ class BoardScreenLayoutTest {
         assertFolderTitleKeepsATarget(PORTRAIT_PHONE_WIDTH, LARGE_FONT_SCALE, isMuted = false)
     }
 
+    // « Terminer » en icône d'un côté de la borne, écrit de l'autre : le titre garde sa cible.
     @Test
-    fun commonPhonesWithAnAlertKeepTheFolderEditableAndDoneReachable() {
-        // « Terminer » écrit d'un côté de la borne, en icône de l'autre : le titre garde sa cible.
+    fun aCommonPhoneWithAnAlertKeepsTheFolderEditableAndDoneReachable() {
         assertFolderTitleKeepsATarget(COMMON_PHONE_WIDTH, fontScale = 1f, isMuted = true)
+    }
+
+    @Test
+    fun aWidePhoneWithAnAlertKeepsTheFolderEditableAndDoneReachable() {
         assertFolderTitleKeepsATarget(WIDE_PHONE_WIDTH, fontScale = 1f, isMuted = true)
     }
 
