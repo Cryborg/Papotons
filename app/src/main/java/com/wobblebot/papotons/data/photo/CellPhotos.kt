@@ -160,7 +160,14 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
     suspend fun restore(name: String, open: () -> InputStream?): Boolean = withContext(Dispatchers.IO) {
         val pending = File(pendingDirectory, name)
         try {
-            val square = readSquare(open) ?: return@withContext false
+            val square = try {
+                readSquare(open)
+            } catch (exception: IOException) {
+                // A read error is the archive's photo, not the device: the cell comes back without it.
+                reportImportFailure(exception, pending)
+                null
+            }
+            if (square == null) return@withContext false
             photosDirectory.mkdirs()
             if (!writeJpeg(square, pending) || !pending.renameTo(File(photosDirectory, name))) throw IOException("Restored photo not written")
             syncDirectory(photosDirectory, TAG)

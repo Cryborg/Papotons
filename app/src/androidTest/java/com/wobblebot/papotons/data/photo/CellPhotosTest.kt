@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 
 private const val SOURCE_WIDTH = 300
 private const val SOURCE_HEIGHT = 400
@@ -112,6 +113,14 @@ class CellPhotosTest {
 
         assertNull(photos.prepare(Uri.fromFile(source)))
         assertTrue(File(context.noBackupFilesDir, "photos-pending").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aRestoredPhotoThatCannotBeReadIsRefusedWithoutFailingTheRestore() = runBlocking {
+        val restored = photos.restore("restored.jpg") { throw IOException("Unreadable archive entry") }
+
+        assertFalse(restored)
+        assertFalse(File(context.filesDir, "photos/restored.jpg").exists())
     }
 
     @Test
