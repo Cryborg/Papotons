@@ -117,7 +117,7 @@ class BoardProfilesTest {
         val annaHome = dao.homeOf(anna)
 
         // L'utilisateur 1 est ouvert ; la grille parente est à Anna. Ligne 6 de l'accueil : libre.
-        repository.addFolder(annaHome, 6, 7, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD)
+        repository.addFolder(annaHome, 6, 7, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD)
 
         assertEquals(anna, dao.boards.value.single { it.name == "Animaux" }.profileId)
     }
@@ -129,8 +129,8 @@ class BoardProfilesTest {
         val firstBoards = dao.boards.value.toSet()
         val anna = repository.createProfile("Anna")
         val annaHome = dao.homeOf(anna)
-        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, "0a1b2c3d-0000-4000-8000-00000000000a.jpg", null))
-        repository.addFolder(annaHome, 6, 6, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD)
+        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, "0a1b2c3d-0000-4000-8000-00000000000a.jpg", null, app = null))
+        repository.addFolder(annaHome, 6, 6, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD)
 
         val photos = repository.deleteProfile(anna)
 
@@ -245,7 +245,7 @@ class BoardProfilesTest {
         repository.switchProfile(anna)
         val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         val annaHome = dao.homeOf(anna)
-        repository.addWord(annaHome, 6, 7, CellContent("porte", null, null, null, null))
+        repository.addWord(annaHome, 6, 7, CellContent("porte", null, null, null, null, app = null))
         val door = dao.cells.value.single { it.label == "porte" }
         dao.cells.value = dao.cells.value.map { if (it.id == door.id) it.copy(linkedBoardId = annaLarge) else it }
         val doorCell = checkNotNull(repository.observeBoard(annaHome).first()).cells.single { it.label == "porte" }

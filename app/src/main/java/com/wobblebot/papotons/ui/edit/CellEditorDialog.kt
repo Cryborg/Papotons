@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.apps.InstalledApp
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.takeWhole
@@ -55,6 +58,8 @@ import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditFailure
 import com.wobblebot.papotons.ui.board.EditTarget
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 private val EDITOR_PADDING = 16.dp
 private val SECTION_SPACING = 16.dp
@@ -64,6 +69,12 @@ private const val MAX_SPOKEN_TEXT_LENGTH = 200
 
 /** Bien en dessous de ce qu'une sauvegarde accepte : un texte collé ne doit jamais rendre l'export impossible. */
 private const val MAX_LABEL_LENGTH = 200
+
+private val NEW_CELL_KIND_LABELS = persistentListOf(
+    NewCellKind.Word to R.string.editor_kind_word,
+    NewCellKind.Folder to R.string.editor_kind_folder,
+    NewCellKind.App to R.string.editor_kind_app,
+)
 
 /**
  * L'éditeur d'une case, en plein écran. Le brouillon survit à la rotation (`rememberSaveable`), rangé
@@ -83,11 +94,22 @@ fun CellEditorDialog(
     onTakePhoto: (() -> Unit)?,
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
+    apps: EditorApps,
 ) {
     key(state.openingId) {
-        CellEditor(state, onSave, onDelete, onOpenFolder, onSearchPictogram, onRemovePictogram, onTakePhoto, onChoosePhoto, onClose)
+        CellEditor(state, onSave, onDelete, onOpenFolder, onSearchPictogram, onRemovePictogram, onTakePhoto, onChoosePhoto, onClose, apps)
     }
 }
+
+/** Ce que l'éditeur d'une case Appli demande à l'appareil : la liste des applis, l'autorisation de revenir. */
+class EditorApps(
+    val loadApps: suspend () -> ImmutableList<InstalledApp>,
+    val canDrawOverlays: Boolean,
+    val onAllowOverlay: () -> Unit,
+)
+
+/** Le genre d'une nouvelle case ; une case existante garde le sien. */
+private enum class NewCellKind { Word, Folder, App }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,6 +123,7 @@ private fun CellEditor(
     onTakePhoto: (() -> Unit)?,
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
+    apps: EditorApps,
 ) {
     val existing = (state.target as? EditTarget.ExistingCell)?.cell
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
@@ -108,10 +131,17 @@ private fun CellEditor(
     var categoryName by rememberSaveable { mutableStateOf(existing?.category?.name) }
     var photoFile by rememberSaveable { mutableStateOf(existing?.photoFile) }
     var spokenText by rememberSaveable { mutableStateOf(existing?.spokenText.orEmpty()) }
-    var asFolder by rememberSaveable { mutableStateOf(false) }
+    var newKind by rememberSaveable { mutableStateOf(NewCellKind.Word) }
+    var appPackage by rememberSaveable { mutableStateOf(existing?.app?.packageName) }
+    var appMinutes by rememberSaveable { mutableIntStateOf(existing?.app?.minutes ?: DEFAULT_APP_MINUTES) }
+    // Le nom de l'appli choisie avant : un libellé qui le vaut encore suit le changement d'appli.
+    var previousAppLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var isAppPickerOpen by rememberSaveable { mutableStateOf(false) }
     var isLabelMissing by rememberSaveable { mutableStateOf(false) }
+    var isAppMissing by rememberSaveable { mutableStateOf(false) }
     var isDeleteConfirmOpen by rememberSaveable { mutableStateOf(false) }
-    val isFolder = existing?.linkedBoardId != null || (existing == null && asFolder)
+    val isFolder = existing?.linkedBoardId != null || (existing == null && newKind == NewCellKind.Folder)
+    val isApp = existing?.app != null || (existing == null && newKind == NewCellKind.App)
     val labelFocus = remember { FocusRequester() }
     val chosen = state.chosenPictogram
     LaunchedEffect(chosen) {
@@ -184,12 +214,24 @@ private fun CellEditor(
                             horizontalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
                             verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
                         ) {
-                            FilterChip(selected = !asFolder, onClick = { asFolder = false }, label = { Text(stringResource(R.string.editor_kind_word)) })
-                            FilterChip(selected = asFolder, onClick = { asFolder = true }, label = { Text(stringResource(R.string.editor_kind_folder)) })
+                            for ((kind, text) in NEW_CELL_KIND_LABELS) {
+                                FilterChip(selected = newKind == kind, onClick = { newKind = kind }, label = { Text(stringResource(text)) })
+                            }
                         }
                     }
                 }
-                if (!isFolder) {
+                if (isApp) {
+                    val appActions = remember(apps) {
+                        AppSectionActions(
+                            onChooseApp = { isAppPickerOpen = true },
+                            onMinutesChange = { appMinutes = it },
+                            onAllowOverlay = apps.onAllowOverlay,
+                        )
+                    }
+                    AppSection(appPackage, appMinutes, isAppMissing, apps.canDrawOverlays, appActions)
+                }
+                // Un dossier et une case Appli ne parlent pas.
+                if (!isFolder && !isApp) {
                     OutlinedTextField(
                         value = spokenText,
                         onValueChange = { typed -> spokenText = typed.replace('\n', ' ').takeWhole(MAX_SPOKEN_TEXT_LENGTH) },
@@ -234,12 +276,14 @@ private fun CellEditor(
                         onClick = {
                             val trimmed = label.trim().replace(Regex("\\s+"), " ")
                             isLabelMissing = trimmed.isEmpty()
+                            val app = appPackage?.takeIf { isApp }?.let { AppLink(it, appMinutes) }
+                            isAppMissing = isApp && app == null
                             if (isLabelMissing) {
                                 labelFocus.requestFocus()
-                            } else {
-                                // Vide, ou égal au libellé : la case dit son libellé. Un dossier ne parle pas.
-                                val spoken = spokenText.trim().replace(Regex("\\s+"), " ").takeIf { it.isNotEmpty() && it != trimmed && !isFolder }
-                                onSave(CellContent(trimmed, pictogramId, WordCategory.fromStoredName(categoryName), photoFile, spoken), isFolder)
+                            } else if (!isAppMissing) {
+                                // Vide, ou égal au libellé : la case dit son libellé.
+                                val spoken = spokenText.trim().replace(Regex("\\s+"), " ").takeIf { it.isNotEmpty() && it != trimmed && !isFolder && !isApp }
+                                onSave(CellContent(trimmed, pictogramId, WordCategory.fromStoredName(categoryName), photoFile, spoken, app), isFolder)
                             }
                         },
                         enabled = !state.isWriting && !state.isImportingPhoto,
@@ -249,6 +293,23 @@ private fun CellEditor(
                 }
             }
         }
+    }
+    if (isAppPickerOpen) {
+        AppPickerDialog(
+            loadApps = apps.loadApps,
+            onChoose = { chosen ->
+                val chosenLabel = chosen.label.takeWhole(MAX_LABEL_LENGTH)
+                if (label.isBlank() || label == previousAppLabel) {
+                    label = chosenLabel
+                    isLabelMissing = false
+                }
+                previousAppLabel = chosenLabel
+                appPackage = chosen.packageName
+                isAppMissing = false
+                isAppPickerOpen = false
+            },
+            onClose = { isAppPickerOpen = false },
+        )
     }
     if (isDeleteConfirmOpen && existing != null) {
         DeleteConfirmDialog(

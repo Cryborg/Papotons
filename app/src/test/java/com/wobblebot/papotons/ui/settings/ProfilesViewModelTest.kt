@@ -65,8 +65,8 @@ class ProfilesViewModelTest {
         repository.ensureHomeBoard()
         val anna = repository.createProfile("Anna")
         val annaHome = dao.boards.value.single { it.profileId == anna && it.coreBoardId == HOME_BOARD_ID }.id
-        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, ANNA_PHOTO, null))
-        repository.addWord(HOME_BOARD_ID, 6, 7, CellContent("Papi", null, null, LEO_PHOTO, null))
+        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, ANNA_PHOTO, null, app = null))
+        repository.addWord(HOME_BOARD_ID, 6, 7, CellContent("Papi", null, null, LEO_PHOTO, null, app = null))
         return anna
     }
 

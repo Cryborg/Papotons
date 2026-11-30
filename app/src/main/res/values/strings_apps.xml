@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Éditeur d'une case Appli : elle ouvre une appli pour un temps limité, puis Papotons revient. -->
+    <string name="editor_kind_app">Appli (elle s\'ouvre pour un temps)</string>
+    <string name="editor_app">Appli</string>
+    <string name="editor_app_choose">Choisir l\'appli</string>
+    <string name="editor_app_change">Changer d\'appli</string>
+    <string name="editor_app_required">Choisissez une appli.</string>
+    <string name="editor_app_minutes">Temps d\'utilisation</string>
+    <string name="editor_app_minutes_value">%1$d min</string>
+    <string name="editor_app_one_hour">1 h</string>
+    <string name="editor_app_not_installed">Cette appli n\'est plus installée.</string>
+    <string name="editor_app_kiosk">Un gestionnaire d\'appareil verrouille cette tablette : Papotons ne peut pas ouvrir d\'autre appli.</string>
+    <string name="editor_app_permission">Pour ramener l\'enfant sur Papotons à la fin du temps, Android demande d\'autoriser Papotons à s\'afficher par-dessus les autres applis. Dans la liste qui s\'ouvre, choisissez Papotons.</string>
+    <string name="editor_app_permission_button">Autoriser</string>
+    <string name="editor_app_permission_fallback">Si rien ne s\'ouvre, quittez Papotons par le bouton Bureau, puis ouvrez Paramètres, Applis, Accès spécial, Superposition.</string>
+    <!-- Liste des applis à choisir. -->
+    <string name="app_picker_title">Choisir l\'appli</string>
+    <string name="app_picker_loading">Lecture des applis installées</string>
+    <string name="app_picker_empty">Aucune autre appli à ouvrir sur cet appareil.</string>
+    <string name="app_picker_close">Fermer</string>
+    <!-- Annonces TalkBack d'une case Appli sur la grille. -->
+    <string name="app_cell_description">%1$s, appli</string>
+    <string name="app_cell_unavailable_description">%1$s, appli indisponible</string>
+    <!-- Bulle par-dessus l'appli lancée, et notification du service qui décompte le temps. -->
+    <plurals name="app_bubble_time_left">
+        <item quantity="one">Revenir à Papotons, il reste %1$d minute</item>
+        <item quantity="many">Revenir à Papotons, il reste %1$d minutes</item>
+        <item quantity="other">Revenir à Papotons, il reste %1$d minutes</item>
+    </plurals>
+    <string name="app_bubble_time_over">Revenir à Papotons, le temps est fini</string>
+    <string name="app_notification_channel">Temps d\'une appli</string>
+    <string name="app_notification_title">Une appli est ouverte pour un temps</string>
+    <string name="app_notification_text">Touchez pour revenir à Papotons.</string>
+</resources>

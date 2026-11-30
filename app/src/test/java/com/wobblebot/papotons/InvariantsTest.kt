@@ -15,7 +15,14 @@ class InvariantsTest {
 
     /** Invariant 1 : seul réseau permis, l'API d'ARASAAC (Play passe par sa propre bibliothèque). */
     private val allowedHosts = setOf("api.arasaac.org", "static.arasaac.org")
-    private val allowedPermissions = setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE")
+    private val allowedPermissions = setOf(
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        // Cases Appli (décision du 2026-11-30) : retour à Papotons à la fin du temps, local, sans coût ni collecte.
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+    )
 
     /** Ce qui collecte ou coûte : pub, mesure d'audience, rapports de plantage, paiement, compte. */
     private val forbiddenLibraries = listOf(

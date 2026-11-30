@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Picture
 
 private val CELL_CONTENT_PADDING = 6.dp
@@ -41,7 +43,8 @@ private val PHOTO_SHAPE = RoundedCornerShape(6.dp)
 // Dossier : icône au-dessus du libellé (texte seul) ou marque dans le coin, au-dessus du picto qui
 // descend d'autant (une marque devant le libellé ne laissait rien au mot sur téléphone).
 private val FOLDER_ICON_SIZE = 20.dp
-private val FOLDER_MARK_SIZE = 16.dp
+// Une case Appli a toujours sa marque dans le coin : elle a toujours une image (la sienne ou l'icône de l'appli).
+private val CORNER_MARK_SIZE = 16.dp
 
 // Picto et libellé : parts fixes de la case.
 private const val PICTOGRAM_WEIGHT = 0.68f
@@ -61,16 +64,20 @@ private const val LABEL_MIN_LINES = 1
 private const val LABEL_MAX_LINES = 2
 private val LABEL_LINE_HEIGHT = 1.15.em
 
-/** Repères des tests : l'image d'un picto, la marque d'un dossier. */
+/** Repères des tests : l'image d'un picto, la marque d'un dossier, celles d'une case Appli. */
 const val PICTOGRAM_TEST_TAG = "pictogram"
 const val FOLDER_MARK_TEST_TAG = "folder_mark"
+const val APP_MARK_TEST_TAG = "app_mark"
+const val APP_UNAVAILABLE_MARK_TEST_TAG = "app_unavailable_mark"
 
 /**
  * Le dessin d'une case, dans la grille comme dans la page des formes : picto (ou photo) et libellé à
- * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque.
+ * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque ; une case Appli aussi, et montre
+ * l'icône de l'appli faute d'autre image.
  */
 @Composable
-internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false) {
+internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false, app: AppLink? = null) {
+    val hasCornerMark = isFolder || app != null
     // fillMaxSize : sans lui, le contenu d'une case en texte seul se colle en haut à gauche.
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -80,31 +87,56 @@ internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = fals
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (picture != null) {
+            if (picture != null || app != null) {
                 // Parts fixes : la taille adaptative du libellé ne peut pas écraser le picto,
                 // et la place est réservée avant même que l'image ne soit décodée.
-                CellPicture(
-                    picture,
-                    Modifier
-                        .weight(PICTOGRAM_WEIGHT)
-                        .fillMaxWidth()
-                        .then(if (isFolder) Modifier.clearOfFolderMark() else Modifier),
-                )
+                val imageModifier = Modifier
+                    .weight(PICTOGRAM_WEIGHT)
+                    .fillMaxWidth()
+                    .then(if (hasCornerMark) Modifier.clearOfCornerMark() else Modifier)
+                if (picture != null) CellPicture(picture, imageModifier) else if (app != null) AppIcon(app.packageName, imageModifier)
                 CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(LABEL_WEIGHT).fillMaxWidth())
             } else {
                 if (isFolder) FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
                 CellLabel(label, LABEL_MAX_FONT_SIZE, Modifier)
             }
         }
-        if (isFolder && picture != null) {
-            FolderIcon(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(CELL_CONTENT_PADDING)
-                    .size(FOLDER_MARK_SIZE)
-                    .testTag(FOLDER_MARK_TEST_TAG),
-            )
+        val markModifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(CELL_CONTENT_PADDING)
+            .size(CORNER_MARK_SIZE)
+        if (app != null) {
+            AppMark(isAvailable = LocalAppAvailability.current(app) == AppAvailability.Available, markModifier)
+        } else if (isFolder && picture != null) {
+            FolderIcon(markModifier.testTag(FOLDER_MARK_TEST_TAG))
         }
+    }
+}
+
+/** Comme un picto : place tenue avant le décodage, décodée à la demande. */
+@Composable
+private fun AppIcon(packageName: String, modifier: Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        val image = LocalAppIcons.current(packageName)
+        val load = LocalAppIconLoader.current
+        // Relancé si l'icône sort du cache borné pendant qu'elle est à l'écran.
+        LaunchedEffect(packageName, image == null) { if (image == null) load(packageName) }
+        if (image != null) Image(bitmap = image, contentDescription = null, modifier = Modifier.aspectRatio(1f), contentScale = ContentScale.Fit)
+    }
+}
+
+/** Indisponible : barrée, en couleur d'erreur (et dite par TalkBack, la couleur seule ne porte rien). */
+@Composable
+private fun AppMark(isAvailable: Boolean, modifier: Modifier) {
+    if (isAvailable) {
+        Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = modifier.testTag(APP_MARK_TEST_TAG))
+    } else {
+        Icon(
+            painter = painterResource(R.drawable.ic_block),
+            contentDescription = null,
+            modifier = modifier.testTag(APP_UNAVAILABLE_MARK_TEST_TAG),
+            tint = MaterialTheme.colorScheme.error,
+        )
     }
 }
 
@@ -161,11 +193,11 @@ internal fun Pictogram(pictogramId: Long, modifier: Modifier) {
 }
 
 /**
- * Descend le picto d'un dossier sous la marque du coin, seulement s'il la toucherait : dans une case
+ * Descend l'image d'un dossier ou d'une case Appli sous la marque du coin, seulement s'il la toucherait : dans une case
  * plate (téléphone couché), le picto carré centré passe à côté, et le descendre l'effaçait presque.
  */
-private fun Modifier.clearOfFolderMark() = layout { measurable, constraints ->
-    val mark = FOLDER_MARK_SIZE.roundToPx()
+private fun Modifier.clearOfCornerMark() = layout { measurable, constraints ->
+    val mark = CORNER_MARK_SIZE.roundToPx()
     val isClearOfMark = constraints.hasBoundedWidth && constraints.hasBoundedHeight && constraints.maxWidth >= constraints.maxHeight + 2 * mark
     val top = if (isClearOfMark) 0 else mark
     val placeable = measurable.measure(constraints.offset(vertical = -top))

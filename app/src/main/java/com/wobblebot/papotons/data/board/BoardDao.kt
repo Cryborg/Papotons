@@ -14,6 +14,7 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.isValidApp
 import kotlinx.coroutines.flow.Flow
 
 private const val TAG = "BoardDao"
@@ -61,6 +62,9 @@ class TooManyBoardsException : SQLiteException("Too many boards")
 
 /** Au-delà, la sauvegarde refuserait la base : l'export doit rester possible (invariant 4). */
 class TooManyCellsException : SQLiteException("Too many cells")
+
+/** Une appli incomplète, hors bornes ou sur un dossier : la sauvegarde la refuserait (invariant 4). */
+class InvalidAppException(cellId: Long) : SQLiteException("Invalid app for cell $cellId")
 
 /** Toute la base, lue d'un coup : une sauvegarde cohérente. */
 data class DatabaseSnapshot(val profiles: List<ProfileEntity>, val boards: List<BoardEntity>, val cells: List<CellEntity>)
@@ -325,6 +329,7 @@ abstract class BoardDao {
     /** Un mot de l'adulte, jamais au-delà de [MAX_CELLS] cases. */
     @Transaction
     open suspend fun insertWord(cell: CellEntity): Long {
+        if (!isValidApp(cell.appPackage, cell.appMinutes, cell.linkedBoardId)) throw InvalidAppException(cell.id)
         if (countCells() >= MAX_CELLS) throw TooManyCellsException()
         return insertCell(cell)
     }
@@ -336,9 +341,18 @@ abstract class BoardDao {
     /** Le contenu seulement, jamais la position (invariant 3). Rend le nombre de cases modifiées. */
     @Query(
         "UPDATE cells SET label = :label, pictogram_id = :pictogramId, word_category = :category, " +
-            "photo_file = :photoFile, spoken_text = :spokenText WHERE id = :cellId"
+            "photo_file = :photoFile, spoken_text = :spokenText, app_package = :appPackage, app_minutes = :appMinutes WHERE id = :cellId"
     )
-    abstract suspend fun updateCellContent(cellId: Long, label: String, pictogramId: Long?, category: String?, photoFile: String?, spokenText: String?): Int
+    abstract suspend fun updateCellContent(
+        cellId: Long,
+        label: String,
+        pictogramId: Long?,
+        category: String?,
+        photoFile: String?,
+        spokenText: String?,
+        appPackage: String?,
+        appMinutes: Int?,
+    ): Int
 
     @Query("UPDATE boards SET name = :name WHERE id = :boardId")
     abstract suspend fun renameBoard(boardId: Long, name: String): Int
@@ -423,12 +437,15 @@ abstract class BoardDao {
         category: String?,
         photoFile: String?,
         spokenText: String?,
+        appPackage: String?,
+        appMinutes: Int?,
     ): String? {
         val current = cell(cellId)
         val previousPhoto = current?.photoFile
         if (current != null && previousPhoto != expectedPhoto) throw CellChangedException(cellId)
+        if (!isValidApp(appPackage, appMinutes, current?.linkedBoardId ?: linkedBoardId)) throw InvalidAppException(cellId)
         // Supprimée entre-temps : un échec d'écriture comme un autre, que l'éditeur affiche.
-        val isUpdated = updateCellContent(cellId, label, pictogramId, category, photoFile, spokenText) == 1
+        val isUpdated = updateCellContent(cellId, label, pictogramId, category, photoFile, spokenText, appPackage, appMinutes) == 1
         if (!isUpdated) throw CellNotFoundException(cellId)
         if (linkedBoardId != null) renameBoard(linkedBoardId, label)
         return previousPhoto
@@ -452,6 +469,7 @@ abstract class BoardDao {
      */
     @Transaction
     open suspend fun insertFolder(board: BoardEntity, folderCell: CellEntity): Long {
+        if (folderCell.appPackage != null || folderCell.appMinutes != null) throw InvalidAppException(folderCell.id)
         val profileId = profileOf(folderCell.boardId) ?: throw BoardNotFoundException(folderCell.boardId)
         val newId = nextUserBoardId()
         // Comme les écrans et les utilisateurs : l'export doit rester possible (invariant 4).

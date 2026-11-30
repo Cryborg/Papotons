@@ -138,7 +138,7 @@ class ProfileSwitchTest {
         viewModel.onStartEditing()
 
         viewModel.onEmptySlotClick(freed.row, freed.column)
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)
 
         val created = dao.boards.value.single { it.name == "Animaux" }
         assertEquals(BoardSize.LARGE_CELLS.folderRowCount to BoardSize.LARGE_CELLS.folderColumnCount, created.rowCount to created.columnCount)

@@ -25,6 +25,8 @@ data class Cell(
     val photoFile: String? = null,
     /** Ce que la case dit, s'il diffère de son libellé (« Mamie » affiché, « Mamie Jeanne » dit). */
     val spokenText: String? = null,
+    /** Non nul : la case lance cette appli au lieu de parler. Jamais avec [linkedBoardId]. */
+    val app: AppLink? = null,
 ) {
     val picture: Picture? get() = photoFile?.let(Picture::Photo) ?: pictogramId?.let(Picture::Pictogram)
 
@@ -76,4 +78,6 @@ data class CellContent(
     val photoFile: String?,
     /** `null` : la case dit son libellé. */
     val spokenText: String?,
+    /** Non nul pour une case Appli seulement. */
+    val app: AppLink?,
 )

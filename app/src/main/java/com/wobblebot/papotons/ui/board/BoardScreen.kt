@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
@@ -55,7 +56,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.backup.PendingRestore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
@@ -68,6 +71,7 @@ import com.wobblebot.papotons.ui.backup.BackupViewModel
 import com.wobblebot.papotons.ui.backup.RecoveryChoiceDialog
 import com.wobblebot.papotons.ui.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
+import com.wobblebot.papotons.ui.edit.EditorApps
 import com.wobblebot.papotons.ui.edit.AdultGateDialog
 import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.CaregiverActions
@@ -89,6 +93,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 private const val TAG = "BoardScreen"
+private const val PACKAGE_SCHEME = "package"
 
 /** Réglages de synthèse vocale d'Android : action non publique, d'où les replis. */
 private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
@@ -135,6 +140,7 @@ fun BoardRoute(
     caregiversViewModel: CaregiversViewModel = hiltViewModel(),
     screensViewModel: ScreensViewModel = hiltViewModel(),
     preferencesResetViewModel: PreferencesResetViewModel = hiltViewModel(),
+    appsViewModel: AppsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
@@ -168,7 +174,16 @@ fun BoardRoute(
     val isLeaveGated by rememberUpdatedState(needsGateToLeave(isExitLocked, state.isEditing))
     val actions = remember(viewModel) {
         BoardActions(
-            onCellClick = viewModel::onCellClick,
+            onCellClick = { cell ->
+                val app = cell.app
+                if (app == null) {
+                    viewModel.onCellClick(cell)
+                } else if (viewModel.onAppCellClick(cell, appsViewModel.availability(app), appsViewModel.session.isRunning) == AppTap.Launch) {
+                    val launchIntent = appsViewModel.launchIntent(app)
+                    if (launchIntent == null) Log.w(TAG, "App of cell ${cell.id} is no longer installed")
+                    if (activity != null && launchIntent != null) launchApp(activity, launchIntent, app.minutes, appsViewModel.session)
+                }
+            },
             onBack = viewModel::onBack,
             onHome = viewModel::onHome,
             onSpeakMessage = viewModel::onSpeakMessage,
@@ -196,12 +211,19 @@ fun BoardRoute(
     // Utilisateur pas encore lu : pas d'épinglage (il serait demandé à chaque lancement d'un utilisateur
     // non protégé), mais Bureau reste derrière le contrôle.
     ExitLockEffect(isExitLocked = isExitLocked == true)
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.recoverSpeech() }
+    LifecycleResumeEffect(appsViewModel) {
+        appsViewModel.onResume()
+        onPauseOrDispose {}
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.recoverSpeech()
+        viewModel.onReturnToForeground()
+    }
     // Un vrai départ (écran éteint, autre appli) termine l'édition : la tablette rendue à l'enfant
     // n'y est jamais. Une rotation, qui passe aussi par ON_STOP, la garde.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         // L'appli photo et le sélecteur font passer par ON_STOP sans que l'adulte soit parti.
-        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || backupViewModel.isAwaitingDocument
+        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || viewModel.isAwaitingOverlayPermission || backupViewModel.isAwaitingDocument
         val isLeaving = activity?.isChangingConfigurations != true
         if (isLeaving && !isAwaitingOtherApp) viewModel.onStopEditing()
         // Même en attente d'une autre appli : les Réglages n'en ouvrent aucune. Le contrôle non plus :
@@ -264,7 +286,7 @@ fun BoardRoute(
             onClose = { gatedAction = null },
         )
     }
-    CellEditorDialogs(state, viewModel)
+    CellEditorDialogs(state, viewModel, appsViewModel)
     if (state.isVolumeLockedDialogOpen) {
         VolumeLockedDialog(
             onOpenSettings = {
@@ -426,8 +448,26 @@ private fun BoardSettingsDialog(
 
 /** Éditeur de case et recherche de picto, avec l'appareil photo et la galerie qu'ils ouvrent. */
 @Composable
-private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
+private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, appsViewModel: AppsViewModel) {
     val context = LocalContext.current
+    val canDrawOverlays = appsViewModel.canDrawOverlays
+    val editorApps = remember(appsViewModel, canDrawOverlays) {
+        EditorApps(
+            loadApps = appsViewModel::launchableApps,
+            canDrawOverlays = canDrawOverlays,
+            onAllowOverlay = {
+                viewModel.onOverlayPermissionRequested()
+                // Avant Android 11, l'adresse du paquet ouvre directement la page de Papotons.
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts(PACKAGE_SCHEME, context.packageName, null))
+                try {
+                    context.startActivity(intent)
+                } catch (exception: ActivityNotFoundException) {
+                    Log.w(TAG, "No overlay permission page", exception)
+                    viewModel.onOverlayPermissionRequestFailed()
+                }
+            },
+        )
+    }
     val canTakePhoto = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCameraResult)
     val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), viewModel::onPhotoResult)
@@ -461,6 +501,7 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
                 }
             },
             onClose = viewModel::onEditorClose,
+            apps = editorApps,
         )
     }
     state.pictogramSearch?.let { search ->

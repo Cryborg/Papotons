@@ -486,7 +486,7 @@ class BoardBackupTest {
 
     @Test
     fun aCompleteBackupMarksTheBoardsSaved() = runBlocking {
-        repository.addWord(1, 1, 1, com.wobblebot.papotons.domain.CellContent("eau", null, null, null, null))
+        repository.addWord(1, 1, 1, com.wobblebot.papotons.domain.CellContent("eau", null, null, null, null, app = null))
         assertTrue(repository.observeUnsavedChanges().first())
 
         assertEquals(0, backup.export(Uri.fromFile(archive)))

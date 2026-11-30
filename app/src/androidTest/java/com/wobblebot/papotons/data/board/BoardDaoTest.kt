@@ -165,7 +165,7 @@ class BoardDaoTest {
         boardDao.insertAll(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder))
         val folderCellId = checkNotNull(boardDao.observeBoard(home.id).first()).cells.single { it.linkedBoardId != null }.id
 
-        boardDao.updateCellContentAndFolderName(folderCellId, null, folderBoard.id, "Jeux", 9813, "NOUN", "photo.jpg", "Les jeux")
+        boardDao.updateCellContentAndFolderName(folderCellId, null, folderBoard.id, "Jeux", 9813, "NOUN", "photo.jpg", "Les jeux", null, null)
 
         val cells = checkNotNull(boardDao.observeBoard(home.id).first()).cells.associateBy { it.label }
         val edited = cells.getValue("Jeux")
