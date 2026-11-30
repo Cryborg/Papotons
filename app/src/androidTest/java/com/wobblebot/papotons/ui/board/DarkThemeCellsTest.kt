@@ -90,7 +90,15 @@ class DarkThemeCellsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Spacer(modifier = Modifier.fillMaxWidth().height(PAGE_SAMPLE_HEIGHT).testTag(PAGE_TAG))
-                        MessageBar(persistentListOf(), onSpeak = {}, onDeleteLastWord = {}, onClear = {}, modifier = Modifier.height(MESSAGE_BAR_HEIGHT))
+                        MessageBar(
+                            persistentListOf(),
+                            onSpeak = {},
+                            onAskQuestion = {},
+                            hasQuestionButton = true,
+                            onDeleteLastWord = {},
+                            onClear = {},
+                            modifier = Modifier.height(MESSAGE_BAR_HEIGHT),
+                        )
                         // A word without category: its background comes from the scheme.
                         CommunicationGrid(
                             grid = layoutGrid(1, 2, listOf(Cell(id = 1, row = 0, column = 0, label = "je", linkedBoardId = null))),
