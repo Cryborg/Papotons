@@ -8,10 +8,6 @@
 - Aucune dépendance de pub, d'analytics, de crash reporting, de paiement ni de compte. Seule permission : `INTERNET`. Seul réseau dans le code : `data/pictogram/ArasaacClient.kt` (api.arasaac.org, static.arasaac.org). Seule dépendance Google : Play In-App Updates (`app-update` 2.1.0).
 - À trancher avant la fiche « Sécurité des données » : le mot tapé par l'adulte dans la recherche part vers api.arasaac.org (un prénom peut y être tapé). À confronter aux définitions de Play (« collecte » = transmission hors de l'appareil), avec ce que Play In-App Updates traite.
 
-## À faire avant le 1er février 2027
-
-- Vérifier dans la Play Console que le statut de commerçant du compte est déclaré (voir les échéances).
-
 ## Dépendances en retard
 
 ⚠️ Kotlin, AGP, KSP et Gradle sont partagés par les quatre projets Android : une montée se fait partout le même jour. État le 2026-11-15 : Gradle 9.6.1, Kotlin 2.4.20, KSP 2.3.12 partout ; AGP 9.4.1 sauf Bubble Blend (9.4.0).
@@ -41,7 +37,7 @@ Page officielle des échéances (support.google.com) injoignable depuis la sessi
 
 | Échéance | Date | Ce que ça bloque | État du projet |
 |---|---|---|---|
-| Déclaration du statut de commerçant (trader status, compte développeur) | 1er février 2027 | Mises à jour bloquées, appli retirée du store si non déclaré | Geste de compte dans la Play Console, à vérifier (vaut pour toutes les applis du compte) |
+| Déclaration du statut de commerçant (trader status, compte développeur) | 1er février 2027 | Mises à jour bloquées, appli retirée du store si non déclaré | Déclaré d'après Franck (2026-11-30), vaut pour toutes les applis du compte |
 | Politique des autorisations Contacts, Localisation, `READ_CALL_LOG` | 27 janvier 2027 | Refus de mise à jour pour une appli qui les demande sans y avoir droit | Aucune de ces autorisations demandée |
 | targetSdk 36 pour les nouvelles versions | passée (31 août 2026, extension au 1er novembre 2026) | Mises à jour refusées | Conforme (targetSdk 37) |
 | targetSdk 37 (prochaine marche) | attendue fin août 2027, date non publiée | Mises à jour refusées | Déjà en 37 |
