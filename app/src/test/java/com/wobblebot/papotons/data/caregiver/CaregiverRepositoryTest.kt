@@ -17,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.Base64
 
 /** Copie de la clé privée du dépôt : un renommage ferait oublier tous les accompagnants. */
 private val CAREGIVERS = stringPreferencesKey("caregivers")
@@ -46,6 +47,25 @@ class CaregiverRepositoryTest {
         assertFalse(stored.codeHash.contentEquals("4721".toByteArray()))
         assertTrue(stored.codeHash.size > "4721".length)
         assertFalse(checkNotNull(store.current[CAREGIVERS]).contains("\"4721\""))
+    }
+
+    /** Invariant 4 : le fichier tel que l'écrivait l'appli des codes à 4 chiffres s'ouvre avec le même code. */
+    @Test
+    fun `a four digit code saved before codes with letters still opens`() = runTest {
+        val salt = Base64.getEncoder().encodeToString(REFERENCE_SALT)
+        val before = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to
+            "[{\"id\":1,\"name\":\"Marie\",\"codeHash\":\"$REFERENCE_HASH_OF_4721\",\"codeSalt\":\"$salt\"}]")))
+
+        assertTrue(before.verify(1, "4721"))
+        assertFalse(before.verify(1, "4712"))
+    }
+
+    @Test
+    fun `a code with letters opens once added`() = runTest {
+        repository.add("Marie", " Été 2026! ")
+
+        assertTrue(repository.verify(idOf("Marie"), "Été 2026!"))
+        assertFalse(repository.verify(idOf("Marie"), "été 2026!"))
     }
 
     @Test
@@ -155,6 +175,7 @@ class CaregiverRepositoryTest {
     fun `names the backup would refuse are never written`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.add(" ", "4721") } }
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.add("Marie", "47") } }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.add("Marie", "ab\uD83D\uDE00cd") } }
         assertTrue(repository.observeCaregivers().first().isEmpty())
     }
 }
