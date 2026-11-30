@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 private const val TAG = "ExitLock"
@@ -58,16 +60,20 @@ fun ExitLockEffect(isExitLocked: Boolean) {
 private const val PIN_CHECK_INTERVAL_MS = 1_000L
 
 /**
- * L'appli est-elle épinglée, relu tant que l'appelant l'affiche : un appui long (Retour et Aperçu)
- * désépingle sans quitter l'appli. Toujours faux sans activité.
+ * L'appli est-elle épinglée, relu tant que l'appelant l'affiche au premier plan : un appui long (Retour
+ * et Aperçu) désépingle sans quitter l'appli. Toujours faux sans activité.
  */
 @Composable
 fun rememberIsPinned(): Boolean {
     val activity = LocalActivity.current ?: return false
-    val isPinned by produceState(initialValue = remember(activity) { isPinned(activity) }, activity) {
-        while (true) {
-            delay(PIN_CHECK_INTERVAL_MS)
-            value = isPinned(activity)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isPinned by produceState(initialValue = remember(activity) { isPinned(activity) }, activity, lifecycleOwner) {
+        // A background app stops recomposing, so leaving the composition alone would never end this loop.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(PIN_CHECK_INTERVAL_MS)
+                value = isPinned(activity)
+            }
         }
     }
     return isPinned
