@@ -18,6 +18,7 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
@@ -117,6 +118,11 @@ class BoardViewModelTest {
 
     private fun BoardViewModel.tap(label: String) {
         onCellClick(cell(label))
+    }
+
+    private fun BoardViewModel.typeWord(word: String, closesKeyboard: Boolean) {
+        onKeyboardInput { KeyboardInput(word) }
+        onTypedWord(closesKeyboard)
     }
 
     /** Ouvre la grille 3, où « ai » est un verbe avec un picto. */
@@ -2081,6 +2087,220 @@ class BoardViewModelTest {
 
         assertEquals("restored", viewModel.state().board?.name)
         assertNull(viewModel.state().verbForms)
+    }
+
+    @Test
+    fun `a typed word enters the sentence without picture nor category, is spoken, and the keyboard stays`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+
+        viewModel.typeWord("chat", closesKeyboard = false)
+
+        assertEquals(listOf("chat"), speaker.spoken)
+        assertEquals(listOf("chat"), viewModel.messageTexts())
+        assertTrue(viewModel.state().message.single().pictures.isEmpty())
+        assertEquals(KeyboardInput(), viewModel.state().keyboard)
+    }
+
+    @Test
+    fun `the word being typed is dropped when the keyboard closes, and comes back empty`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.onKeyboardInput { KeyboardInput("cha") }
+
+        viewModel.onKeyboardClick()
+        viewModel.onKeyboardInput { KeyboardInput("chat") }
+        viewModel.onKeyboardClick()
+
+        assertEquals(KeyboardInput(), viewModel.state().keyboard)
+    }
+
+    @Test
+    fun `two keys pressed before the page shows the first both reach the word`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.onKeyboardInput { it.type('c') }
+        viewModel.onTypedWord(closesKeyboard = false)
+
+        viewModel.onKeyboardInput { it.type('a') }
+        viewModel.onKeyboardInput { it.type('b') }
+
+        assertEquals(KeyboardInput("ab"), viewModel.state().keyboard)
+    }
+
+    @Test
+    fun `validating without a word sends nothing and keeps the keyboard`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.onKeyboardInput { KeyboardInput("'") }
+
+        viewModel.onTypedWord(closesKeyboard = true)
+
+        assertTrue(viewModel.state().message.isEmpty())
+        assertEquals(KeyboardInput("'"), viewModel.state().keyboard)
+    }
+
+    @Test
+    fun `validating a typed word closes the keyboard on the same board`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.openVerbBoard()
+        viewModel.onKeyboardClick()
+
+        viewModel.typeWord("chat", closesKeyboard = true)
+
+        assertEquals(listOf("chat"), viewModel.messageTexts())
+        assertFalse(viewModel.state().isKeyboardOpen)
+        assertEquals(3L, viewModel.state().board?.id)
+    }
+
+    @Test
+    fun `a typed je is elided before a verb of the grid, a typed word never as a verb`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("je", closesKeyboard = true)
+        viewModel.openVerbBoard()
+        viewModel.tap("ai")
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("je", closesKeyboard = false)
+        viewModel.typeWord("aime", closesKeyboard = false)
+
+        assertEquals(listOf("j'ai", "je", "aime"), viewModel.messageTexts())
+    }
+
+    @Test
+    fun `a typed word with the keyboard closed does nothing`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.typeWord("chat", closesKeyboard = false)
+
+        assertTrue(speaker.spoken.isEmpty())
+        assertTrue(viewModel.state().message.isEmpty())
+        assertNull(viewModel.state().keyboard)
+    }
+
+    @Test
+    fun `the keyboard button opens the keyboard over the forms page, closing it, then closes the keyboard`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.openVerbBoard()
+        viewModel.onCellLongClick(viewModel.cell("ai"))
+        assertNotNull(viewModel.state().verbForms)
+
+        viewModel.onKeyboardClick()
+
+        assertTrue(viewModel.state().isKeyboardOpen)
+        assertNull(viewModel.state().verbForms)
+
+        // A long press started just before the grid was hidden opens nothing under the keyboard.
+        viewModel.onCellLongClick(viewModel.cell("ai"))
+        assertNull(viewModel.state().verbForms)
+
+        viewModel.onKeyboardClick()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+        assertEquals(3L, viewModel.state().board?.id)
+    }
+
+    @Test
+    fun `back closes the keyboard first, even on the home board, without leaving the folder`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        // On the home board, back must stay in the app to close the keyboard.
+        assertTrue(viewModel.state().canGoBack)
+        viewModel.onBack()
+        assertFalse(viewModel.state().isKeyboardOpen)
+        viewModel.openVerbBoard()
+        viewModel.onKeyboardClick()
+
+        viewModel.onBack()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+        assertEquals(3L, viewModel.state().board?.id)
+    }
+
+    @Test
+    fun `home closes the keyboard`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.openVerbBoard()
+        viewModel.onKeyboardClick()
+
+        viewModel.onHome()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+        assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
+    }
+
+    @Test
+    fun `home closes the keyboard opened on the home board, where the stack does not change`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+
+        viewModel.onHome()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+    }
+
+    @Test
+    fun `choosing the tab of the shown screen closes the keyboard`() = runTest(dispatcher) {
+        val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
+        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onKeyboardClick()
+
+        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+    }
+
+    @Test
+    fun `editing closes the keyboard, and the button opens nothing while editing`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+
+        viewModel.onStartEditing()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+
+        viewModel.onKeyboardClick()
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+    }
+
+    @Test
+    fun `a restore closes the keyboard`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val repository = BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.onKeyboardClick()
+
+        repository.replaceAll(BackupContent(dao.profiles.value, listOf(dao.boards.value[0].copy(name = "restored")), listOf(cells[0])), isSaved = true)
+
+        assertEquals("restored", viewModel.state().board?.name)
+        assertFalse(viewModel.state().isKeyboardOpen)
+    }
+
+    @Test
+    fun `the keyboard closes when the board under it disappears`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.openVerbBoard()
+        viewModel.onKeyboardClick()
+
+        dao.boards.value = boards.filter { it.id != 3L }
+
+        assertFalse(viewModel.state().isKeyboardOpen)
+    }
+
+    @Test
+    fun `the keyboard closes when the home board under it is emptied and comes back with the same id`() = runTest(dispatcher) {
+        val dao = FakeBoardDao()
+        val viewModel = startViewModel(dao)
+        viewModel.onKeyboardClick()
+
+        dao.cells.value = emptyList()
+        dao.boards.value = emptyList()
+
+        assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
+        assertFalse(viewModel.state().isKeyboardOpen)
     }
 
     @Test

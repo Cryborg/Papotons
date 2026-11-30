@@ -59,6 +59,8 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.backup.PendingRestore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.domain.KeyboardInput
+import com.wobblebot.papotons.domain.KeyboardLayout
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.speech.SpeechStatus
@@ -119,6 +121,11 @@ data class BoardActions(
     val onCellMoved: (cell: Cell, toRow: Int, toColumn: Int) -> Unit = { _, _, _ -> },
     val onEditFolder: () -> Unit = {},
     val onPrint: (DisplayedBoard) -> Unit = {},
+    val onKeyboardClick: () -> Unit = {},
+    val onKeyboardInput: (change: (KeyboardInput) -> KeyboardInput) -> Unit = {},
+    val onTypedWord: (closesKeyboard: Boolean) -> Unit = {},
+    /** With the layout the switch key showed. */
+    val onSwitchKeyboardLayout: (shown: KeyboardLayout) -> Unit = {},
 )
 
 /** Ce qu'ouvre le contrôle des adultes (code d'un accompagnant, ou calcul) quand il est passé. */
@@ -139,8 +146,11 @@ fun BoardRoute(
     caregiversViewModel: CaregiversViewModel = hiltViewModel(),
     screensViewModel: ScreensViewModel = hiltViewModel(),
     preferencesResetViewModel: PreferencesResetViewModel = hiltViewModel(),
+    keyboardViewModel: KeyboardViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    // Collected with the screen, not when the keyboard opens: the stored layout is read before the child opens it.
+    val keyboardLayout by keyboardViewModel.layout.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
     val profilesState by profilesViewModel.uiState.collectAsStateWithLifecycle()
     // Collecté dès l'écran affiché : le contrôle ne doit pas attendre la lecture au moment de l'appui.
@@ -197,6 +207,10 @@ fun BoardRoute(
             onScreenChosen = viewModel::onScreenChosen,
             onCellMoved = viewModel::onCellMoved,
             onPrint = { board -> if (onPrintBoard(board)) viewModel.onPrintOpened() },
+            onKeyboardClick = viewModel::onKeyboardClick,
+            onKeyboardInput = viewModel::onKeyboardInput,
+            onTypedWord = viewModel::onTypedWord,
+            onSwitchKeyboardLayout = keyboardViewModel::onSwitchLayout,
         )
     }
     // Utilisateur pas encore lu : pas d'épinglage (il serait demandé à chaque lancement d'un utilisateur
@@ -232,6 +246,7 @@ fun BoardRoute(
         profileName = profilesState.openProfileName(),
         isLeaveGated = isLeaveGated,
         isInMultiWindow = isInMultiWindow,
+        keyboardLayout = keyboardLayout,
     )
     BoardSettingsDialog(
         state = state,
@@ -523,6 +538,7 @@ fun BoardScreen(
     isLeaveGated: Boolean = true,
     /** Écran partagé ou fenêtre : Android n'y masque pas la barre de navigation. */
     isInMultiWindow: Boolean = false,
+    keyboardLayout: KeyboardLayout = KeyboardLayout.DEFAULT,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Barre d'état, barre de titre d'une fenêtre libre et encoche seulement. Ni le clavier (édition, MVP-3) ni la barre de navigation,
@@ -563,7 +579,7 @@ fun BoardScreen(
                     )
                 }
             }
-            BoardContent(state, actions, Modifier.weight(1f).fillMaxWidth())
+            BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
             // Toujours là, même pendant le chargement : les Réglages restent atteignables. Les écrans y
             // arrivent avec la grille, dans une barre d'épaisseur fixe : la grille ne bouge pas.
             val board = state.board
@@ -576,21 +592,37 @@ fun BoardScreen(
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
                 onScreenChosen = actions.onScreenChosen,
+                // Not while loading either: the first board would close it at once.
+                onKeyboardClick = if (state.isEditing || board == null) null else actions.onKeyboardClick,
+                isKeyboardOpen = state.isKeyboardOpen,
             )
         }
     }
 }
 
-/** Ce qui occupe la place sous la barre du haut : chargement, page des formes d'un verbe, ou grille. */
+/** Ce qui occupe la place sous la barre du haut : chargement, clavier, page des formes d'un verbe, ou grille. */
 @Composable
-private fun BoardContent(state: BoardUiState, actions: BoardActions, modifier: Modifier) {
+private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLayout: KeyboardLayout, modifier: Modifier) {
     val board = state.board
     val verbForms = state.verbForms
+    val keyboard = state.keyboard
     if (board == null) {
         val loadingDescription = stringResource(R.string.board_loading)
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = loadingDescription })
         }
+    } else if (keyboard != null) {
+        val pageTitle = stringResource(R.string.keyboard_page_title)
+        KeyboardPage(
+            input = keyboard,
+            layout = keyboardLayout,
+            onInput = actions.onKeyboardInput,
+            onSwitchLayout = { actions.onSwitchKeyboardLayout(keyboardLayout) },
+            onWord = actions.onTypedWord,
+            modifier = modifier
+                .testTag(KEYBOARD_TEST_TAG)
+                .semantics { paneTitle = pageTitle },
+        )
     } else if (verbForms != null) {
         val pageTitle = stringResource(R.string.conjugation_page_title, verbForms.forms.infinitive)
         VerbFormsGrid(

@@ -3,6 +3,7 @@ package com.wobblebot.papotons.ui.board
 import androidx.compose.runtime.Immutable
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.speech.SpeechStatus
@@ -50,11 +51,15 @@ data class BoardUiState(
     val pictogramSearch: PictogramSearchState? = null,
     /** La page des formes d'un verbe, à la place de la grille. */
     val verbForms: VerbFormsPage? = null,
+    /** The child's keyboard and the word being typed; `null`: closed. */
+    val keyboard: KeyboardInput? = null,
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
 
-    /** « Retour » existe : une grille ouverte depuis un dossier, ou la page des formes (même ouverte depuis l'accueil). */
-    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null
+    val isKeyboardOpen: Boolean get() = keyboard != null
+
+    /** "Back" exists: a board opened from a folder, or a page in place of the grid (even over the home board). */
+    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen
 
     /** La taille des cases de l'écran ouvert, lue sur son accueil d'origine ; `null` pour un écran hors des tailles. */
     val boardSize: BoardSize? get() = BoardSize.withHome(board?.rootCoreBoardId)

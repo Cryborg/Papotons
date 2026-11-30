@@ -1,6 +1,12 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,9 +51,10 @@ private val NAME_ICON_SPACING = 6.dp
 
 /**
  * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
- * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), précédé en édition du bouton
- * Imprimer ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le bouton
- * Bureau et la roue dentée, toujours entiers.
+ * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), précédé, hors édition et une fois
+ * la grille chargée, du bouton Clavier de l'enfant, loin des boutons des adultes, et en édition du
+ * bouton Imprimer ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le
+ * bouton Bureau et la roue dentée, toujours entiers.
  * Les écrans sont centrés sur la barre, quelle que soit la longueur du prénom : ils prennent au plus
  * la largeur que laissent les deux côtés à part égale, le prénom se coupe pour leur laisser la place.
  * Elle ne réserve pas la place de la barre de navigation du système, masquée : quand celle-ci revient
@@ -69,6 +76,9 @@ fun BoardAdultBar(
     /** L'écran ouvert (le bas de la pile), marqué au centre. */
     selectedScreenId: Long?,
     onScreenChosen: (Long) -> Unit,
+    /** The child's keyboard button shows only when set: never in editing nor while the grid loads. */
+    onKeyboardClick: (() -> Unit)? = null,
+    isKeyboardOpen: Boolean = false,
 ) {
     Layout(
         modifier = modifier
@@ -77,12 +87,14 @@ fun BoardAdultBar(
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .height(ADULT_BAR_THICKNESS),
         content = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING)) {
+                if (onKeyboardClick != null) KeyboardButton(isKeyboardOpen, onKeyboardClick)
                 if (onPrintClick != null) {
                     IconButton(onClick = onPrintClick) {
                         Icon(painterResource(R.drawable.ic_print), stringResource(R.string.print_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                // Cut first: the keyboard and print buttons stay whole.
                 ProfileName(profileName, Modifier.weight(1f, fill = false))
             }
             if (screens.size > 1 && selectedScreenId != null) {
@@ -158,6 +170,29 @@ private fun AdultButtons(isLeaveGated: Boolean, onLeaveClick: () -> Unit, onSett
         }
         IconButton(onClick = onSettingsClick) {
             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Drawn like a screen tab: filled while the keyboard is open, outlined otherwise; the whole card is the target. */
+@Composable
+private fun KeyboardButton(isOpen: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val description = stringResource(if (isOpen) R.string.keyboard_close else R.string.keyboard_open)
+    Surface(
+        onClick = onClick,
+        shape = BoardCardShape,
+        color = if (isOpen) colors.primary else colors.surface,
+        contentColor = if (isOpen) colors.onPrimary else colors.onSurface,
+        border = if (isOpen) null else BorderStroke(BOARD_CARD_BORDER_WIDTH, colors.outline),
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(CHILD_BUTTON_MIN_WIDTH)
+            // `Surface(onClick)` sets no role: TalkBack must say "button".
+            .semantics { role = Role.Button },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_keyboard), contentDescription = description)
         }
     }
 }
