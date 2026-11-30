@@ -507,6 +507,32 @@ class BoardBackupTest {
     }
 
     @Test
+    fun imagesGoneOnceTheDocumentIsTruncatedAreLeftOutAndTheBackupStillRestores() = runBlocking {
+        backup.afterDocumentOpened = {
+            File(photosDirectory, PHOTO).delete()
+            downloaded.delete()
+        }
+        val before = content()
+
+        assertEquals(2, backup.export(Uri.fromFile(archive)))
+
+        val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
+        assertFalse(photoImagePath(PHOTO) in names)
+        assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in names)
+        assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in names)
+        // org.json escapes the slashes of the paths.
+        val declarations = ZipFile(archive).use { zip ->
+            zip.entries().asSequence().filterNot { it.name.startsWith("images/") }.joinToString { zip.getInputStream(it).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
+        }.replace("\\/", "/")
+        assertFalse(photoImagePath(PHOTO) in declarations)
+        assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in declarations)
+        assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in declarations)
+        assertTrue(repository.observeUnsavedChanges().first())
+        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(before.withoutCellIds().cells.toSet(), content().withoutCellIds().cells.toSet())
+    }
+
+    @Test
     fun aLargeRecoveryFileTravelsAndTheBackupStillRestores() = runBlocking {
         File(copies, "000001-x").mkdirs()
         File(copies, "000001-x/papotons.db").writeBytes(ByteArray(9 * 1024 * 1024))

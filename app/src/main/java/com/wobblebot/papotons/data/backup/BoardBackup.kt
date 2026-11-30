@@ -92,11 +92,11 @@ data class PendingRestore(val fileName: String?, val content: BackupContent, val
  */
 interface BackupStore {
     /**
-     * Écrit toutes les grilles dans [destination]. Un échec avant de l'ouvrir laisse le document tel
-     * quel (sauf vide : il passerait pour une sauvegarde, il est supprimé) ; un échec après l'avoir
-     * ouvert, donc tronqué, le supprime, au mieux. Rend le nombre d'images présentes sur l'appareil
-     * mais laissées de côté parce qu'abîmées (leurs cases gardent la référence) : la sauvegarde
-     * n'est alors pas complète.
+     * Writes all the boards to [destination]. A failure before opening it leaves the document as it
+     * was (unless empty: it would pass for a backup, so it is deleted); a failure once it is opened,
+     * hence truncated, deletes it, at best. Returns how many images found on the device were left out,
+     * damaged, or gone, unreadable or over the limit while writing (their cells keep the reference):
+     * the backup is then incomplete.
      */
     suspend fun export(destination: Uri): Int
 
@@ -149,6 +149,9 @@ class BoardBackup @Inject constructor(
 
     /** Le mode qui tronque le document. Remplaçable dans les tests, pour imiter un fournisseur qui le refuse. */
     internal var truncatingMode = TRUNCATING_WRITE_MODE
+
+    /** Runs right after the document is opened, hence truncated. Replaceable in tests, to remove an image at that moment. */
+    internal var afterDocumentOpened: () -> Unit = {}
 
     // NonCancellable : un retour arrière qui détruit l'écran ne laisse pas une archive tronquée.
     override suspend fun export(destination: Uri): Int = withContext(NonCancellable + Dispatchers.IO) {
@@ -204,28 +207,38 @@ class BoardBackup @Inject constructor(
             val entriesBytes = entries.values.sumOf { it.toByteArray(Charsets.UTF_8).size.toLong() }
             val output = CountingOutputStream(openForWriting(destination))
             isDocumentOpened = true
-            output.use {
+            val unwritten = output.use {
+                afterDocumentOpened()
                 val budget = ArchiveBudget(output)
                 // La place des grilles et du manifeste, écrits après le secours, est gardée d'avance.
                 budget.reserve(entriesBytes, entries.size)
                 ZipOutputStream(output).use { zip ->
-                    for (id in pictogramsToWrite) {
-                        val image = pictograms.open(id) ?: throw FileNotFoundException("Pictogram vanished")
-                        zip.putEntry(pictogramImagePath(id), budget, image)
+                    // The document is already truncated: an image gone or unreadable since it was measured (a photo
+                    // replaced during a long export) is left out like a damaged one, never a failure that loses the old backup.
+                    val writtenPictograms = pictogramsToWrite.filterTo(mutableSetOf()) { id ->
+                        zip.putImage(pictogramImagePath(id), budget, MAX_PICTOGRAM_BYTES.toLong()) { pictograms.open(id) }
                     }
-                    for (name in photosToWrite) zip.putEntry(photoImagePath(name), budget, File(photosDirectory, name).inputStream())
+                    val writtenPhotos = photosToWrite.filterTo(mutableSetOf()) { name ->
+                        zip.putImage(photoImagePath(name), budget, MAX_ENTRY_BYTES) { File(photosDirectory, name).inputStream() }
+                    }
+                    val unwrittenImages = pictogramsToWrite.size - writtenPictograms.size + photosToWrite.size - writtenPhotos.size
                     putRecoveryMaterial(zip, budget, pictogramIds, photoFiles)
                     budget.reserve(0, 0)
+                    // The boards no longer declare the unwritten images. They fit in the reserved place: an image id
+                    // that falls back from a photo to its cell's pictogram is shorter (`pictogram-<id>` vs `photo-<uuid>.jpg`).
+                    val writtenEntries = if (unwrittenImages == 0) entries else backupEntries(content, writtenPictograms, writtenPhotos)
                     // Le manifeste en dernier : un lecteur en flux qui le trouve a tout le reste avant lui.
-                    for ((path, text) in entries.entries.reversed()) zip.putEntry(path, budget, text.byteInputStream(Charsets.UTF_8))
+                    for ((path, text) in writtenEntries.entries.reversed()) zip.putEntry(path, budget, text.byteInputStream(Charsets.UTF_8))
+                    unwrittenImages
                 }
             }
-            Log.i(TAG, "Backup written: ${content.boards.size} boards, ${content.cells.size} cells, ${pictogramsToWrite.size + photosToWrite.size} images")
+            Log.i(TAG, "Backup written: ${content.boards.size} boards, ${content.cells.size} cells, ${pictogramsToWrite.size + photosToWrite.size - unwritten} images")
             val absent = pictogramIds.size - pictogramsToWrite.size + photoFiles.size - photosToWrite.size - damaged
             // Image absente de l'appareil : la référence part, pas l'image, comme en base.
             if (absent > 0) Log.w(TAG, "$absent references without an image on the device")
             if (damaged > 0) Log.e(TAG, "$damaged damaged images left out of the backup")
-            damaged
+            if (unwritten > 0) Log.e(TAG, "$unwritten images gone, unreadable or over the limit while writing, left out of the backup")
+            damaged + unwritten
         } catch (throwable: Throwable) {
             cleanUpAfterFailure(destination, isDocumentOpened, throwable)
             if (throwable is OutOfMemoryError) throw OutOfMemoryWhileWriting()
@@ -722,6 +735,21 @@ private class CountingOutputStream(output: OutputStream) : FilterOutputStream(ou
         out.write(buffer, offset, length)
         count += length
     }
+}
+
+/** Read before its entry is opened, as a started entry cannot be taken back. False when gone, unreadable or over [maxBytes]: nothing is written. */
+private suspend fun ZipOutputStream.putImage(path: String, budget: ArchiveBudget, maxBytes: Long, open: suspend () -> InputStream?): Boolean {
+    val bytes = try {
+        open()?.use { it.readAtMost(maxBytes) }
+    } catch (exception: IOException) {
+        Log.w(TAG, "Image not written: ${exception.javaClass.simpleName}")
+        null
+    } catch (error: OutOfMemoryError) {
+        Log.w(TAG, "No memory to write an image")
+        null
+    } ?: return false
+    putEntry(path, budget, bytes.inputStream())
+    return true
 }
 
 private fun ZipOutputStream.putEntry(path: String, budget: ArchiveBudget, input: InputStream) {

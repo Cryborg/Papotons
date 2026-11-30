@@ -72,6 +72,18 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `boards written without an image never outgrow the place reserved with it`() {
+        fun bytes(archive: Map<String, String>) = archive.values.sumOf { it.toByteArray(Charsets.UTF_8).size }
+        val withoutPhoto = backupEntries(content, pictogramsInArchive = setOf(6632, 31, 4610), photosInArchive = emptySet())
+        val withoutPictogram = backupEntries(content, pictogramsInArchive = setOf(6632, 4610), photosInArchive = setOf(PHOTO))
+
+        for (written in listOf(withoutPhoto, withoutPictogram)) {
+            assertEquals(entries().size, written.size)
+            assertTrue(bytes(written) <= bytes(entries()))
+        }
+    }
+
+    @Test
     fun `the archive names only the images it carries, and the photo wins`() {
         val archive = entries()
         val images = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONObject("paths").getJSONObject("images")
