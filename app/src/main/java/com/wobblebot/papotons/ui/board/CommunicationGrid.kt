@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -30,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -196,16 +198,10 @@ private fun CellButton(
 @Composable
 internal fun CellCard(cell: Cell, modifier: Modifier) {
     val isFolder = cell.linkedBoardId != null
-    val category = cell.category
-    val background = when {
-        category != null -> wordCategoryBackground(category)
-        isFolder -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
     Surface(
         modifier = modifier,
         shape = BoardCardShape,
-        color = background,
+        color = cellBackground(cell, MaterialTheme.colorScheme),
         contentColor = MaterialTheme.colorScheme.onSurface,
         // Un dossier a la couleur de sa catégorie, comme un mot : son contour épais et sa marque
         // disent d'un coup d'œil qu'il ouvre une page au lieu de parler.
@@ -215,6 +211,16 @@ internal fun CellCard(cell: Cell, modifier: Modifier) {
         ),
     ) {
         CellFace(cell.label, cell.picture, isFolder)
+    }
+}
+
+/** The background of [cell], on screen and on paper. */
+fun cellBackground(cell: Cell, colors: ColorScheme): Color {
+    val category = cell.category
+    return when {
+        category != null -> wordCategoryBackground(category)
+        cell.linkedBoardId != null -> colors.secondaryContainer
+        else -> colors.surfaceVariant
     }
 }
 

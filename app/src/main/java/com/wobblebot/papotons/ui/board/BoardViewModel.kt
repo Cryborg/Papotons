@@ -146,6 +146,29 @@ class BoardViewModel @Inject constructor(
     /** Un choix de photo est en cours : l'appli passe par `ON_STOP` sans que l'adulte soit parti. */
     val isAwaitingPhoto: Boolean get() = cellEditing.isAwaitingPhoto
 
+    /** When Android's print dialog opened; `null` while none is open. */
+    private var printOpenedAtMs: Long? = null
+
+    /** The print dialog covers the app: an `ON_STOP` meanwhile is no departure, within the photo's delay. */
+    val isAwaitingPrint: Boolean get() = printOpenedAtMs?.let { elapsedRealtimeMs() - it <= PHOTO_REQUEST_TIMEOUT_MS } == true
+
+    fun onPrintOpened() {
+        printOpenedAtMs = elapsedRealtimeMs()
+    }
+
+    /**
+     * `ON_RESUME`, not `ON_START`: in dark mode the print dialog is translucent and never stops the app.
+     * Back too late, the adult has likely left and the child took the tablet: the edit ends, as for a photo.
+     */
+    fun onResumed() {
+        val openedAtMs = printOpenedAtMs ?: return
+        printOpenedAtMs = null
+        if (elapsedRealtimeMs() - openedAtMs > PHOTO_REQUEST_TIMEOUT_MS) {
+            Log.i(TAG, "Print dialog closed too late, edit mode ended")
+            onStopEditing()
+        }
+    }
+
     /**
      * La grille affichée reste la précédente tant que la suivante n'est pas lue : une grille
      * introuvable n'émet rien (pas d'écran vide en passant), elle fait seulement revenir d'un cran.

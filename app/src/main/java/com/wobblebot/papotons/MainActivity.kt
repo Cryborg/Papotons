@@ -25,6 +25,8 @@ import com.wobblebot.papotons.data.pictogram.PictogramImages
 import com.wobblebot.papotons.ui.board.BoardRoute
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.data.photo.CellPhotos
+import com.wobblebot.papotons.print.BoardPrinter
+import com.wobblebot.papotons.ui.board.DisplayedBoard
 import com.wobblebot.papotons.ui.board.LocalPhotoImages
 import com.wobblebot.papotons.ui.board.LocalPhotoLoader
 import com.wobblebot.papotons.ui.board.LocalPictogramImages
@@ -47,6 +49,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var cellPhotos: CellPhotos
+
+    @Inject
+    lateinit var boardPrinter: BoardPrinter
 
     private lateinit var inAppUpdateManager: InAppUpdateManager
 
@@ -73,7 +78,11 @@ class MainActivity : ComponentActivity() {
                     LocalPhotoImages provides cellPhotos::image,
                     LocalPhotoLoader provides cellPhotos::ensureLoaded,
                 ) {
-                    PapotonsApp(inAppUpdateManager, onStartUpdate = { inAppUpdateManager.startUpdate(updateResultLauncher) })
+                    PapotonsApp(
+                        inAppUpdateManager,
+                        onStartUpdate = { inAppUpdateManager.startUpdate(updateResultLauncher) },
+                        onPrintBoard = { board -> boardPrinter.print(this, board) },
+                    )
                 }
             }
         }
@@ -99,7 +108,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: () -> Unit) {
+private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: () -> Unit, onPrintBoard: (DisplayedBoard) -> Boolean) {
     // rememberSaveable : une rotation ou un changement de langue ne rejoue pas le carton du studio.
     var isSplashFinished by rememberSaveable { mutableStateOf(false) }
     // La mise à jour ne se montre que dans les Réglages, jamais devant la grille de l'enfant.
@@ -116,6 +125,7 @@ private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: (
                 updateStatus = updateStatus,
                 onStartUpdate = onStartUpdate,
                 onInstallUpdate = inAppUpdateManager::completeUpdate,
+                onPrintBoard = onPrintBoard,
             )
         }
         // Dernier enfant de la Box : dessiné au-dessus, il reçoit les taps en premier.

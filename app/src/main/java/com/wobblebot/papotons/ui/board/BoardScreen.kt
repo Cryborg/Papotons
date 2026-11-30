@@ -118,6 +118,7 @@ data class BoardActions(
     val onScreenChosen: (Long) -> Unit = {},
     val onCellMoved: (cell: Cell, toRow: Int, toColumn: Int) -> Unit = { _, _, _ -> },
     val onEditFolder: () -> Unit = {},
+    val onPrint: (DisplayedBoard) -> Unit = {},
 )
 
 /** Ce qu'ouvre le contrôle des adultes (code d'un accompagnant, ou calcul) quand il est passé. */
@@ -131,6 +132,8 @@ fun BoardRoute(
     updateStatus: UpdateStatus,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
+    /** Opens Android's print dialog; `false` when it could not open. */
+    onPrintBoard: (DisplayedBoard) -> Boolean,
     backupViewModel: BackupViewModel = hiltViewModel(),
     profilesViewModel: ProfilesViewModel = hiltViewModel(),
     caregiversViewModel: CaregiversViewModel = hiltViewModel(),
@@ -193,17 +196,19 @@ fun BoardRoute(
             },
             onScreenChosen = viewModel::onScreenChosen,
             onCellMoved = viewModel::onCellMoved,
+            onPrint = { board -> if (onPrintBoard(board)) viewModel.onPrintOpened() },
         )
     }
     // Utilisateur pas encore lu : pas d'épinglage (il serait demandé à chaque lancement d'un utilisateur
     // non protégé), mais Bureau reste derrière le contrôle.
     ExitLockEffect(isExitLocked = isExitLocked == true)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.recoverSpeech() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
     // Un vrai départ (écran éteint, autre appli) termine l'édition : la tablette rendue à l'enfant
     // n'y est jamais. Une rotation, qui passe aussi par ON_STOP, la garde.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        // L'appli photo et le sélecteur font passer par ON_STOP sans que l'adulte soit parti.
-        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || backupViewModel.isAwaitingDocument
+        // L'appli photo, le sélecteur et le dialogue d'impression font passer par ON_STOP sans que l'adulte soit parti.
+        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || backupViewModel.isAwaitingDocument || viewModel.isAwaitingPrint
         val isLeaving = activity?.isChangingConfigurations != true
         if (isLeaving && !isAwaitingOtherApp) viewModel.onStopEditing()
         // Même en attente d'une autre appli : les Réglages n'en ouvrent aucune. Le contrôle non plus :
@@ -567,6 +572,7 @@ fun BoardScreen(
                 isLeaveGated = isLeaveGated,
                 onLeaveClick = actions.onLeaveClick,
                 onSettingsClick = actions.onSettingsClick,
+                onPrintClick = if (state.isEditing && board != null) { { actions.onPrint(board) } } else null,
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
                 onScreenChosen = actions.onScreenChosen,

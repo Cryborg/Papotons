@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="print_open">Imprimer cette grille</string>
+    <!-- Nom du travail d'impression et du PDF enregistré ; %1$s : nom de la grille. -->
+    <string name="print_document_name">Papotons %1$s</string>
+    <string name="print_failed">La page n\'a pas pu être préparée. Réessayez.</string>
+</resources>

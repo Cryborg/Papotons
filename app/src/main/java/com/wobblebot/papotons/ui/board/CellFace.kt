@@ -44,8 +44,8 @@ private val FOLDER_ICON_SIZE = 20.dp
 private val FOLDER_MARK_SIZE = 16.dp
 
 // Picto et libellé : parts fixes de la case.
-private const val PICTOGRAM_WEIGHT = 0.68f
-private const val LABEL_WEIGHT = 0.32f
+internal const val PICTOGRAM_WEIGHT = 0.68f
+internal const val LABEL_WEIGHT = 0.32f
 
 // Libellé
 // Bas : un mot rapetissé reste un mot, un mot coupé (« finish… ») n'en est plus un. Le plancher grossit
