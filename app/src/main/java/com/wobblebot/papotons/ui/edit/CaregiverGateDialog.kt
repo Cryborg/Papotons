@@ -43,9 +43,11 @@ import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -336,20 +338,25 @@ internal fun CaregiverCodeField(
 ) {
     val focusRequester = remember { FocusRequester() }
     var isShown by remember { mutableStateOf(false) }
-    var isFocused by remember { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
     var refocusesOnToggle by remember { mutableStateOf(false) }
+    // Hors du `key` : recréé, le champ remettrait sinon le curseur en tête, et la suite du code s'y glisserait.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // Recréé à chaque bascule de l'œil : Compose 1.12 ne met jamais à jour la sémantique « mot de passe »
-    // d'un champ après sa création, et TalkBack tairait un code affiché. Le focus (et le clavier) revient.
+    // d'un champ après sa création, et TalkBack tairait un code affiché. Le focus revient s'il y était.
     key(isShown) {
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = field.copy(text = value),
+            onValueChange = {
+                field = it
+                if (it.text != value) onValueChange(it.text)
+            },
             isError = isError,
             label = { Text(label) },
             singleLine = true,
             trailingIcon = {
                 IconButton(onClick = {
-                    refocusesOnToggle = isFocused
+                    refocusesOnToggle = hasFocus
                     isShown = !isShown
                 }) {
                     Icon(
@@ -364,7 +371,7 @@ internal fun CaregiverCodeField(
             visualTransformation = if (isShown) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier
                 .focusRequester(focusRequester)
-                .onFocusChanged { isFocused = it.isFocused }
+                .onFocusChanged { hasFocus = it.hasFocus }
                 // Hors de l'autoremplissage : un code enregistré par Android serait suggéré à l'enfant.
                 // Passé au champ, il l'emporte sur son `contentDataType` texte, qui le déclare (en mot de passe) à l'autoremplissage.
                 .semantics { contentDataType = ContentDataType.None },
