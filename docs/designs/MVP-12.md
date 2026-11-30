@@ -87,6 +87,7 @@ Une **fonction pure** décide, à partir de la graine, de la version courante et
   - une case-dossier posée copie sa grille et ses sous-grilles, à la version courante.
 - **Une case que l'adulte a supprimée ne revient pas** : sa version est déjà acquise.
 - **Une transaction par écran**, l'utilisateur ouvert d'abord, puis la grille passe à la version courante. Un échec n'annule que cet écran et se retente au lancement suivant.
+- **Une grille dans plusieurs écrans** (dossier partagé, `docs/designs/DOSSIER-PARTAGE.md`) : sa version se relit dans la transaction de chaque écran ; le premier écran qui la met à niveau la fait passer à la version courante, le suivant la voit à jour et n'y pose rien. Un mot n'est jamais posé deux fois (l'index unique de l'emplacement le refuserait, en annulant tout l'écran). Test : un dossier de base visé depuis deux écrans reçoit chaque mot une fois.
 - **Plafonds** : comme `insertScreen` (`MAX_BOARDS`, `MAX_CELLS`, `MAX_BOARD_ID`), plus une estimation de la taille JSON de l'export (§ 14) : l'export doit rester possible (invariant 4). Au-delà, l'écran n'est pas mis à niveau et **sa version n'avance pas** : il le sera quand l'adulte aura fait de la place.
 
 ### Ce que voit l'adulte
@@ -129,7 +130,7 @@ Réglages > À propos affiche la version du vocabulaire et, s'il y en a, le nomb
 - **Vocabulaire en asset lu au lancement** (comme la conjugaison) : il perd les ressources `R.string` (la traduction future) et oblige à charger avant toute graine. Une fonction par grille règle la limite de taille.
 - **`since` en colonne de `cells`** : une copie qui en hériterait ferait revenir les cases supprimées ; la version par grille suffit.
 - **Mettre à niveau le vocabulaire d'avant la refonte** (version 0) : ses dimensions et ses positions diffèrent ; le traduire coûterait plus que de créer un écran neuf.
-- **Grilles du vocabulaire de base partagées entre écrans** : déjà écarté par MVP-11 (une copie à part par écran).
+- **Grilles du vocabulaire de base partagées entre écrans** : la création d'un écran copie toujours son vocabulaire (MVP-11) ; depuis le 2026-11-30 l'adulte peut poser sur un écran un dossier existant (`docs/designs/DOSSIER-PARTAGE.md`), qui peut donc être un dossier de base, d'où la contrainte du § Le calcul.
 - **Reprendre le vocabulaire français d'une autre appli** : ceux du commerce ne sont pas libres ; celui de Cboard est surtout traduit de l'anglais (non vérifié dans le détail).
 - **Mise à niveau qui pousse une case de l'utilisateur ailleurs** : jamais (invariant 3).
 
