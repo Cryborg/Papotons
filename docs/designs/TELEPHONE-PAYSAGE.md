@@ -4,26 +4,28 @@ Retour de test relayé par Franck (2026-11-30) : « il faut que l'appli puisse �
 
 ## Constat chiffré
 
-Téléphone moyen couché (914 × 411 dp, barres du système masquées), accueil 6 × 8 :
+Téléphone moyen couché (914 × 411 dp), accueil 7 × 8 :
 - barre du haut 104 dp (phrase : carte de 78 dp, marges 6 et 20), barre des adultes 48 dp : il reste 259 dp à la grille ;
-- marge de grille 2 × 8 dp, espacement 5 × 8 dp : cases de 34 × 105 dp, contenu de 22 dp de haut après la marge de 6 dp ;
-- picto à 68 % et libellé à 32 % de la hauteur : 15 dp d'image, 7 dp de texte, rien de lisible.
+- marge de grille 2 × 8 dp, espacement 6 × 8 dp : cases de 28 × 105 dp, contenu de 16 dp de haut après la marge de 6 dp ;
+- picto à 68 % et libellé à 32 % de la hauteur : 11 dp d'image, 5 dp de texte, rien de lisible.
+
+Limite qu'aucune disposition ne lève : sept rangées de cibles de 48 dp et leurs espacements demandent 384 dp, plus que la hauteur d'un téléphone couché. L'accueil standard y reste petit ; la taille « Grandes cases » (3 × 4) est celle qui convient à un téléphone.
 
 ## Contrat et fichiers touchés
 
-**Fenêtre basse** : hauteur de fenêtre sous `COMPACT_WINDOW_HEIGHT` (480 dp, la borne « compacte » de Material). Décidé par la taille de la fenêtre, jamais par l'état : rien ne bouge sous le doigt, comme les bornes de largeur de `BoardTopBar`. Une tablette (plus de 480 dp dans les deux sens) ne change en rien : ses cases restent à leur place à l'écran.
+**Fenêtre basse** : hauteur de fenêtre (`LocalWindowInfo`, pas `Configuration.screenHeightDp` dont le sens change avec la version d'Android) sous `COMPACT_WINDOW_HEIGHT` (480 dp, la borne « compacte » de Material). Décidé par la taille de la fenêtre, jamais par l'état : rien ne bouge sous le doigt, comme les bornes de largeur de `BoardTopBar`. Une tablette (plus de 480 dp dans les deux sens) ne change en rien : ses cases restent à leur place à l'écran.
 
 En fenêtre basse :
 - barre du haut de 64 dp au lieu de 104 (carte de la phrase de 48 dp, la cible minimale ; marges 4 et 12 au lieu de 6 et 20, le bas restant plus grand que le haut pour la même raison : un appui qui dépasse une case du haut tombe dans le vide, pas sur « Tout effacer ») ;
 - l'espacement entre cases reste de 8 dp (`TARGET_SPACING` : un appui qui tremble ne doit pas toucher la voisine) ; seule la marge interne d'une case basse (moins de 56 dp de haut) passe de 6 à 3 dp.
 
-Grille de l'exemple : 411 − 64 − 48 = 299 dp, moins 16 de marge et 5 × 8 d'espacement : cases de 40 × 105 dp, contenu de 34 dp de haut.
+Grille de l'exemple : 411 − 64 − 48 = 299 dp, moins 16 de marge et 6 × 8 d'espacement : cases de 34 × 105 dp, contenu de 28 dp de haut (barre d'état affichée, environ 24 dp de moins : cases de 30 dp, picto de 24 dp).
 
-**Case large** (largeur au moins `WIDE_CELL_RATIO` fois la hauteur, 2 : les cases de l'accueil d'une tablette couchée sont à 1,5 et gardent leur dessin, celles d'un téléphone couché à 2,6) : picto à gauche, carré à la hauteur de la case, libellé à droite sur la largeur restante. Ainsi un picto de 34 dp et un libellé lisible au lieu de 15 et 7 dp. Décidé par la forme de la case (donc par la fenêtre et la grille), jamais par son contenu : toutes les cases d'une grille ont la même forme, la grille reste régulière. Vaut aussi pour la page des formes d'un verbe, et pour toute grille dont les cases sont aussi larges. L'impression garde son dessin (picto au-dessus).
+**Case large** (largeur au moins `WIDE_CELL_RATIO` fois la hauteur, 2 : les cases de l'accueil d'une tablette de 1280 × 800 dp couchée sont à 1,9 et gardent leur dessin, celles d'un téléphone couché à 3) : picto à gauche, carré à la hauteur de la case, libellé à droite sur la largeur restante (un dossier sans image y met son icône devant le libellé). Ainsi un picto de 28 dp et un libellé lisible au lieu de 11 et 5 dp. Une petite tablette couchée (environ 1000 × 600 dp) a des cases à 2,3 : elle prend aussi le dessin large, sans qu'aucune case ne change de place. La page des formes d'un verbe (7 rangées, 6 colonnes) a des cases larges même sur une tablette de 1280 × 800 dp (2,5) : le picto de l'infinitif y passe à gauche du mot, plus grand qu'au-dessus. Décidé par la forme de la case (donc par la fenêtre et la grille), jamais par son contenu : toutes les cases d'une grille ont la même forme, la grille reste régulière. Vaut aussi pour la page des formes d'un verbe, et pour toute grille dont les cases sont aussi larges. L'impression garde son dessin (picto au-dessus).
 
 **Fichiers.** `ui/board/BoardTopBar.kt` (hauteur selon la fenêtre), `ui/board/MessageBar.kt` et `ui/board/ChildButton.kt` (marges du haut et du bas), `ui/board/CommunicationGrid.kt` (forme large des cases, connue de la grille par ses contraintes : une mesure par grille, pas par case), `ui/board/VerbFormsGrid.kt` (même chose), `ui/board/CellFace.kt` (disposition large), `ui/board/BoardScreen.kt` si la mesure de la fenêtre y est faite une fois et transmise, tests de disposition (`BoardScreenLayoutTest`, instrumenté).
 
-**Invariants.** 3 : aucune case ne change de place dans sa grille (ligne, colonne) ; à l'écran, rien ne bouge sur une tablette, et sur un téléphone couché la disposition change avec la fenêtre (elle change déjà à chaque rotation), jamais avec l'état. Les commentaires de `TOP_BAR_HEIGHT` et `ADULT_BAR_THICKNESS` (« la changer déplacerait toutes les cases à l'écran ») restent vrais pour la hauteur d'une fenêtre donnée.
+**Invariants.** 3 : aucune case ne change de place dans sa grille (ligne, colonne) ; à l'écran, rien ne bouge sur une tablette, et sur un téléphone couché la disposition change avec la fenêtre (elle change déjà à chaque rotation), jamais avec l'état ; une petite tablette couchée change le dessin de ses cases, pas leur place. Le commentaire de `ADULT_BAR_THICKNESS` (« la changer déplacerait toutes les cases à l'écran ») reste vrai, et celui des métriques de la barre du haut (`ChildBarMetrics`) le dit pour une hauteur de fenêtre donnée.
 
 ## Envisagé et écarté
 
@@ -40,5 +42,5 @@ Rien d'asynchrone ni de persistant : un rendu. Les tests de disposition vérifie
 ## Plan de test
 
 - Pur (JVM) : la décision fenêtre basse (`isCompactHeight(heightDp)`) à la borne ; la forme large d'une case à la borne de `WIDE_CELL_RATIO`.
-- Instrumenté (`BoardScreenLayoutTest`) : à 914 × 411 dp, chaque case de l'accueil fait au moins 38 dp de haut et son picto au moins 30 dp ; la carte de la phrase fait au moins 48 dp ; à 1280 × 800 dp (tablette), la barre du haut garde 104 dp.
-- Essai visuel sur l'émulateur couché, et sur le Pixel de Franck par `adb install -r` si branché.
+- Instrumenté (`BoardScreenLayoutTest`, fenêtre posée par `WindowSize` : `ForcedSize` ne change que la densité, pas la hauteur annoncée) : à 914 × 411 dp, la carte de la phrase fait au moins 48 dp, le picto d'une case de l'accueil au moins 75 % de sa hauteur et le libellé est à sa droite ; à 1280 × 800 dp (tablette), la carte garde 78 dp (barre de 104) et le picto reste au-dessus du libellé. Les tests des cases plates qui gardent le picto au-dessus (part du picto, libellé rapetissé, marque de dossier) passent sur cet accueil de tablette : les anciennes grilles 7 × 2 et 12 × 2 ont des cases larges. Barre basse : les trois alertes y restent, en icônes. Page des formes d'un verbe sur téléphone et tablette couchés (`VerbFormsScreenTest`).
+- Essai visuel sur l'émulateur couché, et sur un téléphone de Franck par `adb install -r` si branché.

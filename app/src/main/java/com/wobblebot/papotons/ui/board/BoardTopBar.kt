@@ -26,19 +26,15 @@ import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.speech.SpeechStatus
 
-/**
- * Hauteur fixe : ce qui s'affiche ou disparaît ici (boutons d'un dossier, alerte, mots de la phrase)
- * ne doit jamais déplacer la grille. Après publication, la changer déplacerait toutes les cases à
- * l'écran (invariant 3).
- */
-private val TOP_BAR_HEIGHT = 104.dp
 private val BAR_HORIZONTAL_PADDING = 8.dp
 private val ALERT_ICON_SPACING = 8.dp
 private val ALERT_MAX_WIDTH = 200.dp
 private const val ALERT_MAX_LINES = 2
 /**
  * En dessous, l'alerte n'est plus qu'une icône : écrite, elle ne laisserait presque rien à la phrase
- * (téléphone, écran partagé), et les boutons de la phrase finiraient l'un sur l'autre.
+ * (téléphone, écran partagé), et les boutons de la phrase finiraient l'un sur l'autre, et seule la plus
+ * importante reste. Une barre basse les garde toutes, mais réduites à leur icône : deux lignes de texte
+ * y seraient rognées dès que la police grandit.
  */
 private val WRITTEN_ALERT_MIN_BAR_WIDTH = 720.dp
 
@@ -68,13 +64,15 @@ fun BoardTopBar(
     modifier: Modifier = Modifier,
     message: @Composable RowScope.() -> Unit,
 ) {
+    val barMetrics = childBarMetrics()
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(TOP_BAR_HEIGHT)
+            .height(barMetrics.height)
             .padding(horizontal = BAR_HORIZONTAL_PADDING),
     ) {
-        val isAlertWritten = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
+        val isBarWide = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
+        val isAlertWritten = isBarWide && !barMetrics.isCompact
         // Fixé par la largeur de la fenêtre, jamais par l'état : rien ne bouge sous le doigt. En pixels :
         // en dp, l'arrondi de la marge ferait manquer la borne à certaines densités.
         val hasHomeButton = with(LocalDensity.current) {
@@ -92,7 +90,7 @@ fun BoardTopBar(
             // Les alertes entre la navigation et la phrase : qu'une alerte apparaisse ou disparaisse,
             // seule la phrase change de largeur. Les boutons d'effacement ne bougent jamais sous le
             // doigt, ni le bord droit de la phrase contre eux : c'est là que l'appui pour la dire est stable.
-            for (alert in visibleAlerts(isAlertWritten, speechStatus, isMuted, hasLostBoards)) {
+            for (alert in visibleAlerts(isBarWide, speechStatus, isMuted, hasLostBoards)) {
                 when (alert) {
                     TopBarAlert.Speech -> SpeechAlert(speechStatus, isAlertWritten, onSpeechAlertClick)
                     // Haut-parleur barré : un appui monte le son, c'est ce qu'il faut même si c'est la

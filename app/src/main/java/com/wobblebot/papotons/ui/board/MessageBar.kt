@@ -42,6 +42,7 @@ import kotlinx.collections.immutable.ImmutableList
 private val SENTENCE_CONTENT_PADDING = 12.dp
 private val WORD_VERTICAL_PADDING = 4.dp
 private val WORD_SPACING = 12.dp
+private val COMPACT_WORD_PICTURE_SPACING = 4.dp
 
 /**
  * La phrase en cours et ses boutons d'effacement, à la hauteur de la barre du haut qui la porte.
@@ -60,6 +61,7 @@ fun MessageBar(
     val hint = stringResource(R.string.message_hint)
     // LazyRow ne compose que les mots visibles : TalkBack lirait une phrase tronquée.
     val sentence = if (hasWords) sentenceText(words) else hint
+    val barMetrics = childBarMetrics()
     Row(
         modifier = modifier.fillMaxHeight(),
         horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
@@ -72,7 +74,7 @@ fun MessageBar(
                 // Sa largeur d'au moins une cible est tenue par le seuil de l'accueil dans `BoardTopBar`.
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(top = CHILD_BAR_TOP_PADDING, bottom = CHILD_BAR_BOTTOM_PADDING)
+                .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
                 // TalkBack lit toute la phrase, puis annonce l'action « Dire la phrase ».
                 .semantics {
                     contentDescription = sentence
@@ -90,7 +92,7 @@ fun MessageBar(
             border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
         ) {
             if (hasWords) {
-                SentenceWords(words)
+                SentenceWords(words, isCompact = barMetrics.isCompact)
             } else {
                 Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = SENTENCE_CONTENT_PADDING)) {
                     Text(
@@ -109,7 +111,7 @@ fun MessageBar(
 }
 
 @Composable
-private fun SentenceWords(words: ImmutableList<SentenceToken>) {
+private fun SentenceWords(words: ImmutableList<SentenceToken>, isCompact: Boolean) {
     val listState = rememberLazyListState()
     var width by remember { mutableIntStateOf(0) }
     // Le dernier mot reste toujours visible : quand il change sur place (« je » → « j'ai »), et quand
@@ -126,7 +128,7 @@ private fun SentenceWords(words: ImmutableList<SentenceToken>) {
         horizontalArrangement = Arrangement.spacedBy(WORD_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(words) { word -> SentenceWordCard(word) }
+        items(words) { word -> if (isCompact) CompactSentenceWordCard(word) else SentenceWordCard(word) }
     }
 }
 
@@ -147,5 +149,22 @@ private fun SentenceWordCard(word: SentenceToken) {
             }
         }
         Text(text = word.text, style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Barre basse : picto devant le mot, sur une ligne. Dessus, il ne resterait au picto que quelques dp. */
+@Composable
+private fun CompactSentenceWordCard(word: SentenceToken) {
+    Row(
+        modifier = Modifier
+            .fillMaxHeight()
+            .padding(vertical = WORD_VERTICAL_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(COMPACT_WORD_PICTURE_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (picture in word.pictures) {
+            CellPicture(picture, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+        }
+        Text(text = word.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
     }
 }

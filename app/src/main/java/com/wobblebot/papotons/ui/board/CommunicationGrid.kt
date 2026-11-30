@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,6 +54,23 @@ import kotlinx.collections.immutable.ImmutableList
 // Grille
 internal val GRID_PADDING = 8.dp
 internal val CELL_SPACING = TARGET_SPACING
+
+/**
+ * Une grille de [rowCount] × [columnCount] cases à [GRID_PADDING] et [CELL_SPACING] : toutes y prennent le
+ * dessin que donne leur taille commune, mesurée une fois par la grille (pas par case), dès la première image.
+ */
+@Composable
+internal fun CellGridBox(rowCount: Int, columnCount: Int, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(modifier = modifier) {
+        val cellSize = with(LocalDensity.current) {
+            val gridSize = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            GridGeometry(gridSize, rowCount, columnCount, GRID_PADDING.toPx(), CELL_SPACING.toPx()).cellSize.toDpSize()
+        }
+        CompositionLocalProvider(LocalCellFaceLayout provides cellFaceLayout(cellSize)) {
+            content()
+        }
+    }
+}
 
 // Glisser-déposer, en édition : la place d'origine de la case portée reste visible, en pâle.
 private const val LIFTED_ORIGIN_ALPHA = 0.35f
@@ -95,7 +114,7 @@ fun CommunicationGrid(
             up = stringResource(R.string.edit_move_up),
             down = stringResource(R.string.edit_move_down),
         )
-        Box(modifier = modifier.onSizeChanged { gridSize = it.toSize() }) {
+        CellGridBox(rowCount, columnCount, modifier.onSizeChanged { gridSize = it.toSize() }) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
