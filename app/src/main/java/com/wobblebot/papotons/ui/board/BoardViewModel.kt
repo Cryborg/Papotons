@@ -57,7 +57,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -204,12 +203,19 @@ class BoardViewModel @Inject constructor(
             // Les onglets dans la même émission que la grille : jamais une grille qui glisse sous le doigt
             // quand ils arrivent ; et ceux de l'utilisateur de la pile, pas de l'utilisateur ouvert, qui
             // change avant elle.
+            // The path too. Only the boards below are observed: the shown board brings its own name, so
+            // deleting it does not wake this flow and `display` does not run its lost-board path twice.
+            // Distinct ids: a folder linking back to the home board stacks without end, past SQLite's
+            // 999 bound parameters on API < 31.
+            val ancestorIds = stack.removingAt(stack.lastIndex).distinct()
+            val ancestorNames = if (ancestorIds.isEmpty()) flowOf(emptyMap()) else repository.observeBoardNames(ancestorIds).distinctUntilChanged()
             combine(
                 repository.observeBoard(stack.last()),
                 repository.observeCoreBoardId(stack.first()).distinctUntilChanged(),
                 repository.observeScreensOfOwner(stack.first()).distinctUntilChanged(),
-            ) { board, rootCoreBoardId, screens -> Triple(board, rootCoreBoardId, screens) }
-                .mapNotNull { (board, rootCoreBoardId, screens) -> display(board, stack, rootCoreBoardId, screens) }
+                ancestorNames,
+            ) { board, rootCoreBoardId, screens, names -> display(board, stack, rootCoreBoardId, screens, names) }
+                .filterNotNull()
         }
     }
 
@@ -724,7 +730,13 @@ class BoardViewModel @Inject constructor(
     private fun restoredMessage(): PersistentList<SentenceWord> =
         savedState.get<ArrayList<SavedWord>>(MESSAGE_KEY).orEmpty().map { it.toSentenceWord() }.toPersistentList()
 
-    private fun display(board: Board?, stack: PersistentList<Long>, rootCoreBoardId: Long?, screens: List<Screen>): DisplayedBoard? {
+    private fun display(
+        board: Board?,
+        stack: PersistentList<Long>,
+        rootCoreBoardId: Long?,
+        screens: List<Screen>,
+        ancestorNames: Map<Long, String>,
+    ): DisplayedBoard? {
         if (board == null) {
             // Un avertissement, pas une erreur : c'est aussi le chemin d'un écran supprimé dans les
             // Réglages pendant qu'il était affiché (la pile revient au premier écran).
@@ -748,6 +760,9 @@ class BoardViewModel @Inject constructor(
         board.cells.filterNot { it.isInside(board.rowCount, board.columnCount) }.forEach { cell ->
             Log.w(TAG, "Cell ${cell.id} at (${cell.row}, ${cell.column}) is outside a ${board.rowCount} x ${board.columnCount} grid")
         }
+        // A folder deleted lower in the stack is skipped: the shown board stays readable.
+        val ancestorIds = stack.removingAt(stack.lastIndex)
+        ancestorIds.filterNot { it in ancestorNames }.forEach { id -> Log.w(TAG, "Board $id below in stack $stack not found, left out of the path") }
         return DisplayedBoard(
             id = board.id,
             name = board.name,
@@ -756,6 +771,7 @@ class BoardViewModel @Inject constructor(
             rootCoreBoardId = rootCoreBoardId,
             rootId = stack.first(),
             screens = screens.toImmutableList(),
+            ancestors = ancestorIds.mapNotNull { ancestorNames[it] }.toImmutableList(),
         )
     }
 }

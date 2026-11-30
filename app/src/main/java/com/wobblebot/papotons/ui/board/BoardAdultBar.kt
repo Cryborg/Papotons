@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,9 +51,13 @@ private val NAME_START_PADDING = 16.dp
 private val NAME_ICON_SIZE = 18.dp
 private val NAME_ICON_SPACING = 6.dp
 
+/** At the normal font size, multiplied by the font scale; past it, the name is cut to leave room to the path. */
+internal val PROFILE_NAME_MAX_WIDTH = 120.dp
+
 /**
  * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
- * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), précédé, hors édition et une fois
+ * ouvert (pour savoir sur quelles grilles on est, jamais cliquable), suivi du fil d'Ariane de la
+ * grille affichée (jamais cliquable non plus, [boardPath]) et précédé, hors édition et une fois
  * la grille chargée, du bouton Clavier de l'enfant, loin des boutons des adultes, et en édition du
  * bouton Imprimer ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le
  * bouton Bureau et la roue dentée, toujours entiers.
@@ -64,6 +70,8 @@ private val NAME_ICON_SPACING = 6.dp
 @Composable
 fun BoardAdultBar(
     profileName: String?,
+    /** Board names, from the screen to the shown board; empty until it is read. */
+    boardPath: ImmutableList<String>,
     /** Le bouton Bureau passe par le contrôle des adultes : grisé, mais toujours touchable. */
     isLeaveGated: Boolean,
     onLeaveClick: () -> Unit,
@@ -94,8 +102,10 @@ fun BoardAdultBar(
                         Icon(painterResource(R.drawable.ic_print), stringResource(R.string.print_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                // Cut first: the keyboard and print buttons stay whole.
-                ProfileName(profileName, Modifier.weight(1f, fill = false))
+                // Buttons go before the name: unweighted children are measured in order, so a button
+                // declared after the capped name could be squeezed. The path takes what is left.
+                ProfileName(profileName, Modifier.widthIn(max = PROFILE_NAME_MAX_WIDTH * LocalDensity.current.fontScale))
+                if (boardPath.isNotEmpty()) BoardPath(boardPath, isAfterProfileName = profileName != null, Modifier.weight(1f, fill = false))
             }
             if (screens.size > 1 && selectedScreenId != null) {
                 ScreenTabs(screens = screens, selectedId = selectedScreenId, onChosen = onScreenChosen)
@@ -156,6 +166,30 @@ private fun ProfileName(profileName: String?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Cut at its start: the shown board is what one looks for. A single TalkBack stop, read without the
+ * shown separator.
+ */
+@Composable
+private fun BoardPath(path: ImmutableList<String>, isAfterProfileName: Boolean, modifier: Modifier) {
+    val names = path.map(::singleLine)
+    val leading = if (isAfterProfileName) stringResource(R.string.adult_bar_path_leading) else ""
+    val text = leading + names.joinToString(stringResource(R.string.adult_bar_path_separator))
+    val description = stringResource(R.string.adult_bar_path_description, names.joinToString(stringResource(R.string.adult_bar_path_spoken_separator)))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.StartEllipsis,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+    )
+}
+
+/** A line break in a name (imported backup) would show the start of the path instead of its end. */
+internal fun singleLine(name: String): String = name.lines().joinToString(" ")
 
 @Composable
 private fun AdultButtons(isLeaveGated: Boolean, onLeaveClick: () -> Unit, onSettingsClick: () -> Unit) {

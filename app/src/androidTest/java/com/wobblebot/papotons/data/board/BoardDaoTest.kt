@@ -65,6 +65,14 @@ class BoardDaoTest {
     }
 
     @Test
+    fun observedBoardsAreTheRequestedOnesOnly() = runBlocking {
+        val other = BoardEntity(id = 3, name = "other", rowCount = 1, columnCount = 1, profileId = 1)
+        boardDao.insertAll(listOf(home, folderBoard, other), emptyList())
+
+        assertEquals(setOf("home", "other"), boardDao.observeBoards(listOf(home.id, other.id, 99)).first().map { it.name }.toSet())
+    }
+
+    @Test
     fun aFailedSeedLeavesNothingBehindAndCanBeRetried() = runBlocking {
         assertThrows(SQLiteConstraintException::class.java) {
             runBlocking { boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "a"), word(0, 0, "b"))), "Léo") }

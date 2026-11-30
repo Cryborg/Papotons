@@ -60,6 +60,9 @@ import java.io.IOException
 /** Nom persisté du marqueur : le changer ferait passer toute installation existante pour neuve. */
 private val CORE_VOCABULARY_SEEDED = booleanPreferencesKey("core_vocabulary_seeded")
 
+/** A folder linking back to the home board, followed again and again: past SQLite's bound parameters. */
+private const val DEEP_STACK_LOOPS = 600
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -282,6 +285,63 @@ class BoardViewModelTest {
 
         assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
         assertEquals(false, viewModel.state().board?.canGoBack)
+    }
+
+    /** Each shown board carries the path of its own stack, never one behind or ahead of it. */
+    @Test
+    fun `every shown board comes with the path of its own stack`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        val shown = mutableListOf<DisplayedBoard>()
+        backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
+
+        viewModel.tap("A")
+        viewModel.tap("B")
+        viewModel.onBack()
+        viewModel.onHome()
+
+        val expectedPaths = mapOf(
+            HOME_BOARD_ID to listOf("home"),
+            2L to listOf("home", "second"),
+            3L to listOf("home", "second", "third"),
+        )
+        assertEquals(expectedPaths.keys, shown.map { it.id }.toSet())
+        shown.forEach { board -> assertEquals(expectedPaths[board.id], board.path) }
+    }
+
+    /** Renaming the shown board would prove nothing: its name already comes with it. */
+    @Test
+    fun `a folder renamed below the shown board is renamed in the path`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.tap("A")
+        viewModel.tap("B")
+
+        dao.renameBoard(2, "renamed")
+
+        assertEquals(listOf("home", "renamed", "third"), viewModel.state().board?.path)
+    }
+
+    @Test
+    fun `a restored stack shows its path, without a board that no longer exists`() = runTest(dispatcher) {
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(HOME_BOARD_ID, 99, 3)))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(listOf("home", "third"), board?.path)
+    }
+
+    @Test
+    fun `a stack deeper than the database bound still shows its whole path`() = runTest(dispatcher) {
+        val loops = List(DEEP_STACK_LOOPS) { listOf(2L, HOME_BOARD_ID) }.flatten()
+        val stack = listOf(HOME_BOARD_ID) + loops + listOf(2L, 3L)
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to stack.toLongArray()))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(stack.size, board?.path?.size)
+        assertEquals(listOf("home", "second", "third"), board?.path?.takeLast(3))
     }
 
     @Test

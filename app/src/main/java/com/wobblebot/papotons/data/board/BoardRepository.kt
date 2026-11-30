@@ -312,6 +312,10 @@ class BoardRepository @Inject constructor(
         screens.map { Screen(it.id, it.name, BoardSize.withHome(it.coreBoardId)) }
     }
 
+    /** The name of each board of [boardIds] that exists, by id. */
+    fun observeBoardNames(boardIds: List<Long>): Flow<Map<Long, String>> =
+        databases.observe { it.observeBoards(boardIds) }.map { boards -> boards.associate { it.id to it.name } }
+
     /**
      * Un nouvel écran de l'utilisateur ouvert, rangé en dernier ; il ne s'ouvre pas. Vide, sauf
      * [withCoreVocabulary] : le vocabulaire de base de [size]. Rend son id.

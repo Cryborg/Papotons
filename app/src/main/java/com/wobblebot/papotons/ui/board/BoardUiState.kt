@@ -10,6 +10,7 @@ import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 /** La grille affichée, ses cases déjà rangées par position (`null` = emplacement libre). */
 @Immutable
@@ -24,7 +25,12 @@ data class DisplayedBoard(
     val rootId: Long = id,
     /** Les écrans de l'utilisateur, dans l'ordre des onglets ; arrivés avec la grille. */
     val screens: ImmutableList<Screen> = persistentListOf(),
-)
+    /** Names of the boards below this one in the stack, from the screen to the parent folder; they come with the board. */
+    val ancestors: ImmutableList<String> = persistentListOf(),
+) {
+    /** The breadcrumb, from the screen to this board. */
+    val path: ImmutableList<String> = (ancestors + name).toImmutableList()
+}
 
 @Immutable
 data class BoardUiState(
