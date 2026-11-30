@@ -21,7 +21,7 @@ import javax.inject.Inject
 private const val TAG = "ProfilesViewModel"
 
 /** Une action sur les utilisateurs qui n'a rien changé. */
-enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, TooMany }
+enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, TooMany }
 
 @Immutable
 data class ProfilesUiState(
@@ -66,6 +66,16 @@ class ProfilesViewModel @Inject constructor(
 
     fun onExitLockChanged(profileId: Long, isLocked: Boolean) =
         work.run(ProfileFailure.ExitLockNotSaved, profileId) { repository.setExitLocked(profileId, isLocked) }
+
+    /**
+     * `null` : la voix automatique. Rechoisir la voix enregistrée ne fait rien : pas de « non sauvegardé »
+     * pour rien. Comparé à la voix enregistrée, pas à la coche : une voix absente se remplace bien par « Automatique ».
+     */
+    fun onVoiceChosen(profileId: Long, voiceName: String?) {
+        val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
+        if (profile != null && profile.voiceName == voiceName) return
+        work.run(ProfileFailure.VoiceNotSaved, profileId) { repository.setVoice(profileId, voiceName) }
+    }
 
     /** Toucher l'utilisateur déjà ouvert ne fait rien : la phrase de l'enfant ne se vide pas pour rien. */
     fun onSwitch(profileId: Long) {

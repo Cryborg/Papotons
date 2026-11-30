@@ -6,6 +6,7 @@ import com.wobblebot.papotons.data.board.MAX_SCREEN_POSITION
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.MAX_VOICE_NAME_LENGTH
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -326,7 +327,7 @@ class BackupArchiveTest {
         assertEquals(listOf(1L, 1L, 1L, 4L, 4L), restored.boards.sortedBy { it.id }.map { it.profileId })
     }
 
-    private fun withExitLockOfFirstProfile(change: (JSONObject) -> Unit): Map<String, String> {
+    private fun withFirstProfileChanged(change: (JSONObject) -> Unit): Map<String, String> {
         val archive = entries().toMutableMap()
         val manifest = JSONObject(checkNotNull(archive[MANIFEST_PATH]))
         change(manifest.getJSONArray("ext_papotons_profiles").getJSONObject(0))
@@ -337,16 +338,51 @@ class BackupArchiveTest {
     /** Sauvegarde d'avant l'option : protégé, comme un nouvel utilisateur. */
     @Test
     fun `a profile without exit lock comes back locked`() {
-        val absent = withExitLockOfFirstProfile { it.remove("ext_papotons_exit_locked") }
-        val written = withExitLockOfFirstProfile { it.put("ext_papotons_exit_locked", JSONObject.NULL) }
+        val absent = withFirstProfileChanged { it.remove("ext_papotons_exit_locked") }
+        val written = withFirstProfileChanged { it.put("ext_papotons_exit_locked", JSONObject.NULL) }
 
         assertTrue(restore(absent).profiles.single().isExitLocked)
         assertTrue(restore(written).profiles.single().isExitLocked)
     }
 
     @Test
+    fun `each profile comes back with its own voice, and a backup from before voices with the automatic one`() {
+        // Une voix chez Léo seulement : un aller-retour qui les mélangerait ou les perdrait se verrait.
+        val anna = ProfileEntity(id = 4, name = "Anna", startBoardId = null)
+        val annaHome = BoardEntity(id = 1000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 4, coreBoardId = 1, screenPosition = 0)
+        val twoProfiles = content.copy(profiles = listOf(leo.copy(voiceName = "fr-fr-x-frb-local"), anna), boards = content.boards + annaHome)
+        val beforeVoices = withFirstProfileChanged { it.remove("ext_papotons_voice") }
+
+        assertEquals(listOf("fr-fr-x-frb-local", null), restore(entries(twoProfiles)).profiles.map { it.voiceName })
+        assertEquals(null, restore(beforeVoices).profiles.single().voiceName)
+    }
+
+    @Test
+    fun `a voice that is not text is refused, never read as missing`() {
+        val archive = withFirstProfileChanged { it.put("ext_papotons_voice", 3) }
+
+        assertRefused(RefusalReason.Invalid) { restore(archive) }
+    }
+
+    /** Un nom de voix n'est qu'une préférence : hors bornes, l'automatique, sans refuser l'archive ni toucher aux autres. */
+    @Test
+    fun `a blank or too long voice comes back as the automatic one, and the other profile keeps its voice`() {
+        val anna = ProfileEntity(id = 4, name = "Anna", startBoardId = null, voiceName = "fr-fr-x-frb-local")
+        val annaHome = BoardEntity(id = 1000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 4, coreBoardId = 1, screenPosition = 0)
+        val tooLong = "v".repeat(MAX_VOICE_NAME_LENGTH + 1)
+        val longest = "v".repeat(MAX_VOICE_NAME_LENGTH)
+
+        fun voicesAfterRestore(leoVoice: String) =
+            restore(entries(content.copy(profiles = listOf(leo.copy(voiceName = leoVoice), anna), boards = content.boards + annaHome))).profiles.map { it.voiceName }
+
+        assertEquals(listOf(null, "fr-fr-x-frb-local"), voicesAfterRestore(tooLong))
+        assertEquals(listOf(null, "fr-fr-x-frb-local"), voicesAfterRestore(" "))
+        assertEquals(listOf(longest, "fr-fr-x-frb-local"), voicesAfterRestore(longest))
+    }
+
+    @Test
     fun `an exit lock that is not a boolean is refused, never read as missing`() {
-        val archive = withExitLockOfFirstProfile { it.put("ext_papotons_exit_locked", "false") }
+        val archive = withFirstProfileChanged { it.put("ext_papotons_exit_locked", "false") }
 
         assertRefused(RefusalReason.Invalid) { restore(archive) }
     }

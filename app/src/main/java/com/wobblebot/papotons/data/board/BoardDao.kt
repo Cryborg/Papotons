@@ -137,6 +137,9 @@ abstract class BoardDao {
     @Query("UPDATE profiles SET is_exit_locked = :isLocked WHERE id = :profileId")
     abstract suspend fun setExitLocked(profileId: Long, isLocked: Boolean): Int
 
+    @Query("UPDATE profiles SET voice_name = :voiceName WHERE id = :profileId")
+    abstract suspend fun setVoice(profileId: Long, voiceName: String?): Int
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     abstract suspend fun deleteProfileRow(profileId: Long): Int
 

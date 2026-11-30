@@ -444,12 +444,13 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `recovering the voice asks the speaker`() = runTest(dispatcher) {
+    fun `recovering the voice asks the speaker, and reads the installed voices again`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
         viewModel.recoverSpeech()
 
         assertEquals(1, speaker.recoverCount)
+        assertEquals(1, speaker.refreshCount)
     }
 
     @Test

@@ -295,6 +295,27 @@ class BoardProfilesTest {
         assertThrows(ProfileNotFoundException::class.java) { runBlocking { repository.setExitLocked(42, isLocked = false) } }
     }
 
+    @Test
+    fun `a voice is automatic by default and changes only the profile it targets`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        val (_, count) = repository.snapshot()
+        repository.markSaved(count)
+
+        repository.setVoice(anna, "fr-fr-x-frb-local")
+
+        assertEquals(mapOf(FIRST_PROFILE_ID to null, anna to "fr-fr-x-frb-local"), repository.observeProfiles().first().associate { it.id to it.voiceName })
+        // La voix part dans la sauvegarde : elle est un changement à sauvegarder.
+        assertTrue(repository.observeUnsavedChanges().first())
+        repository.setVoice(anna, null)
+        assertEquals(null, repository.observeProfiles().first().single { it.id == anna }.voiceName)
+        assertThrows(ProfileNotFoundException::class.java) { runBlocking { repository.setVoice(42, "fr-fr-x-frb-local") } }
+        // Le nom vient du moteur : un nom hors bornes est un défaut de l'appelant, jamais enregistré.
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.setVoice(anna, " ") } }
+        assertEquals(null, repository.observeProfiles().first().single { it.id == anna }.voiceName)
+    }
+
     /** Grilles perdues, utilisateurs restés : le vocabulaire revient chez le plus petit, les autres partent. */
     @Test
     fun `reseeding a database without boards drops the profiles left without boards`() = runTest {

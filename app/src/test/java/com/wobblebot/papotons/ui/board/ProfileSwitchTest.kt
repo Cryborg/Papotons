@@ -171,6 +171,19 @@ class ProfileSwitchTest {
         assertEquals(listOf(homeOf(anna)), viewModel.state().board?.screens?.map { it.id })
     }
 
+    /** Données asymétriques : Léo a une voix, Anna l'automatique. */
+    @Test
+    fun `the voice follows the open profile`() = runTest(dispatcher) {
+        val anna = createAnna()
+        repository.setVoice(FIRST_PROFILE_ID, "fr-fr-x-leo")
+        startViewModel()
+
+        repository.switchProfile(anna)
+        repository.switchProfile(FIRST_PROFILE_ID)
+
+        assertEquals(listOf("fr-fr-x-leo", null, "fr-fr-x-leo"), speaker.usedVoices)
+    }
+
     /** Invariant 2 : une préférence illisible ne doit jamais empêcher de parler. */
     @Test
     fun `an unreadable open profile still opens boards`() = runTest(dispatcher) {

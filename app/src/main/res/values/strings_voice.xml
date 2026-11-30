@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Réglages : la voix qui lit les mots de l'utilisateur ouvert. -->
+    <string name="settings_voice">Voix</string>
+    <string name="settings_voice_of">Voix (%1$s)</string>
+    <string name="voice_explanation">La voix qui lit les mots. Le bouton Écouter la fait entendre sans la choisir.</string>
+    <string name="voice_automatic">Automatique</string>
+    <string name="voice_automatic_summary">La voix par défaut de la tablette</string>
+    <!-- Le nom du moteur est illisible : les voix sont numérotées. -->
+    <string name="voice_numbered">Voix %1$d</string>
+    <!-- Une voix est choisie, mais le moteur n'a pas encore listé les voix. -->
+    <string name="voice_chosen">Voix choisie</string>
+    <string name="voice_gender_female">voix de femme</string>
+    <string name="voice_gender_male">voix d\'homme</string>
+    <string name="voice_listen_description">Écouter : %1$s</string>
+    <string name="voice_sample">Bonjour, je parle avec cette voix.</string>
+    <string name="voice_none_available">Aucune autre voix française n\'est disponible sur la tablette pour l\'instant.</string>
+    <string name="voice_chosen_missing">La voix choisie n\'est plus sur la tablette : la voix automatique la remplace.</string>
+    <string name="profile_voice_not_saved">La voix n\'a pas pu être enregistrée. Réessayez.</string>
+</resources>

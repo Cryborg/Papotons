@@ -83,6 +83,7 @@ import com.wobblebot.papotons.ui.settings.ScreenActions
 import com.wobblebot.papotons.ui.settings.ScreensViewModel
 import com.wobblebot.papotons.ui.settings.SettingsContent
 import com.wobblebot.papotons.ui.settings.SettingsDialog
+import com.wobblebot.papotons.ui.settings.VoiceActions
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import com.wobblebot.papotons.ui.settings.openProfile
 import com.wobblebot.papotons.ui.settings.openProfileName
@@ -384,6 +385,8 @@ private fun BoardSettingsDialog(
     onInstallUpdate: () -> Unit,
 ) {
     val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
+    val engineVoices by viewModel.voices.collectAsStateWithLifecycle()
+    val voices = remember(engineVoices) { engineVoices.toImmutableList() }
     val preferencesReset by preferencesResetViewModel.reset.collectAsStateWithLifecycle()
     val caregiverActions = remember(caregiversViewModel) {
         CaregiverActions(onSave = caregiversViewModel::onSave, onDelete = caregiversViewModel::onDelete)
@@ -396,6 +399,10 @@ private fun BoardSettingsDialog(
             onDelete = profilesViewModel::onDelete,
             onExitLockChanged = profilesViewModel::onExitLockChanged,
         )
+    }
+    val voiceSample = stringResource(R.string.voice_sample)
+    val voiceActions = remember(profilesViewModel, viewModel, voiceSample) {
+        VoiceActions(onChosen = profilesViewModel::onVoiceChosen, onPreview = { viewModel.onVoicePreview(voiceSample, it) })
     }
     val screenActions = remember(screensViewModel) {
         ScreenActions(
@@ -421,6 +428,7 @@ private fun BoardSettingsDialog(
                 screensState = screensState,
                 newScreenSize = state.boardSize ?: BoardSize.STANDARD,
                 profiles = profilesState,
+                voices = voices,
                 caregivers = caregiversState,
                 hasUnsavedChanges = hasUnsavedChanges,
                 // Relu seulement Réglages ouverts.
@@ -431,6 +439,7 @@ private fun BoardSettingsDialog(
             profileActions = profileActions,
             caregiverActions = caregiverActions,
             screenActions = screenActions,
+            voiceActions = voiceActions,
             onPageChosen = viewModel::onSettingsPageChosen,
             onEditBoards = viewModel::onStartEditing,
             // La sauvegarde n'existe qu'en édition : on y entre, comme « Restaurer » des grilles perdues.

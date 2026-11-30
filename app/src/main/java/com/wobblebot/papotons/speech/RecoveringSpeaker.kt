@@ -30,6 +30,10 @@ internal const val INIT_TIMEOUT_MS = 5_000L
  *   plan, « Réessayer », mot touché en `Unavailable`). Les mots que l'ancien moteur avait acceptés
  *   sans les dire encore se perdent avec lui : un moteur qui refuse n'est déjà plus lié.
  * - En `LanguageMissing` on parle quand même, avec la voix que le moteur a : mieux qu'un silence.
+ * - La voix voulue ([useVoice]) est retenue et passée à chaque moteur créé ; un essai de voix refusé
+ *   suit le chemin d'un mot refusé, sans rejeu. Un énoncé en échec avec une voix choisie met la voix
+ *   automatique jusqu'au prochain moteur, au lieu de rendre la parole indisponible : une voix
+ *   choisie qui casse ne doit jamais faire taire l'appli.
  * - Après [shutdown], plus rien ne crée de moteur.
  */
 class RecoveringSpeaker @Inject constructor(
@@ -38,6 +42,13 @@ class RecoveringSpeaker @Inject constructor(
 ) : Speaker {
     private val mutableStatus = MutableStateFlow(SpeechStatus.Initializing)
     override val status: StateFlow<SpeechStatus> = mutableStatus.asStateFlow()
+
+    private val mutableVoices = MutableStateFlow<List<VoiceOption>>(emptyList())
+    override val voices: StateFlow<List<VoiceOption>> = mutableVoices.asStateFlow()
+    private var preferredVoice: String? = null
+
+    /** La voix choisie qui a fait échouer un énoncé de ce moteur. */
+    private var failedVoice: String? = null
 
     private var engine: SpeechEngine? = null
     private var generation = 0
@@ -66,6 +77,31 @@ class RecoveringSpeaker @Inject constructor(
         }
     }
 
+    override fun useVoice(name: String?) {
+        preferredVoice = name
+        // Pas encore configuré : l'init la mettra. Sans voix locale, il n'y a rien à choisir.
+        if (!isShutDown && mutableStatus.value == SpeechStatus.Ready) engine?.useVoice(voiceToUse())
+    }
+
+    override fun refreshVoices() {
+        if (isShutDown || mutableStatus.value != SpeechStatus.Ready) return
+        mutableVoices.value = engine?.refreshVoices() ?: return
+        // Une voix réinstallée entre-temps a droit à un nouvel essai.
+        failedVoice = null
+        engine?.useVoice(voiceToUse())
+    }
+
+    private fun voiceToUse(): String? = preferredVoice?.takeIf { it != failedVoice }
+
+    override fun preview(text: String, voiceName: String?) {
+        if (isShutDown || mutableStatus.value != SpeechStatus.Ready) return
+        if (engine?.preview(text, voiceName) == true) {
+            hasRecreatedAfterError = false
+            return
+        }
+        onRefused(replayed = null)
+    }
+
     override fun stop() {
         pendingTexts.clear()
         engine?.stop()
@@ -83,6 +119,7 @@ class RecoveringSpeaker @Inject constructor(
         engine?.shutdown()
         engine = null
         pendingTexts.clear()
+        mutableVoices.value = emptyList()
     }
 
     private fun restart(pending: String?) {
@@ -99,6 +136,8 @@ class RecoveringSpeaker @Inject constructor(
         engine = null
         val engineGeneration = ++generation
         mutableStatus.value = SpeechStatus.Initializing
+        mutableVoices.value = emptyList()
+        failedVoice = null
         // Posé avant la création : un onInit en échec synchrone l'annule aussitôt.
         cancelInitTimeout = scheduler.schedule(INIT_TIMEOUT_MS) { onInitTimeout(engineGeneration) }
         engine = engineFactory.create(object : SpeechEngine.Callbacks {
@@ -122,8 +161,8 @@ class RecoveringSpeaker @Inject constructor(
             becomeUnavailable()
             return
         }
-        val hasLocalVoice = try {
-            currentEngine.configure()
+        val setup = try {
+            currentEngine.configure().also { if (it.hasLocalVoice) currentEngine.useVoice(voiceToUse()) }
         } catch (exception: RuntimeException) {
             // Un moteur tiers peut lever ici : sans ce garde, l'appli planterait à chaque lancement.
             Log.e(TAG, "Text-to-speech configuration failed", exception)
@@ -131,7 +170,8 @@ class RecoveringSpeaker @Inject constructor(
             return
         }
         // Honoré même après le délai : un moteur lent qui finit par répondre rend la voix.
-        mutableStatus.value = if (hasLocalVoice) SpeechStatus.Ready else SpeechStatus.LanguageMissing
+        mutableVoices.value = setup.voices
+        mutableStatus.value = if (setup.hasLocalVoice) SpeechStatus.Ready else SpeechStatus.LanguageMissing
         // Rien à rejouer (file vidée par `stop` pendant l'init) : aucun énoncé accepté ne rendrait le
         // budget, et le prochain mot refusé, des heures plus tard, serait perdu sans recréation.
         if (pendingTexts.isEmpty()) hasRecreatedAfterError = false
@@ -148,18 +188,32 @@ class RecoveringSpeaker @Inject constructor(
 
     private fun onEngineUtteranceError(engineGeneration: Int, errorCode: Int) {
         if (engineGeneration != generation) return
+        val chosenVoice = voiceToUse()
+        if (mutableStatus.value == SpeechStatus.Ready && chosenVoice != null) {
+            Log.w(TAG, "Utterance failed with error $errorCode using voice $chosenVoice, automatic voice used")
+            failedVoice = chosenVoice
+            // Les mots déjà en file portent la voix cassée : leurs erreurs ne doivent pas compter
+            // comme une panne de la voix automatique.
+            engine?.stop()
+            engine?.useVoice(null)
+            return
+        }
         // Pas de rejeu : le mot est passé, le dire plus tard serait hors de propos.
         // Le prochain mot touché relance le moteur.
         Log.e(TAG, "Utterance failed with error $errorCode")
         // Sans voix locale, un échec réseau est attendu : le diagnostic utile reste « voix à
         // installer ». Toute autre erreur est une panne du moteur, que le prochain mot relancera.
         val isExpectedWithoutLocalVoice = mutableStatus.value == SpeechStatus.LanguageMissing && isMissingVoiceError(errorCode)
-        if (!isExpectedWithoutLocalVoice) mutableStatus.value = SpeechStatus.Unavailable
+        if (!isExpectedWithoutLocalVoice) {
+            mutableVoices.value = emptyList()
+            mutableStatus.value = SpeechStatus.Unavailable
+        }
     }
 
     private fun becomeUnavailable() {
         if (pendingTexts.isNotEmpty()) Log.w(TAG, "${pendingTexts.size} waiting words dropped")
         pendingTexts.clear()
+        mutableVoices.value = emptyList()
         mutableStatus.value = SpeechStatus.Unavailable
     }
 
@@ -169,16 +223,21 @@ class RecoveringSpeaker @Inject constructor(
             hasRecreatedAfterError = false
             return true
         }
+        onRefused(replayed = text)
+        return false
+    }
+
+    /** [replayed] : le mot refusé, que le moteur recréé dira en premier. */
+    private fun onRefused(replayed: String?) {
         Log.e(TAG, "Text-to-speech refused the utterance")
         if (hasRecreatedAfterError) {
             becomeUnavailable()
-            return false
+            return
         }
         // Moteur mis à jour ou tué pendant que l'appli vivait : l'instance n'est plus liée.
         // Le mot repart avec un nouveau délai d'init : au pire deux délais après l'appui.
         hasRecreatedAfterError = true
-        pendingTexts.add(0, text)
+        if (replayed != null) pendingTexts.add(0, replayed)
         createEngine()
-        return false
     }
 }

@@ -31,7 +31,8 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * premier écran s'ouvre), seulement lu une fois par la migration 4 → 5 et par une sauvegarde au
  * format 2. La colonne reste : la retirer recréerait la table. [isExitLocked] :
  * le bouton Bureau (quitter vers le bureau de la tablette) demande le contrôle des adultes ; vrai par
- * défaut, un enfant ne quitte pas l'appli par erreur.
+ * défaut, un enfant ne quitte pas l'appli par erreur. [voiceName] : la voix du moteur qui lit ses mots,
+ * `null` pour la voix automatique ; une voix qui n'est plus installée retombe sur l'automatique.
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -39,4 +40,5 @@ data class ProfileEntity(
     val name: String,
     @ColumnInfo(name = "start_board_id") val startBoardId: Long?,
     @ColumnInfo(name = "is_exit_locked", defaultValue = "1") val isExitLocked: Boolean = true,
+    @ColumnInfo(name = "voice_name") val voiceName: String? = null,
 )

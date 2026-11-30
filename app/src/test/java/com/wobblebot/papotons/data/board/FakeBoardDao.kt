@@ -274,6 +274,8 @@ class FakeBoardDao(
 
     override suspend fun setExitLocked(profileId: Long, isLocked: Boolean): Int = updateProfile(profileId) { it.copy(isExitLocked = isLocked) }
 
+    override suspend fun setVoice(profileId: Long, voiceName: String?): Int = updateProfile(profileId) { it.copy(voiceName = voiceName) }
+
     private fun updateProfile(profileId: Long, change: (ProfileEntity) -> ProfileEntity): Int {
         val before = profiles.value
         profiles.value = before.map { if (it.id == profileId) change(it) else it }

@@ -22,8 +22,10 @@ private val MISSING_VOICE_ERRORS = setOf(
     TextToSpeech.ERROR_NOT_INSTALLED_YET,
 )
 
+enum class VoiceGender { Female, Male }
+
 /** Ce qu'on sait d'une voix du moteur, sans dépendre de `android.speech.tts.Voice`. */
-data class VoiceOption(val name: String, val locale: Locale, val isOffline: Boolean)
+data class VoiceOption(val name: String, val locale: Locale, val isOffline: Boolean, val gender: VoiceGender? = null)
 
 sealed interface VoiceChoice {
     data object KeepCurrent : VoiceChoice
@@ -40,16 +42,42 @@ sealed interface VoiceChoice {
  * de `setLanguage`.
  */
 fun chooseOfflineVoice(current: VoiceOption?, available: List<VoiceOption>?, wanted: Locale): VoiceChoice {
-    // Comparé en code ISO 3 : certains moteurs rendent leurs voix en « fra » et non en « fr ».
-    fun suits(voice: VoiceOption) = voice.isOffline && voice.locale.iso3Language() == wanted.iso3Language()
-
-    if (current != null && suits(current)) return VoiceChoice.KeepCurrent
+    if (current != null && current.suits(wanted)) return VoiceChoice.KeepCurrent
     if (current == null && available == null) return VoiceChoice.KeepCurrent
+    // Dans l'ordre du moteur, pas celui des Réglages : la voix automatique ne change pas.
     val best = available.orEmpty()
-        .filter(::suits)
+        .filter { it.suits(wanted) }
         .minByOrNull { if (it.locale.iso3Country() == wanted.iso3Country()) 0 else 1 }
     return if (best == null) VoiceChoice.NoOfflineVoice else VoiceChoice.SwitchTo(best.name)
 }
+
+/**
+ * Les voix que l'adulte peut choisir : locales et de la langue voulue, le pays exact d'abord puis
+ * par nom. L'ordre ne bouge pas tant que les voix installées ne changent pas : il numérote les voix
+ * dans les Réglages.
+ */
+fun offlineVoicesOf(available: Collection<VoiceOption>, wanted: Locale): List<VoiceOption> =
+    available.filter { it.suits(wanted) }.sortedWith(compareBy({ it.locale.iso3Country() != wanted.iso3Country() }, { it.name }))
+
+/** La voix à mettre : celle voulue si elle est parmi les voix locales [offline], sinon l'[automatic]. */
+fun resolveVoice(preferred: String?, offline: List<VoiceOption>, automatic: String?): String? =
+    preferred?.takeIf { name -> offline.any { it.name == name } } ?: automatic
+
+/** Android n'a pas d'API du genre d'une voix : certains moteurs le disent dans ses `features`. */
+fun voiceGender(features: Set<String>?): VoiceGender? {
+    val lowercase = features.orEmpty().mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+    return when {
+        FEMALE_FEATURE in lowercase -> VoiceGender.Female
+        MALE_FEATURE in lowercase -> VoiceGender.Male
+        else -> null
+    }
+}
+
+private const val FEMALE_FEATURE = "female"
+private const val MALE_FEATURE = "male"
+
+// Comparé en code ISO 3 : certains moteurs rendent leurs voix en « fra » et non en « fr ».
+private fun VoiceOption.suits(wanted: Locale) = isOffline && locale.iso3Language() == wanted.iso3Language()
 
 /** Une langue sans code ISO 3 connu se compare telle quelle. */
 private fun Locale.iso3Language(): String = try {

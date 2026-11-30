@@ -12,6 +12,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +30,8 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.speech.VoiceGender
+import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
@@ -36,6 +40,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 /** La navigation des Réglages : une ligne ouvre sa page, le vrai retour système revient puis ferme. */
 @RunWith(AndroidJUnit4::class)
@@ -49,7 +54,7 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true), Profile(2, "Anna", isExitLocked = false))
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null), Profile(2, "Anna", isExitLocked = false, voiceName = null))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
     private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
@@ -58,12 +63,16 @@ class SettingsDialogTest {
     private var screensState by mutableStateOf(ScreensUiState())
     private var preferencesReset by mutableStateOf(PreferencesReset.None)
     private val acknowledgedResets = mutableListOf<PreferencesReset>()
+    private val chosenVoices = mutableListOf<Pair<Long, String?>>()
+    private val previewedVoices = mutableListOf<String?>()
+    private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
 
     private fun show(
         caregivers: ImmutableList<Caregiver>? = persistentListOf(),
         screens: ImmutableList<Screen> = homeAndHouse,
         profiles: ProfilesUiState = ProfilesUiState(leoAndAnna, openProfileId = 1),
         isAppPinned: Boolean = false,
+        voices: ImmutableList<VoiceOption> = frenchVoices,
     ) {
         shownScreens = screens
         composeRule.setContent {
@@ -75,6 +84,7 @@ class SettingsDialogTest {
                         screensState = screensState,
                         newScreenSize = BoardSize.STANDARD,
                         profiles = profiles,
+                        voices = voices,
                         caregivers = CaregiversUiState(caregivers),
                         hasUnsavedChanges = false,
                         isAppPinned = isAppPinned,
@@ -90,6 +100,7 @@ class SettingsDialogTest {
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
                     screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
+                    voiceActions = VoiceActions(onChosen = { id, name -> chosenVoices += id to name }, onPreview = { previewedVoices += it }),
                     onPageChosen = { page = it },
                     onEditBoards = {},
                     onBackup = {},
@@ -103,6 +114,54 @@ class SettingsDialogTest {
                 )
             }
         }
+    }
+
+    /** Anna, ouverte, a la seconde voix : l'accueil la nomme, la page la coche, et le choix vise Anna. */
+    @Test
+    fun theVoicePageChoosesAndPlaysTheVoiceOfTheOpenProfile() {
+        val leoAndAnnaWithVoice = persistentListOf(leoAndAnna[0], leoAndAnna[1].copy(voiceName = "fr-b"))
+        show(profiles = ProfilesUiState(leoAndAnnaWithVoice, openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.voice_numbered, 2)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.voice_numbered, 2)).assertIsSelected()
+        composeRule.onNodeWithText("Canada, voix de femme").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.voice_automatic)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.voice_numbered, 1))).performClick()
+
+        assertEquals(listOf(2L to null), chosenVoices)
+        assertEquals(listOf<String?>("fr-a"), previewedVoices)
+        composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertDoesNotExist()
+    }
+
+    /** La voix choisie n'est plus installée : « Automatique », qui parle à sa place, est coché, et la page le dit. */
+    @Test
+    fun aChosenVoiceNoLongerInstalledFallsBackToTheAutomaticVoice() {
+        page = SettingsPage.Voice
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0].copy(voiceName = "fr-gone")), openProfileId = 1))
+
+        composeRule.onNodeWithText(string(R.string.voice_automatic)).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertIsDisplayed()
+    }
+
+    /** La voix n'est pas prête : seule « Automatique », sans rien à écouter. */
+    @Test
+    fun withoutAnyVoiceListedNothingCanBePlayed() {
+        page = SettingsPage.Voice
+        show(voices = persistentListOf())
+
+        composeRule.onNodeWithText(string(R.string.voice_automatic)).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.voice_none_available)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.voice_automatic))).assertDoesNotExist()
+    }
+
+    /** Liste vide : rien ne dit si la voix choisie est là, donc ni « Automatique » cochée ni voix annoncée perdue. */
+    @Test
+    fun aChosenVoiceIsNeitherReplacedNorMissingBeforeTheVoicesAreListed() {
+        page = SettingsPage.Voice
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0].copy(voiceName = "fr-b")), openProfileId = 1), voices = persistentListOf())
+
+        composeRule.onNodeWithText(string(R.string.voice_automatic)).assertIsNotSelected()
+        composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertDoesNotExist()
     }
 
     /** Anna, ouverte, n'est pas protégée ; Léo, premier de la liste, l'est : la ligne suit l'utilisatrice ouverte. */
