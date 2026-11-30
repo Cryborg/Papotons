@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -75,6 +76,8 @@ private val EDITOR_PADDING = 16.dp
 private val SECTION_SPACING = 16.dp
 internal val EDITOR_ITEM_SPACING = 8.dp
 private val CATEGORY_SWATCH_SIZE = 16.dp
+/** A Material button is only 40 dp tall: the listen button keeps a full target. */
+private val LISTEN_BUTTON_MIN_HEIGHT = 48.dp
 private const val MAX_SPOKEN_TEXT_LENGTH = 200
 
 /** Bien en dessous de ce qu'une sauvegarde accepte : un texte collé ne doit jamais rendre l'export impossible. */
@@ -367,7 +370,9 @@ private fun ListenButton(spoken: String, speech: EditorSpeech) {
         OutlinedButton(
             onClick = { speech.onListen(spoken) },
             enabled = spoken.isNotEmpty(),
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier
+                .heightIn(min = LISTEN_BUTTON_MIN_HEIGHT)
+                .semantics { contentDescription = description },
         ) {
             Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
