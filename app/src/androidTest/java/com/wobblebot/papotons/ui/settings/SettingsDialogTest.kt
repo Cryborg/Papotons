@@ -222,14 +222,14 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_add)).assertIsDisplayed()
     }
 
-    /** Pas de « Monter » au premier, pas de « Descendre » au dernier : seuls les vrais voisins. */
+    /** « Monter » du premier et « Descendre » du dernier restent, grisés : seuls les vrais voisins. */
     @Test
     fun theScreensPageMovesOnlyTowardARealNeighbor() {
         page = SettingsPage.Screens
         show()
 
-        composeRule.onNodeWithContentDescription(string(R.string.screen_move_up_description, "Accueil")).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(string(R.string.screen_move_down_description, "Maison")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.screen_move_up_description, "Accueil")).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.screen_move_down_description, "Maison")).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(string(R.string.screen_move_up_description, "Maison")).performClick()
 
         assertEquals(listOf(1000L to -1), screenMoves)

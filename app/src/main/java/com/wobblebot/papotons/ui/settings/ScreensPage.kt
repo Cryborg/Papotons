@@ -3,11 +3,9 @@ package com.wobblebot.papotons.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +24,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.board.MAX_SCREENS
 import com.wobblebot.papotons.domain.BoardSize
@@ -45,9 +42,6 @@ data class ScreenActions(
 
 /** Pas de modale ouverte. */
 private const val NO_SCREEN_EDITED = -1L
-
-/** La place d'un bouton absent (monter au premier, descendre au dernier) : les autres ne bougent pas d'une ligne à l'autre. */
-private val ICON_BUTTON_SIZE = 48.dp
 
 /** Pour « Ajouter un écran ». */
 private const val NEW_SCREEN = 0L
@@ -126,7 +120,10 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
     }
 }
 
-/** Le nom et la taille, puis trois boutons : monter et descendre (absents aux bouts, la place reste), modifier. */
+/**
+ * Le nom et la taille, puis trois boutons : monter, descendre, modifier. Aux bouts, la flèche reste, grisée :
+ * un bouton qui disparaît sous TalkBack renverrait le focus en haut de la page.
+ */
 @Composable
 private fun ScreenRow(screen: Screen, isFirst: Boolean, isLast: Boolean, isEnabled: Boolean, canMove: Boolean, onMove: (Int) -> Unit, onEdit: () -> Unit) {
     Row(
@@ -150,19 +147,11 @@ private fun ScreenRow(screen: Screen, isFirst: Boolean, isLast: Boolean, isEnabl
                 Text(text = stringResource(R.string.screen_first), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (isFirst) {
-            Spacer(modifier = Modifier.size(ICON_BUTTON_SIZE))
-        } else {
-            IconButton(onClick = { onMove(MOVE_UP) }, enabled = canMove) {
-                Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = stringResource(R.string.screen_move_up_description, screen.name))
-            }
+        IconButton(onClick = { onMove(MOVE_UP) }, enabled = canMove && !isFirst) {
+            Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = stringResource(R.string.screen_move_up_description, screen.name))
         }
-        if (isLast) {
-            Spacer(modifier = Modifier.size(ICON_BUTTON_SIZE))
-        } else {
-            IconButton(onClick = { onMove(MOVE_DOWN) }, enabled = canMove) {
-                Icon(painterResource(R.drawable.ic_arrow_downward), contentDescription = stringResource(R.string.screen_move_down_description, screen.name))
-            }
+        IconButton(onClick = { onMove(MOVE_DOWN) }, enabled = canMove && !isLast) {
+            Icon(painterResource(R.drawable.ic_arrow_downward), contentDescription = stringResource(R.string.screen_move_down_description, screen.name))
         }
         IconButton(onClick = onEdit, enabled = isEnabled) {
             Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.screen_edit_description, screen.name), tint = MaterialTheme.colorScheme.onSurfaceVariant)
