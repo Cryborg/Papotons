@@ -17,4 +17,21 @@
     <string name="voice_none_available">Aucune autre voix française n\'est disponible sur la tablette pour l\'instant.</string>
     <string name="voice_chosen_missing">La voix choisie n\'est plus sur la tablette : la voix automatique la remplace.</string>
     <string name="profile_voice_not_saved">La voix n\'a pas pu être enregistrée. Réessayez.</string>
+    <!-- La vitesse de lecture des mots, sous les voix. -->
+    <string name="speech_rate_section">Vitesse</string>
+    <string name="speech_rate_explanation">La vitesse de lecture des mots.</string>
+    <string name="speech_rate_very_slow">Très lente</string>
+    <string name="speech_rate_slow">Lente</string>
+    <string name="speech_rate_normal">Normale</string>
+    <string name="speech_rate_normal_summary">Celle de la tablette</string>
+    <string name="speech_rate_fast">Rapide</string>
+    <string name="speech_rate_very_fast">Très rapide</string>
+    <!-- Dans le résumé de la ligne Voix : « Voix 2, lente ». -->
+    <string name="speech_rate_very_slow_in_summary">très lente</string>
+    <string name="speech_rate_slow_in_summary">lente</string>
+    <string name="speech_rate_fast_in_summary">rapide</string>
+    <string name="speech_rate_very_fast_in_summary">très rapide</string>
+    <string name="voice_summary_with_speech_rate">%1$s, %2$s</string>
+    <string name="speech_rate_sample">Bonjour, je parle à cette vitesse.</string>
+    <string name="profile_speech_rate_not_saved">La vitesse n\'a pas pu être enregistrée. Réessayez.</string>
 </resources>

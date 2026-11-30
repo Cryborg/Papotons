@@ -24,6 +24,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.storableVoiceName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -233,7 +234,7 @@ class BoardRepository @Inject constructor(
         null
     }
 
-    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName) } }
+    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName, SpeechRate.fromPercent(it.speechRatePercent)) } }
 
     /** Un nouvel utilisateur avec un vocabulaire de base neuf, en taille standard ; il ne devient pas l'utilisateur ouvert. */
     suspend fun createProfile(name: String): Long {
@@ -254,6 +255,12 @@ class BoardRepository @Inject constructor(
     suspend fun setVoice(profileId: Long, voiceName: String?) {
         require(voiceName == storableVoiceName(voiceName)) { "Voice name not storable" }
         val count = write { boardDao.setVoice(profileId, voiceName) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : la vitesse part dans la sauvegarde. */
+    suspend fun setSpeechRate(profileId: Long, rate: SpeechRate) {
+        val count = write { boardDao.setSpeechRate(profileId, rate.percent) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 

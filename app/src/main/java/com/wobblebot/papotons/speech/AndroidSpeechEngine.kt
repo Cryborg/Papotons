@@ -4,11 +4,13 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.storableVoiceName
 import com.wobblebot.papotons.domain.takeWhole
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -59,19 +61,39 @@ class AndroidSpeechEngine(
     /** La voix de l'utilisateur, remise après un essai et à chaque relecture des voix. */
     private var wantedVoice: String? = null
 
+    /** La vitesse de l'utilisateur, posée sur chaque énoncé (un essai passe la sienne). */
+    private var wantedRate = SpeechRate.NORMAL
+
+    /** Une ROM qui refuse la lecture la refuse à chaque mot : on ne le journalise qu'une fois. */
+    private var isTabletRateRefusalLogged = false
+
     override fun speak(text: String, interrupt: Boolean): Boolean {
         val utteranceNumber = ++utteranceCount
         if (interrupt) firstLiveUtterance = utteranceNumber
         val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        return say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber)
+        return say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber, wantedRate)
     }
 
-    private fun say(text: String, queueMode: Int, utteranceId: String): Boolean {
+    /**
+     * Le débit part avec l'énoncé (il est copié dans la requête au `speak`) : posé juste avant chaque
+     * énoncé, il n'a jamais à être remis, et le débit de la tablette est relu à chaque fois.
+     */
+    private fun say(text: String, queueMode: Int, utteranceId: String, rate: SpeechRate): Boolean {
+        val engineRate = engineSpeechRate(tabletSpeechRatePercent(), rate)
+        if (textToSpeech.setSpeechRate(engineRate) != TextToSpeech.SUCCESS) Log.w(TAG, "Speech rate $engineRate refused")
         // À partir de la longueur maximale (incluse) le moteur refuse tout, ce qui passerait pour
         // une panne. La coupe ne tombe jamais au milieu d'un emoji (paire de substitution).
         val maxLength = TextToSpeech.getMaxSpeechInputLength() - 1
         if (text.length > maxLength) Log.w(TAG, "Utterance of ${text.length} characters cut to $maxLength")
         return textToSpeech.speak(text.takeWhole(maxLength), queueMode, null, utteranceId) != TextToSpeech.ERROR
+    }
+
+    private fun tabletSpeechRatePercent(): Int = try {
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.TTS_DEFAULT_RATE, ANDROID_DEFAULT_SPEECH_RATE_PERCENT)
+    } catch (exception: SecurityException) {
+        if (!isTabletRateRefusalLogged) Log.w(TAG, "Tablet speech rate unreadable, normal rate used", exception)
+        isTabletRateRefusalLogged = true
+        ANDROID_DEFAULT_SPEECH_RATE_PERCENT
     }
 
     override fun stop() {
@@ -147,6 +169,10 @@ class AndroidSpeechEngine(
         applyVoice(name)
     }
 
+    override fun useSpeechRate(rate: SpeechRate) {
+        wantedRate = rate
+    }
+
     override fun refreshVoices(): List<VoiceOption> {
         val wanted = locale ?: return offlineVoices
         try {
@@ -161,7 +187,7 @@ class AndroidSpeechEngine(
         return offlineVoices
     }
 
-    override fun preview(text: String, voiceName: String?): Boolean {
+    override fun preview(text: String, voiceName: String?, rate: SpeechRate): Boolean {
         // Coupé d'abord : le moteur charge une voix dans la file de l'appli, qu'un QUEUE_FLUSH viderait.
         stop()
         if (!applyVoice(voiceName)) {
@@ -171,7 +197,7 @@ class AndroidSpeechEngine(
         }
         // La voix d'un énoncé part avec lui (son nom est dans la requête) : remettre tout de suite
         // celle de l'utilisateur ne change pas l'essai.
-        val isAccepted = say(text, TextToSpeech.QUEUE_ADD, PREVIEW_ID_PREFIX + ++previewCount)
+        val isAccepted = say(text, TextToSpeech.QUEUE_ADD, PREVIEW_ID_PREFIX + ++previewCount, rate)
         if (!applyVoice(wantedVoice)) Log.w(TAG, "User voice not restored after a preview")
         return isAccepted
     }

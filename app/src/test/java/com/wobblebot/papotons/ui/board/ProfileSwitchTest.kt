@@ -9,6 +9,7 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.SpeechRate
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -169,6 +170,21 @@ class ProfileSwitchTest {
         repository.switchProfile(anna)
 
         assertEquals(listOf(homeOf(anna)), viewModel.state().board?.screens?.map { it.id })
+    }
+
+    /** Données asymétriques : Léo parle lentement, Anna à la vitesse normale ; changer la vitesse ne repose pas la voix. */
+    @Test
+    fun `the speed follows the open profile, apart from the voice`() = runTest(dispatcher) {
+        val anna = createAnna()
+        repository.setSpeechRate(FIRST_PROFILE_ID, SpeechRate.SLOW)
+        startViewModel()
+
+        repository.switchProfile(anna)
+        repository.switchProfile(FIRST_PROFILE_ID)
+        repository.setSpeechRate(FIRST_PROFILE_ID, SpeechRate.FAST)
+
+        assertEquals(listOf(SpeechRate.SLOW, SpeechRate.NORMAL, SpeechRate.SLOW, SpeechRate.FAST), speaker.usedSpeechRates)
+        assertEquals(listOf<String?>(null), speaker.usedVoices)
     }
 
     /** Données asymétriques : Léo a une voix, Anna l'automatique. */
