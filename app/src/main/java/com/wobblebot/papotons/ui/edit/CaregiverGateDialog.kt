@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -334,29 +336,42 @@ internal fun CaregiverCodeField(
 ) {
     val focusRequester = remember { FocusRequester() }
     var isShown by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        isError = isError,
-        label = { Text(label) },
-        singleLine = true,
-        trailingIcon = {
-            IconButton(onClick = { isShown = !isShown }) {
-                Icon(
-                    painter = painterResource(if (isShown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                    contentDescription = stringResource(if (isShown) R.string.caregiver_code_hide else R.string.caregiver_code_show),
-                )
-            }
-        },
-        // `Password` : le clavier n'apprend pas le code et ne le montre pas dans ses suggestions.
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        visualTransformation = if (isShown) VisualTransformation.None else PasswordVisualTransformation(),
-        modifier = Modifier
-            .focusRequester(focusRequester)
-            // Hors de l'autoremplissage : un code enregistré par Android serait suggéré à l'enfant.
-            // Passé au champ, il l'emporte sur son `contentDataType` texte, qui le déclare (en mot de passe) à l'autoremplissage.
-            .semantics { contentDataType = ContentDataType.None },
-    )
+    var isFocused by remember { mutableStateOf(false) }
+    var refocusesOnToggle by remember { mutableStateOf(false) }
+    // Recréé à chaque bascule de l'œil : Compose 1.12 ne met jamais à jour la sémantique « mot de passe »
+    // d'un champ après sa création, et TalkBack tairait un code affiché. Le focus (et le clavier) revient.
+    key(isShown) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            isError = isError,
+            label = { Text(label) },
+            singleLine = true,
+            trailingIcon = {
+                IconButton(onClick = {
+                    refocusesOnToggle = isFocused
+                    isShown = !isShown
+                }) {
+                    Icon(
+                        painter = painterResource(if (isShown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                        contentDescription = stringResource(if (isShown) R.string.caregiver_code_hide else R.string.caregiver_code_show),
+                    )
+                }
+            },
+            // `Password` : le clavier n'apprend pas le code et ne le montre pas dans ses suggestions.
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            visualTransformation = if (isShown) VisualTransformation.None else PasswordVisualTransformation(),
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .onFocusChanged { isFocused = it.isFocused }
+                // Hors de l'autoremplissage : un code enregistré par Android serait suggéré à l'enfant.
+                // Passé au champ, il l'emporte sur son `contentDataType` texte, qui le déclare (en mot de passe) à l'autoremplissage.
+                .semantics { contentDataType = ContentDataType.None },
+        )
+    }
+    LaunchedEffect(isShown) {
+        if (refocusesOnToggle) focusRequester.requestFocus()
+    }
     if (requestsFocus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
