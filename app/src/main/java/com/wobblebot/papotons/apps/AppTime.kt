@@ -10,11 +10,8 @@ const val RETURN_RETRY_INTERVAL_MS = 30_000L
 /** Dix essais espacés de 30 s : au bout de 5 min sans reprise de Papotons, le service abandonne. */
 const val MAX_RETURN_ATTEMPTS = 10
 
-/** Pourquoi une case Appli peut ou non se lancer ; la raison s'écrit dans l'éditeur. */
+/** Pourquoi une appli peut ou non se lancer ; la raison s'écrit dans les Réglages. */
 enum class AppAvailability { Available, NotInstalled, ReturnNotAllowed, KioskLocked }
-
-/** Ce que fait l'appui sur une case Appli. */
-enum class AppTap { OpenEditor, Ignore, Launch }
 
 /** Le temps d'une appli lancée, en `elapsedRealtime` : il court aussi écran éteint. */
 @Immutable
@@ -33,12 +30,16 @@ fun appAvailability(isInstalled: Boolean, canDrawOverlays: Boolean, isKioskLocke
     else -> AppAvailability.Available
 }
 
-/** En édition, l'appui ouvre l'éditeur comme pour toute case ; une seule appli à la fois. */
-fun appTapDecision(isEditing: Boolean, isBoardLoading: Boolean, availability: AppAvailability, isSessionRunning: Boolean): AppTap = when {
-    isEditing -> AppTap.OpenEditor
-    isBoardLoading || isSessionRunning || availability != AppAvailability.Available -> AppTap.Ignore
-    else -> AppTap.Launch
-}
+/** Une seule appli à la fois. */
+fun canLaunchApp(availability: AppAvailability, isSessionRunning: Boolean): Boolean =
+    !isSessionRunning && availability == AppAvailability.Available
+
+/**
+ * Le bouton Applis de la barre du bas : jamais en édition (la liste se règle dans les Réglages), ni
+ * avant la première grille, ni sans appli, sauf page ouverte (il la ferme).
+ */
+fun isAppsButtonShown(isEditing: Boolean, isBoardLoaded: Boolean, hasApps: Boolean, isPageOpen: Boolean): Boolean =
+    !isEditing && isBoardLoaded && (hasApps || isPageOpen)
 
 fun AppTimer.isOver(nowMs: Long): Boolean = nowMs >= deadlineMs
 

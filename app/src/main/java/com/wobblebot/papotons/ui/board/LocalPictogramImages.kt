@@ -20,8 +20,11 @@ val LocalPhotoLoader = staticCompositionLocalOf<suspend (String) -> Unit> { {} }
 /** L'icône d'une appli par son nom de paquet. Sans fournisseur, aucune icône. */
 val LocalAppIcons = staticCompositionLocalOf<(String) -> ImageBitmap?> { { null } }
 
-/** Décode à la demande l'icône d'une appli qu'une case ou la liste affiche. Sans fournisseur, rien. */
+/** Décode à la demande l'icône d'une appli qu'une page affiche. Sans fournisseur, rien. */
 val LocalAppIconLoader = staticCompositionLocalOf<suspend (String) -> Unit> { {} }
+
+/** Le nom d'une appli par son nom de paquet, relu à chaque reprise. Sans fournisseur, aucun. */
+val LocalAppLabels = staticCompositionLocalOf<(String) -> String?> { { null } }
 
 /** Ce qu'Android laisse lancer, relu à chaque reprise. Sans fournisseur (aperçus, tests), tout est disponible. */
 val LocalAppAvailability = staticCompositionLocalOf<(AppLink) -> AppAvailability> { { AppAvailability.Available } }

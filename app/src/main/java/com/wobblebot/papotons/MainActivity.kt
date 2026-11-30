@@ -31,6 +31,7 @@ import com.wobblebot.papotons.ui.board.DisplayedBoard
 import com.wobblebot.papotons.ui.board.LocalAppAvailability
 import com.wobblebot.papotons.ui.board.LocalAppIconLoader
 import com.wobblebot.papotons.ui.board.LocalAppIcons
+import com.wobblebot.papotons.ui.board.LocalAppLabels
 import com.wobblebot.papotons.ui.board.LocalPhotoImages
 import com.wobblebot.papotons.ui.board.LocalPhotoLoader
 import com.wobblebot.papotons.ui.board.LocalPictogramImages
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
                     LocalAppIcons provides installedApps::icon,
                     LocalAppIconLoader provides installedApps::ensureIconLoaded,
                     LocalAppAvailability provides installedApps::availability,
+                    LocalAppLabels provides installedApps::label,
                 ) {
                     PapotonsApp(
                         inAppUpdateManager,

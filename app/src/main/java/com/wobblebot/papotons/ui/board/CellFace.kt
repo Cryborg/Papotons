@@ -43,7 +43,7 @@ private val PHOTO_SHAPE = RoundedCornerShape(6.dp)
 // Dossier : icône au-dessus du libellé (texte seul) ou marque dans le coin, au-dessus du picto qui
 // descend d'autant (une marque devant le libellé ne laissait rien au mot sur téléphone).
 private val FOLDER_ICON_SIZE = 20.dp
-// Une case Appli a toujours sa marque dans le coin : elle a toujours une image (la sienne ou l'icône de l'appli).
+// Une tuile d'appli garde la place de la marque d'indisponibilité : son icône ne bouge pas quand elle paraît.
 private val CORNER_MARK_SIZE = 16.dp
 
 // Picto et libellé : parts fixes de la case.
@@ -64,16 +64,15 @@ private const val LABEL_MIN_LINES = 1
 private const val LABEL_MAX_LINES = 2
 private val LABEL_LINE_HEIGHT = 1.15.em
 
-/** Repères des tests : l'image d'un picto, la marque d'un dossier, celles d'une case Appli. */
+/** Repères des tests : l'image d'un picto, la marque d'un dossier, celle d'une appli indisponible. */
 const val PICTOGRAM_TEST_TAG = "pictogram"
 const val FOLDER_MARK_TEST_TAG = "folder_mark"
-const val APP_MARK_TEST_TAG = "app_mark"
 const val APP_UNAVAILABLE_MARK_TEST_TAG = "app_unavailable_mark"
 
 /**
  * Le dessin d'une case, dans la grille comme dans la page des formes : picto (ou photo) et libellé à
- * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque ; une case Appli aussi, et montre
- * l'icône de l'appli faute d'autre image.
+ * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque. Une tuile de la page des applis
+ * ([app]) montre l'icône de l'appli, et sa marque quand l'appli ne peut pas s'ouvrir.
  */
 @Composable
 internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false, app: AppLink? = null) {
@@ -106,7 +105,7 @@ internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = fals
             .padding(CELL_CONTENT_PADDING)
             .size(CORNER_MARK_SIZE)
         if (app != null) {
-            AppMark(isAvailable = LocalAppAvailability.current(app) == AppAvailability.Available, markModifier)
+            if (LocalAppAvailability.current(app) != AppAvailability.Available) UnavailableMark(markModifier)
         } else if (isFolder && picture != null) {
             FolderIcon(markModifier.testTag(FOLDER_MARK_TEST_TAG))
         }
@@ -125,19 +124,15 @@ private fun AppIcon(packageName: String, modifier: Modifier) {
     }
 }
 
-/** Indisponible : barrée, en couleur d'erreur (et dite par TalkBack, la couleur seule ne porte rien). */
+/** Barrée, en couleur d'erreur (et dite par TalkBack, la couleur seule ne porte rien). */
 @Composable
-private fun AppMark(isAvailable: Boolean, modifier: Modifier) {
-    if (isAvailable) {
-        Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = modifier.testTag(APP_MARK_TEST_TAG))
-    } else {
-        Icon(
-            painter = painterResource(R.drawable.ic_block),
-            contentDescription = null,
-            modifier = modifier.testTag(APP_UNAVAILABLE_MARK_TEST_TAG),
-            tint = MaterialTheme.colorScheme.error,
-        )
-    }
+private fun UnavailableMark(modifier: Modifier) {
+    Icon(
+        painter = painterResource(R.drawable.ic_block),
+        contentDescription = null,
+        modifier = modifier.testTag(APP_UNAVAILABLE_MARK_TEST_TAG),
+        tint = MaterialTheme.colorScheme.error,
+    )
 }
 
 /** L'image d'une case ou d'un mot : picto ARASAAC ou photo de l'adulte. */
@@ -193,7 +188,7 @@ internal fun Pictogram(pictogramId: Long, modifier: Modifier) {
 }
 
 /**
- * Descend l'image d'un dossier ou d'une case Appli sous la marque du coin, seulement s'il la toucherait : dans une case
+ * Descend l'image d'un dossier ou d'une tuile d'appli sous la marque du coin, seulement s'il la toucherait : dans une case
  * plate (téléphone couché), le picto carré centré passe à côté, et le descendre l'effaçait presque.
  */
 private fun Modifier.clearOfCornerMark() = layout { measurable, constraints ->

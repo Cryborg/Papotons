@@ -17,6 +17,7 @@ import com.wobblebot.papotons.data.photo.CELL_PHOTO_NAME
 import com.wobblebot.papotons.data.pictogram.DOWNLOADED_PICTOGRAMS_DIRECTORY
 import com.wobblebot.papotons.data.pictogram.PICTOGRAM_FILE_EXTENSION
 import com.wobblebot.papotons.data.profile.isValidProfileName
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
@@ -71,8 +72,6 @@ private fun CellContent.toEntity(boardId: Long, row: Int, column: Int, linkedBoa
     category = category?.name,
     photoFile = photoFile,
     spokenText = spokenText,
-    appPackage = app?.packageName,
-    appMinutes = app?.minutes,
 )
 
 /**
@@ -257,6 +256,23 @@ class BoardRepository @Inject constructor(
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 
+    /** Les applis que l'enfant de [profileId] ouvre depuis la barre du bas, dans l'ordre de la page. */
+    fun observeApps(profileId: Long): Flow<List<AppLink>> =
+        databases.observe { it.observeApps(profileId) }.map { apps -> apps.map { AppLink(it.packageName, it.minutes) } }
+
+    /** Une écriture de grilles : la liste part dans la sauvegarde. */
+    suspend fun addApp(profileId: Long, app: AppLink) {
+        write { boardDao.addApp(profileId, app.packageName, app.minutes) }
+    }
+
+    suspend fun setAppMinutes(profileId: Long, app: AppLink) {
+        write { boardDao.setAppMinutes(profileId, app.packageName, app.minutes) }
+    }
+
+    suspend fun removeApp(profileId: Long, packageName: String) {
+        write { boardDao.removeApp(profileId, packageName) }
+    }
+
     suspend fun renameProfile(profileId: Long, name: String) {
         require(isValidProfileName(name)) { "Invalid profile name" }
         val count = write { boardDao.renameProfile(profileId, name) }
@@ -408,8 +424,6 @@ class BoardRepository @Inject constructor(
             content.category?.name,
             content.photoFile,
             content.spokenText,
-            content.app?.packageName,
-            content.app?.minutes,
         )
     }
 
@@ -476,7 +490,7 @@ class BoardRepository @Inject constructor(
     suspend fun snapshot(): Pair<BackupContent, Long> {
         val databaseReplacementCount = databases.replacements.value
         val count = writeCount.get()
-        val (profiles, boards, cells) = try {
+        val (profiles, boards, cells, apps) = try {
             boardDao.snapshot()
         } catch (exception: CancellationException) {
             throw exception
@@ -484,7 +498,7 @@ class BoardRepository @Inject constructor(
             // Une sauvegarde lancée pendant la perte : « La sauvegarde a échoué », pas un plantage.
             throw failureOnLostDatabase(exception, databaseReplacementCount)
         }
-        return BackupContent(profiles, boards, cells) to count
+        return BackupContent(profiles, boards, cells, apps) to count
     }
 
     /**
@@ -521,8 +535,12 @@ class BoardRepository @Inject constructor(
      * les porte hors de l'appareil.
      */
     suspend fun replaceAll(content: BackupContent, isSaved: Boolean) {
-        write { boardDao.replaceAll(content.profiles, content.boards, content.cells.map { it.copy(id = 0) }) }
-        Log.i(TAG, "Boards replaced: ${content.profiles.size} profiles, ${content.boards.size} boards, ${content.cells.size} cells, saved: $isSaved")
+        write { boardDao.replaceAll(content.profiles, content.boards, content.cells.map { it.copy(id = 0) }, content.apps.map { it.copy(id = 0) }) }
+        Log.i(
+            TAG,
+            "Boards replaced: ${content.profiles.size} profiles, ${content.boards.size} boards, ${content.cells.size} cells, " +
+                "${content.apps.size} apps, saved: $isSaved",
+        )
         acknowledgeLostBoards()
         if (isSaved) markSaved(writeCount.get())
         replacementCount.update { it + 1 }

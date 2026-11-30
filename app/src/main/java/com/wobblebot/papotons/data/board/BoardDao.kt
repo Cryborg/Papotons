@@ -12,10 +12,12 @@ import com.wobblebot.papotons.data.backup.MAX_BOARD_ID
 import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.isValidApp
 import kotlinx.coroutines.flow.Flow
 
@@ -68,11 +70,19 @@ class TooManyBoardsException : SQLiteException("Too many boards")
 /** Au-delà, la sauvegarde refuserait la base : l'export doit rester possible (invariant 4). */
 class TooManyCellsException : SQLiteException("Too many cells")
 
-/** Une appli incomplète, hors bornes ou sur un dossier : la sauvegarde la refuserait (invariant 4). */
-class InvalidAppException(cellId: Long) : SQLiteException("Invalid app for cell $cellId")
+/** Un paquet mal formé ou un temps hors bornes : la sauvegarde le refuserait (invariant 4). */
+class InvalidAppException(packageName: String) : SQLiteException("Invalid app $packageName")
+
+/** Déjà [MAX_APPS_PER_PROFILE] applis : la page n'a plus de place et la sauvegarde refuserait la suivante. */
+class TooManyAppsException : SQLiteException("Too many apps")
 
 /** Toute la base, lue d'un coup : une sauvegarde cohérente. */
-data class DatabaseSnapshot(val profiles: List<ProfileEntity>, val boards: List<BoardEntity>, val cells: List<CellEntity>)
+data class DatabaseSnapshot(
+    val profiles: List<ProfileEntity>,
+    val boards: List<BoardEntity>,
+    val cells: List<CellEntity>,
+    val apps: List<ProfileAppEntity>,
+)
 
 /** Les pictos (embarqués ou téléchargés) et les photos visés par les cases, lus d'un coup avec le nombre de grilles. */
 data class ReferencedImages(val boardCount: Int, val pictogramIds: Set<Long>, val photoFiles: Set<String>)
@@ -300,9 +310,12 @@ abstract class BoardDao {
     @Query("SELECT * FROM cells ORDER BY board_id, grid_row, grid_column")
     abstract suspend fun allCells(): List<CellEntity>
 
-    /** Tous les utilisateurs, toutes les grilles et toutes les cases, lus ensemble. */
+    @Query("SELECT * FROM profile_apps ORDER BY profile_id, position")
+    abstract suspend fun allApps(): List<ProfileAppEntity>
+
+    /** Tous les utilisateurs, leurs grilles, leurs cases et leurs applis, lus ensemble. */
     @Transaction
-    open suspend fun snapshot(): DatabaseSnapshot = DatabaseSnapshot(allProfiles(), allBoards(), allCells())
+    open suspend fun snapshot(): DatabaseSnapshot = DatabaseSnapshot(allProfiles(), allBoards(), allCells(), allApps())
 
     @Query("DELETE FROM cells")
     abstract suspend fun deleteAllCells()
@@ -316,16 +329,58 @@ abstract class BoardDao {
     /**
      * Remplace toute la base, ensemble ou pas du tout : une restauration qui échoue laisse les grilles
      * d'avant. Les cases d'abord (un dossier vise sa grille en RESTRICT), puis les grilles (elles
-     * visent leur utilisateur en RESTRICT) ; à l'insertion, l'ordre inverse.
+     * visent leur utilisateur en RESTRICT), puis les utilisateurs, qui emportent leurs applis
+     * (CASCADE) ; à l'insertion, l'ordre inverse.
      */
     @Transaction
-    open suspend fun replaceAll(profiles: List<ProfileEntity>, boards: List<BoardEntity>, cells: List<CellEntity>) {
+    open suspend fun replaceAll(profiles: List<ProfileEntity>, boards: List<BoardEntity>, cells: List<CellEntity>, apps: List<ProfileAppEntity>) {
         deleteAllCells()
         deleteAllBoards()
         deleteAllProfiles()
         insertProfiles(profiles)
+        insertApps(apps)
         insertAll(boards, cells)
     }
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertApps(apps: List<ProfileAppEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertApp(app: ProfileAppEntity): Long
+
+    @Query("SELECT * FROM profile_apps WHERE profile_id = :profileId ORDER BY position")
+    abstract fun observeApps(profileId: Long): Flow<List<ProfileAppEntity>>
+
+    @Query("SELECT * FROM profile_apps WHERE profile_id = :profileId ORDER BY position")
+    abstract suspend fun appsOf(profileId: Long): List<ProfileAppEntity>
+
+    /**
+     * Ajoute [packageName] en fin de liste de [profileId], pour [minutes]. Déjà là : rien. Refusé pour
+     * une appli invalide, un utilisateur disparu, ou au-delà de [MAX_APPS_PER_PROFILE].
+     */
+    @Transaction
+    open suspend fun addApp(profileId: Long, packageName: String, minutes: Int) {
+        if (!isValidApp(packageName, minutes)) throw InvalidAppException(packageName)
+        if (profile(profileId) == null) throw ProfileNotFoundException(profileId)
+        val apps = appsOf(profileId)
+        if (apps.any { it.packageName == packageName }) return
+        if (apps.size >= MAX_APPS_PER_PROFILE) throw TooManyAppsException()
+        val position = (apps.maxOfOrNull { it.position } ?: -1) + 1
+        insertApp(ProfileAppEntity(profileId = profileId, packageName = packageName, minutes = minutes, position = position))
+    }
+
+    @Query("UPDATE profile_apps SET minutes = :minutes WHERE profile_id = :profileId AND package_name = :packageName")
+    abstract suspend fun updateAppMinutes(profileId: Long, packageName: String, minutes: Int): Int
+
+    /** Un temps hors bornes est refusé ; une appli retirée entre-temps : rien. */
+    open suspend fun setAppMinutes(profileId: Long, packageName: String, minutes: Int) {
+        if (!isValidApp(packageName, minutes)) throw InvalidAppException(packageName)
+        updateAppMinutes(profileId, packageName, minutes)
+    }
+
+    /** Les autres gardent leur rang : aucune ne change de place sur la page sans que l'adulte la touche. */
+    @Query("DELETE FROM profile_apps WHERE profile_id = :profileId AND package_name = :packageName")
+    abstract suspend fun removeApp(profileId: Long, packageName: String): Int
 
     @Transaction
     @Query("SELECT * FROM boards WHERE id = :boardId")
@@ -338,7 +393,6 @@ abstract class BoardDao {
     /** Un mot de l'adulte, jamais au-delà de [MAX_CELLS] cases. */
     @Transaction
     open suspend fun insertWord(cell: CellEntity): Long {
-        if (!isValidApp(cell.appPackage, cell.appMinutes, cell.linkedBoardId)) throw InvalidAppException(cell.id)
         if (countCells() >= MAX_CELLS) throw TooManyCellsException()
         return insertCell(cell)
     }
@@ -350,7 +404,7 @@ abstract class BoardDao {
     /** Le contenu seulement, jamais la position (invariant 3). Rend le nombre de cases modifiées. */
     @Query(
         "UPDATE cells SET label = :label, pictogram_id = :pictogramId, word_category = :category, " +
-            "photo_file = :photoFile, spoken_text = :spokenText, app_package = :appPackage, app_minutes = :appMinutes WHERE id = :cellId"
+            "photo_file = :photoFile, spoken_text = :spokenText WHERE id = :cellId"
     )
     abstract suspend fun updateCellContent(
         cellId: Long,
@@ -359,8 +413,6 @@ abstract class BoardDao {
         category: String?,
         photoFile: String?,
         spokenText: String?,
-        appPackage: String?,
-        appMinutes: Int?,
     ): Int
 
     @Query("UPDATE boards SET name = :name WHERE id = :boardId")
@@ -446,15 +498,12 @@ abstract class BoardDao {
         category: String?,
         photoFile: String?,
         spokenText: String?,
-        appPackage: String?,
-        appMinutes: Int?,
     ): String? {
         val current = cell(cellId)
         val previousPhoto = current?.photoFile
         if (current != null && previousPhoto != expectedPhoto) throw CellChangedException(cellId)
-        if (!isValidApp(appPackage, appMinutes, current?.linkedBoardId ?: linkedBoardId)) throw InvalidAppException(cellId)
         // Supprimée entre-temps : un échec d'écriture comme un autre, que l'éditeur affiche.
-        val isUpdated = updateCellContent(cellId, label, pictogramId, category, photoFile, spokenText, appPackage, appMinutes) == 1
+        val isUpdated = updateCellContent(cellId, label, pictogramId, category, photoFile, spokenText) == 1
         if (!isUpdated) throw CellNotFoundException(cellId)
         if (linkedBoardId != null) renameFolder(linkedBoardId, label)
         return previousPhoto
@@ -524,7 +573,6 @@ abstract class BoardDao {
      */
     @Transaction
     open suspend fun insertFolder(board: BoardEntity, folderCell: CellEntity): Long {
-        if (folderCell.appPackage != null || folderCell.appMinutes != null) throw InvalidAppException(folderCell.id)
         val profileId = profileOf(folderCell.boardId) ?: throw BoardNotFoundException(folderCell.boardId)
         val newId = nextUserBoardId()
         // Comme les écrans et les utilisateurs : l'export doit rester possible (invariant 4).

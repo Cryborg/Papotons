@@ -7,9 +7,6 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppTap
-import com.wobblebot.papotons.apps.appTapDecision
 import com.wobblebot.papotons.data.DATABASE_REPLACEMENT_TIMEOUT_MS
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.conjugation.Conjugations
@@ -64,6 +61,9 @@ import java.io.IOException
 import javax.inject.Inject
 
 private const val TAG = "BoardViewModel"
+
+/** Délai dans lequel la page d'autorisation demandée fait passer Papotons par `ON_STOP`, si elle s'ouvre. */
+internal const val OVERLAY_PAGE_START_WINDOW_MS = 5_000L
 
 /** Ce que l'écran lit en plus de la grille et de la phrase, regroupé pour tenir dans un `combine`. */
 private data class SecondaryState(
@@ -140,6 +140,9 @@ class BoardViewModel @Inject constructor(
      */
     private val keyboard = MutableStateFlow<KeyboardInput?>(null)
 
+    /** La page des applis, à la place de la grille ; jamais sauvée non plus. */
+    private val isAppsPageOpen = MutableStateFlow(false)
+
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
     private var conjugationTable = ConjugationTable.EMPTY
 
@@ -184,7 +187,45 @@ class BoardViewModel @Inject constructor(
         }
     }
 
-    val isAwaitingOverlayPermission: Boolean get() = cellEditing.isAwaitingOverlayPermission
+    /** Depuis quand la page d'Android « afficher par-dessus les autres applis » est demandée ; `null` sinon. */
+    private var overlayPermissionRequestedAtMs: Long? = null
+
+    fun onOverlayPermissionRequested() {
+        overlayPermissionRequestedAtMs = elapsedRealtimeMs()
+    }
+
+    fun onOverlayPermissionRequestFailed() {
+        overlayPermissionRequestedAtMs = null
+    }
+
+    /**
+     * Un départ de l'appli (`ON_STOP` hors rotation). L'édition se termine, sauf si l'adulte vient
+     * d'ouvrir une autre appli pour elle (photo, document [isAwaitingDocument], impression, page
+     * d'autorisation) ; les Réglages se ferment, sauf pour la page d'autorisation, demandée depuis eux.
+     * Cette page ne compte que si elle part dans [OVERLAY_PAGE_START_WINDOW_MS] : appli épinglée, elle
+     * peut ne jamais s'ouvrir, et un vrai départ plus tard ne doit pas laisser les Réglages ouverts.
+     */
+    fun onLeaving(isAwaitingDocument: Boolean) {
+        val isAwaitingOverlayPermission = overlayPermissionRequestedAtMs?.let { elapsedRealtimeMs() - it <= OVERLAY_PAGE_START_WINDOW_MS } == true
+        if (!isAwaitingOverlayPermission) overlayPermissionRequestedAtMs = null
+        if (!isAwaitingOverlayPermission && !isAwaitingPhoto && !isAwaitingDocument && !isAwaitingPrint) onStopEditing()
+        if (!isAwaitingOverlayPermission) onCloseSettings()
+    }
+
+    /**
+     * `ON_START`. Attendu au retour plutôt qu'au résultat : la page d'Android peut s'ouvrir dans sa
+     * propre tâche et rendre un résultat avant même que Papotons ne passe par `ON_STOP`. Revenu trop
+     * tard, l'adulte est peut-être parti : Réglages et édition se ferment, comme pour une photo.
+     */
+    fun onReturnToForeground() {
+        val requestedAt = overlayPermissionRequestedAtMs ?: return
+        overlayPermissionRequestedAtMs = null
+        if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
+            Log.i(TAG, "Came back too late from the overlay permission page, settings and edit mode closed")
+            onCloseSettings()
+            onStopEditing()
+        }
+    }
 
     /**
      * La grille affichée reste la précédente tant que la suivante n'est pas lue : une grille
@@ -248,8 +289,8 @@ class BoardViewModel @Inject constructor(
                 editor = secondary.editor,
                 pictogramSearch = secondary.pictogramSearch,
             )
-        }.combine(combine(verbForms, keyboard, ::Pair)) { state, (page, typing) ->
-            state.copy(verbForms = page, keyboard = typing)
+        }.combine(combine(verbForms, keyboard, isAppsPageOpen, ::Triple)) { state, (page, typing, isAppsOpen) ->
+            state.copy(verbForms = page, keyboard = typing, isAppsPageOpen = isAppsOpen)
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
 
@@ -313,8 +354,6 @@ class BoardViewModel @Inject constructor(
             cellEditing.open(EditTarget.ExistingCell(boardId, cell))
             return
         }
-        // Hors édition, une case Appli ne parle pas : elle passe par onAppCellClick.
-        if (cell.app != null) return
         if (linkedBoardId != null) {
             // Un second appui pendant que la grille suivante se charge viserait encore l'ancienne
             // grille affichée : il n'empile rien.
@@ -325,13 +364,13 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * Appui long sur un verbe (jamais un dossier ni une case Appli, jamais en édition) : la page de ses
-     * formes. Un verbe hors de la table parle comme un appui simple. Un appui parti pendant le chargement
-     * d'une autre grille, ou juste avant l'ouverture du clavier, reste sans effet.
+     * Appui long sur un verbe (jamais un dossier, jamais en édition) : la page de ses formes. Un verbe
+     * hors de la table parle comme un appui simple. Un appui parti pendant le chargement d'une autre
+     * grille, ou juste avant l'ouverture du clavier ou des applis, reste sans effet.
      */
     fun onCellLongClick(cell: Cell) {
         // Comme un dossier : un appui parti pendant qu'une autre grille se charge ne vise plus rien.
-        if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || cell.app != null || !isShowingTopOf(navigation.value)) return
+        if (isEditing.value || keyboard.value != null || isAppsPageOpen.value || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
         val forms = if (cell.category == WordCategory.VERB) conjugationTable.formsOf(cell.spoken) else null
         if (forms == null) {
             // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
@@ -340,18 +379,6 @@ class BoardViewModel @Inject constructor(
         } else {
             verbForms.value = VerbFormsPage(cell, forms)
         }
-    }
-
-    /**
-     * Une case Appli touchée : en édition, l'éditeur ; sinon la décision d'[appTapDecision]. Le
-     * lancement revient à l'écran, qui a l'activité (désépinglage, ouverture de l'appli).
-     */
-    fun onAppCellClick(cell: Cell, availability: AppAvailability, isSessionRunning: Boolean): AppTap {
-        val tap = appTapDecision(isEditing.value, isBoardLoading = !isShowingTopOf(navigation.value), availability, isSessionRunning)
-        if (tap == AppTap.OpenEditor) onCellClick(cell)
-        // Ni le nom de l'appli ni le libellé : ce sont les choix de l'utilisateur.
-        if (tap == AppTap.Ignore && availability != AppAvailability.Available) Log.i(TAG, "App cell ${cell.id} unavailable: $availability")
-        return tap
     }
 
     /** Une forme touchée entre dans la phrase comme un mot de la grille, avec l'image de sa case ; la grille revient. */
@@ -363,11 +390,25 @@ class BoardViewModel @Inject constructor(
         say(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated))
     }
 
-    /** The keyboard button opens the keyboard in place of the grid, closing the forms page, or closes it. Never in editing. */
+    /** The keyboard button opens the keyboard in place of the grid, closing the other pages, or closes it. Never in editing. */
     fun onKeyboardClick() {
         if (isEditing.value) return
         verbForms.value = null
+        isAppsPageOpen.value = false
         keyboard.update { typing -> if (typing == null) KeyboardInput() else null }
+    }
+
+    /** Le bouton Applis ouvre leur page à la place de la grille, et ferme les autres pages, ou la ferme. Jamais en édition. */
+    fun onAppsClick() {
+        if (isEditing.value) return
+        verbForms.value = null
+        keyboard.value = null
+        isAppsPageOpen.update { isOpen -> !isOpen }
+    }
+
+    /** Une appli s'ouvre : au retour, l'enfant retrouve la grille. */
+    fun onAppLaunching() {
+        closePages()
     }
 
     /**
@@ -393,8 +434,8 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onBack() {
-        // The forms page or the keyboard closes first, like a folder: the grid below does not move.
-        if (verbForms.value != null || keyboard.value != null) {
+        // A page in place of the grid closes first, like a folder: the grid below does not move.
+        if (verbForms.value != null || keyboard.value != null || isAppsPageOpen.value) {
             closePages()
             return
         }
@@ -553,12 +594,6 @@ class BoardViewModel @Inject constructor(
 
     fun onPhotoRequestFailed() = cellEditing.onPhotoRequestFailed()
 
-    fun onOverlayPermissionRequested() = cellEditing.onOverlayPermissionRequested()
-
-    fun onOverlayPermissionRequestFailed() = cellEditing.onOverlayPermissionRequestFailed()
-
-    fun onReturnToForeground() = cellEditing.onReturnToForeground()
-
     fun onCameraResult(isSaved: Boolean) = cellEditing.onCameraResult(isSaved)
 
     fun onPhotoResult(source: Uri?) = cellEditing.onPhotoResult(source)
@@ -641,10 +676,11 @@ class BoardViewModel @Inject constructor(
         mediaVolume.release()
     }
 
-    /** The forms page and the keyboard, shown in place of the grid: the grid comes back. */
+    /** The forms page, the keyboard and the apps page, shown in place of the grid: the grid comes back. */
     private fun closePages() {
         verbForms.value = null
         keyboard.value = null
+        isAppsPageOpen.value = false
     }
 
     private fun isShowingTopOf(stack: PersistentList<Long>): Boolean = uiState.value.board?.id == stack.lastOrNull()

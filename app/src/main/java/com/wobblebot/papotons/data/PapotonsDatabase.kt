@@ -9,8 +9,10 @@ import com.wobblebot.papotons.data.board.BoardDao
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.Migration4To5
+import com.wobblebot.papotons.data.board.Migration7To10
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.profile.Migration3To4
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 
 /**
@@ -19,10 +21,17 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
  * dans `app/schemas/` et versionné.
  */
 @Database(
-    entities = [ProfileEntity::class, BoardEntity::class, CellEntity::class],
-    version = 7,
+    entities = [ProfileEntity::class, BoardEntity::class, CellEntity::class, ProfileAppEntity::class],
+    // 8 et 9 sont réservées à une autre branche : à l'intégration, cette migration devient 9 → 10.
+    version = 10,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 10, spec = Migration7To10::class),
+    ],
 )
 abstract class PapotonsDatabase : RoomDatabase() {
     abstract fun boardDao(): BoardDao

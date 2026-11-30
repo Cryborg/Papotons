@@ -53,13 +53,15 @@ data class BoardUiState(
     val verbForms: VerbFormsPage? = null,
     /** The child's keyboard and the word being typed; `null`: closed. */
     val keyboard: KeyboardInput? = null,
+    /** La page des applis, à la place de la grille. */
+    val isAppsPageOpen: Boolean = false,
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
 
     val isKeyboardOpen: Boolean get() = keyboard != null
 
     /** "Back" exists: a board opened from a folder, or a page in place of the grid (even over the home board). */
-    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen
+    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen || isAppsPageOpen
 
     /** La taille des cases de l'écran ouvert, lue sur son accueil d'origine ; `null` pour un écran hors des tailles. */
     val boardSize: BoardSize? get() = BoardSize.withHome(board?.rootCoreBoardId)

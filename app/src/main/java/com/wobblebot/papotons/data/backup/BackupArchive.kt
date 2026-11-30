@@ -9,8 +9,10 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.data.profile.NO_PROFILE
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 import org.json.JSONArray
@@ -87,8 +89,9 @@ private const val KEY_VOICE = "ext_papotons_voice"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
-private const val KEY_APP_PACKAGE = "ext_papotons_app_package"
-private const val KEY_APP_MINUTES = "ext_papotons_app_minutes"
+private const val KEY_APPS = "ext_papotons_apps"
+private const val KEY_APP_PACKAGE = "package"
+private const val KEY_APP_MINUTES = "minutes"
 
 /**
  * Crédit des pictos ARASAAC (invariant 5), seule source de l'export : licence de chaque image du manifeste
@@ -106,8 +109,13 @@ private val ARASAAC_LICENSE = mapOf(
     "copyright_notice" to "Pictogrammes $ARASAAC_ORIGIN. Propriété : $ARASAAC_OWNER",
 )
 
-/** Tous les utilisateurs, toutes les grilles et toutes les cases : ce qu'une sauvegarde porte et ce qu'une restauration remet. */
-data class BackupContent(val profiles: List<ProfileEntity>, val boards: List<BoardEntity>, val cells: List<CellEntity>)
+/** Tous les utilisateurs, leurs grilles, leurs cases et leurs applis : ce qu'une sauvegarde porte et ce qu'une restauration remet. */
+data class BackupContent(
+    val profiles: List<ProfileEntity>,
+    val boards: List<BoardEntity>,
+    val cells: List<CellEntity>,
+    val apps: List<ProfileAppEntity>,
+)
 
 /** Pourquoi une sauvegarde est refusée, à l'export comme à la restauration. */
 enum class RefusalReason { NotPapotons, Unreadable, TooLarge, Invalid }
@@ -134,7 +142,7 @@ internal fun refuse(reason: RefusalReason, detail: String): Nothing = throw Back
  * refusée par Papotons.
  */
 fun validate(content: BackupContent) {
-    val (profiles, boards, cells) = content
+    val (profiles, boards, cells, apps) = content
     // Sans grille, la base restaurée passerait pour perdue au lancement suivant. Un accueil sans
     // case, lui, existe en base (toutes les cases supprimées) et se sauvegarde.
     if (boards.isEmpty()) refuse(RefusalReason.Invalid, "No board")
@@ -184,10 +192,22 @@ fun validate(content: BackupContent) {
         checkLength(cell.label, cell.boardId)
         cell.spokenText?.let { checkLength(it, cell.boardId) }
         cell.category?.let { checkLength(it, cell.boardId) }
-        if (!isValidApp(cell.appPackage, cell.appMinutes, cell.linkedBoardId)) refuse(RefusalReason.Invalid, "App in board ${cell.boardId}")
     }
+    validateApps(apps, profileIds)
     val imageCount = cells.mapNotNull { it.pictogramId }.toSet().size + cells.mapNotNull { it.photoFile }.toSet().size
     if (imageCount > MAX_IMAGES) refuse(RefusalReason.TooLarge, "$imageCount images")
+}
+
+/** Ce que la base refuserait (index unique, clé étrangère) ou que la page des applis ne peut pas montrer. */
+private fun validateApps(apps: List<ProfileAppEntity>, profileIds: Set<Long>) {
+    val appPlaces = HashSet<Pair<Long, String>>()
+    for (app in apps) {
+        if (app.profileId !in profileIds) refuse(RefusalReason.Invalid, "App of missing profile ${app.profileId}")
+        if (!isValidApp(app.packageName, app.minutes)) refuse(RefusalReason.Invalid, "Invalid app of profile ${app.profileId}")
+        if (!appPlaces.add(app.profileId to app.packageName)) refuse(RefusalReason.Invalid, "Repeated app of profile ${app.profileId}")
+    }
+    apps.groupingBy { it.profileId }.eachCount().entries.firstOrNull { it.value > MAX_APPS_PER_PROFILE }
+        ?.let { refuse(RefusalReason.TooLarge, "${it.value} apps for profile ${it.key}") }
 }
 
 private fun checkLength(text: String, boardId: Long) {
@@ -224,8 +244,6 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
             cell.category?.let { button.put(KEY_CATEGORY, it) }
             cell.pictogramId?.let { button.put(KEY_PICTOGRAM_ID, it) }
             cell.photoFile?.let { button.put(KEY_PHOTO, it) }
-            cell.appPackage?.let { button.put(KEY_APP_PACKAGE, it) }
-            cell.appMinutes?.let { button.put(KEY_APP_MINUTES, it) }
             cell.linkedBoardId?.let { button.put(KEY_LOAD_BOARD, JSONObject().put(KEY_ID, it.toString()).put(KEY_PATH, boardPath(it))) }
             // La photo l'emporte sur le picto, comme à l'affichage.
             val photo = cell.photoFile?.takeIf { it in photosInArchive }
@@ -264,6 +282,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
         board.screenPosition?.let { boardJson.put(KEY_SCREEN_POSITION, it) }
         entries[boardPath(board.id)] = boardJson.toString()
     }
+    val appsByProfile = content.apps.sortedBy { it.position }.groupBy { it.profileId }
     val manifest = JSONObject()
         .put(KEY_FORMAT, OPEN_BOARD_FORMAT)
         .put(KEY_ROOT, boardPath(rootId))
@@ -272,6 +291,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
         .put(KEY_PROFILES, JSONArray(content.profiles.map { profile ->
             JSONObject().put(KEY_ID, profile.id).put(KEY_NAME, profile.name).put(KEY_EXIT_LOCKED, profile.isExitLocked)
                 .apply { profile.voiceName?.let { put(KEY_VOICE, it) } }
+                .apply { appsByProfile[profile.id]?.let { put(KEY_APPS, appsJson(it)) } }
         }))
     val all = linkedMapOf(MANIFEST_PATH to manifest.toString()) + entries
     // Ce que la restauration refuserait ne s'écrit pas : une sauvegarde de Papotons se restaure toujours.
@@ -281,6 +301,10 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
     return all
 }
 
+/** Dans l'ordre de la page : le rang dans le tableau est la position, relue telle quelle. */
+private fun appsJson(apps: List<ProfileAppEntity>) =
+    JSONArray(apps.map { JSONObject().put(KEY_APP_PACKAGE, it.packageName).put(KEY_APP_MINUTES, it.minutes) })
+
 /** Pour les autres lecteurs : Papotons relit les positions dans `ext_papotons_row` et `ext_papotons_column`. */
 private fun order(board: BoardEntity, cells: List<CellEntity>): JSONArray {
     val byPosition = cells.associateBy { it.row to it.column }
@@ -289,8 +313,11 @@ private fun order(board: BoardEntity, cells: List<CellEntity>): JSONArray {
     })
 }
 
-/** Le manifeste d'une sauvegarde de Papotons : son format, ses grilles, et ses utilisateurs (`null` au format 1, d'avant eux). */
-data class BackupManifest(val version: Long, val boardPaths: List<String>, val profiles: List<ProfileEntity>?)
+/**
+ * Le manifeste d'une sauvegarde de Papotons : son format, ses grilles, ses utilisateurs (`null` au
+ * format 1, d'avant eux) et leurs applis.
+ */
+data class BackupManifest(val version: Long, val boardPaths: List<String>, val profiles: List<ProfileEntity>?, val apps: List<ProfileAppEntity>)
 
 /** Le manifeste d'une sauvegarde de Papotons, ou un refus. */
 fun readManifest(text: String): BackupManifest = parse {
@@ -303,13 +330,16 @@ fun readManifest(text: String): BackupManifest = parse {
     val boardPaths = boards.keys().asSequence().map { boards.opt(it) as? String ?: refuse(RefusalReason.Unreadable, "Board path") }.toList()
     // Un même chemin listé mille fois ferait relire mille fois la même grille.
     if (boardPaths.size != boardPaths.toSet().size) refuse(RefusalReason.Invalid, "Repeated board path")
-    if (version.toLong() == SINGLE_PROFILE_FORMAT_VERSION.toLong()) return@parse BackupManifest(version.toLong(), boardPaths, profiles = null)
+    if (version.toLong() == SINGLE_PROFILE_FORMAT_VERSION.toLong()) return@parse BackupManifest(version.toLong(), boardPaths, profiles = null, apps = emptyList())
     val profiles = manifest.optJSONArray(KEY_PROFILES) ?: refuse(RefusalReason.Invalid, "No profiles")
     if (profiles.length() > MAX_PROFILES) refuse(RefusalReason.TooLarge, "${profiles.length()} profiles")
-    BackupManifest(version.toLong(), boardPaths, (0 until profiles.length()).map { index ->
+    val apps = ArrayList<ProfileAppEntity>()
+    val profileEntities = (0 until profiles.length()).map { index ->
         val profile = profiles.optJSONObject(index) ?: refuse(RefusalReason.Invalid, "Profile $index")
+        val profileId = profile.longOrNull(KEY_ID) ?: refuse(RefusalReason.Invalid, "Profile $index without id")
+        apps += readApps(profile, profileId)
         ProfileEntity(
-            id = profile.longOrNull(KEY_ID) ?: refuse(RefusalReason.Invalid, "Profile $index without id"),
+            id = profileId,
             name = profile.stringOrNull(KEY_NAME) ?: refuse(RefusalReason.Invalid, "Profile $index without name"),
             // Ne sert qu'au format 2 (le premier écran en dépend) ; jamais écrit depuis, jamais gardé.
             startBoardId = profile.longOrNull(KEY_START_BOARD_ID),
@@ -318,7 +348,25 @@ fun readManifest(text: String): BackupManifest = parse {
             // Jamais refusée sur sa valeur : une voix absente de la tablette retombe sur l'automatique.
             voiceName = storableVoiceName(profile.stringOrNull(KEY_VOICE)),
         )
-    })
+    }
+    BackupManifest(version.toLong(), boardPaths, profileEntities, apps)
+}
+
+/** Absentes (sauvegarde d'avant la liste, ou aucune appli) : aucune. Leur rang devient leur position. */
+private fun readApps(profile: JSONObject, profileId: Long): List<ProfileAppEntity> {
+    val value = profile.opt(KEY_APPS)
+    if (value == null || value == JSONObject.NULL) return emptyList()
+    val apps = value as? JSONArray ?: refuse(RefusalReason.Invalid, "Apps of profile $profileId")
+    if (apps.length() > MAX_APPS_PER_PROFILE) refuse(RefusalReason.TooLarge, "${apps.length()} apps for profile $profileId")
+    return (0 until apps.length()).map { index ->
+        val app = apps.optJSONObject(index) ?: refuse(RefusalReason.Invalid, "App $index of profile $profileId")
+        ProfileAppEntity(
+            profileId = profileId,
+            packageName = app.stringOrNull(KEY_APP_PACKAGE) ?: refuse(RefusalReason.Invalid, "App $index of profile $profileId without package"),
+            minutes = app.intOrNull(KEY_APP_MINUTES) ?: refuse(RefusalReason.Invalid, "App $index of profile $profileId without minutes"),
+            position = index,
+        )
+    }
 }
 
 /**
@@ -333,14 +381,14 @@ fun backupContent(manifest: BackupManifest, boards: List<BoardEntity>, cells: Li
     val profiles = manifest.profiles ?: listOf(ProfileEntity(FIRST_PROFILE_ID, defaultProfileName, startBoardId = null))
     // L'écran de départ ne sert plus : jamais gardé, quel que soit le format (la colonne reste inerte).
     val forgottenStarts = profiles.map { it.copy(startBoardId = null) }
-    if (manifest.version > BEFORE_SCREENS_FORMAT_VERSION) return BackupContent(forgottenStarts, boards, cells)
+    if (manifest.version > BEFORE_SCREENS_FORMAT_VERSION) return BackupContent(forgottenStarts, boards, cells, manifest.apps)
     val profiledBoards = if (isSingleProfile) {
         val linkedBoardIds = cells.mapNotNullTo(HashSet()) { it.linkedBoardId }
         boards.map { board -> board.copy(profileId = FIRST_PROFILE_ID, coreBoardId = legacyCoreBoardId(board.id, isLinked = board.id in linkedBoardIds)) }
     } else {
         boards
     }
-    return BackupContent(forgottenStarts, withFirstScreens(profiles, profiledBoards, cells), cells)
+    return BackupContent(forgottenStarts, withFirstScreens(profiles, profiledBoards, cells), cells, manifest.apps)
 }
 
 /** Une grille et ses cases (ids de cases à zéro : la base en donne de neufs). */
@@ -375,8 +423,6 @@ fun readBoard(text: String): Pair<BoardEntity, List<CellEntity>> = parse {
             category = button.stringOrNull(KEY_CATEGORY),
             photoFile = button.stringOrNull(KEY_PHOTO),
             spokenText = button.stringOrNull(KEY_VOCALIZATION),
-            appPackage = button.stringOrNull(KEY_APP_PACKAGE),
-            appMinutes = button.intOrNull(KEY_APP_MINUTES),
         )
     }
     board to cells
