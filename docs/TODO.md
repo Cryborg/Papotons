@@ -53,18 +53,12 @@ Ce qui a été tranché, avec la raison et la date. Une revue ou une routine ne 
 
 ## Feuille de route (MVP)
 
+- **MVP-12** (urgent, avant MVP-6) Vocabulaire étendu à environ 1 000 mots : page « Plus de mots » aux mêmes colonnes que l'accueil, une vingtaine de dossiers de thèmes, dossiers à la taille de l'accueil de leur jeu, et mise à niveau des grilles déjà installées (un mot ajouté arrive à sa place, sans rien déplacer). Plan : `docs/designs/MVP-12.md`. Ordre : mise à niveau (version 0, rien de nouveau), puis refonte et lot 1 (version 1) avec la grammaire G1 et G6a, puis test fermé, puis lot 2. Décision à valider : la ligne libre de l'accueil passe aux sept mots manquants et à « Plus de mots » au lieu des ajouts de l'adulte (§ 3).
+- **IDEE-1** Grammaire française, suite de la page des formes d'un verbe (livrée : `docs/designs/IDEE-1.md`). Plan en tranches : `docs/designs/GRAMMAIRE.md` (élisions et contractions, conjugaison selon le sujet en option, formes des noms et qualificatifs, accords, pronominaux, ergonomie de l'appui long).
 - **MVP-6** Test fermé avec des orthophonistes et des familles (ISAAC Francophone, associations). Faire valider le vocabulaire de base avant toute publication (disposition, mots manquants : `c'est`, `on`, `moi`, `là`, `mettre`, `ouvrir`, `qui ?`) : une fois installé, il devient le plan moteur des utilisateurs. Les trois tailles (grandes cases, moyennes, standard) sont à faire valider, surtout les mots des petites. Avec l'édition (MVP-3), un emplacement libre du vocabulaire de base peut être pris par une case de l'utilisateur : un mot ajouté à l'instantané après publication devra éviter ce conflit (index unique) ; les grilles du vocabulaire de base du premier utilisateur gardent les ids 1 à 999, celles de l'adulte et les copies des utilisateurs ajoutés partent de 1000 : un mot ajouté devra viser chaque copie par son `core_board_id`, donc chaque écran copié de ce vocabulaire, même un écran que l'adulte a remanié. Matériel prêt (grilles imprimables, invitation, questionnaire, déroulé) : `docs/test-ferme/`.
 
 ## Idées
 
-- **IDEE-1** Grammaire française, suite de la page des formes d'un verbe (appui long, `docs/designs/IDEE-1.md`) :
-  - Conjugaison automatique selon le sujet déjà dans la phrase (« tu » puis « vouloir » donne « veux »). Tranché : en option dans les Réglages, désactivée par défaut, la page des formes reste toujours là.
-  - Appui long risqué pour les troubles moteurs (un appui qui traîne ouvre la page) : délai réglable ou geste désactivable dans les Réglages, repère sur les cases qui ont des formes (à voir au test fermé).
-  - Page des formes pour les grandes cases (3 × 4) : la page fixe de 7 × 6 y est trop dense.
-  - Accords : petit, petite, petits ; « suis allée » (le passé composé est au masculin).
-  - Verbes pronominaux (« se laver ») et impersonnels (« pleuvoir »), absents de `tools/conjugaison/verbs.txt`.
-  - Locution négative (« veux pas ») : le reste du libellé suit chaque forme, ce qui donne « ai voulu pas » au lieu de « n'ai pas voulu ». Refuser la page, ou placer la négation.
-  - Verbe stocké sur la case (migration Room non destructive, invariant 4), si la recherche par le libellé bute sur une vraie ambiguïté.
 - **IDEE-2** Grilles évolutives : cases masquées qu'on dévoile au fur et à mesure.
 - **IDEE-4** Statistiques d'usage locales pour l'orthophoniste (jamais envoyées nulle part).
 - **IDEE-5** Autres bibliothèques de pictos via Global Symbols.
