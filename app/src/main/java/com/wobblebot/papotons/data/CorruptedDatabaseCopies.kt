@@ -22,17 +22,33 @@ private const val SEQUENCE_DIGITS = 6
 /** Nom d'une copie en cours, jamais comptée parmi les gardées. */
 const val PENDING_COPY_PREFIX = ".pending-"
 
+/** Shared by every instance: two writers renaming the same pending marker would make one of them fail. */
+private val editLock = Any()
+
 /**
  * Les copies de bases corrompues (`files/corrupted-databases/<numéro>-<suffixe>/`), partagées par
  * la fabrique qui les fait et le dépôt qui en déduit une perte. Le marqueur de modification vit
- * HORS du dossier : un nom sans numéro y compterait comme la plus ancienne copie.
+ * HORS du dossier : toute entrée y couperait le ménage des images ([mayHoldCopies]).
  */
 class CorruptedDatabaseCopies(filesDirectory: File) {
     val directory = File(filesDirectory, CORRUPTED_DATABASES_DIRECTORY)
     private val editedMarker = File(filesDirectory, "$CORRUPTED_DATABASES_DIRECTORY.edited")
 
-    /** `null` du système (dossier absent, le cas courant, ou illisible) : aucune copie. */
-    fun hasCopies(): Boolean = copyNames().isNotEmpty()
+    /**
+     * The one definition of a kept copy: a directory that is not in progress. A missing folder (the
+     * usual case), an empty one or a stray file counts none. An unreadable one counts none too, since
+     * nothing could be recovered from it (logged by [copyDirectories]); [mayHoldCopies] stays wary of it.
+     */
+    fun hasCopies(): Boolean = copyDirectories().isNotEmpty()
+
+    /**
+     * Wider than [hasCopies], for what cannot be undone: an unreadable folder, a copy in progress or a
+     * stray entry may still hold the lost boards. Only an empty or missing folder is safe.
+     */
+    fun mayHoldCopies(): Boolean {
+        val names = directory.list() ?: return directory.exists()
+        return names.isNotEmpty()
+    }
 
     fun nextName(suffix: String): String = "${(highestSequence() + 1).toString().padStart(SEQUENCE_DIGITS, '0')}-$suffix"
 
@@ -42,30 +58,30 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
      */
     @Throws(IOException::class)
     fun markEdited() {
-        val highest = highestSequence()
-        if (highest == 0 || (editedSequence() ?: 0) >= highest) return
-        // Remonte l'échec : une modification sans son marqueur ne serait pas protégée. Temporaire
-        // puis renommage : un marqueur à moitié écrit protégerait une mauvaise copie.
-        val pending = File(editedMarker.path + ".pending")
-        // Synchronisé avant le renommage : après une coupure de courant, un marqueur vide rendrait
-        // l'élagage impossible jusqu'à la modification suivante.
-        FileOutputStream(pending).use { output ->
-            output.write(highest.toString().toByteArray())
-            output.fd.sync()
+        synchronized(editLock) {
+            val highest = highestSequence()
+            if (highest == 0 || (editedSequence() ?: 0) >= highest) return
+            // Remonte l'échec : une modification sans son marqueur ne serait pas protégée. Temporaire
+            // puis renommage : un marqueur à moitié écrit protégerait une mauvaise copie.
+            val pending = File(editedMarker.path + ".pending")
+            // Synchronisé avant le renommage : après une coupure de courant, un marqueur vide rendrait
+            // l'élagage impossible jusqu'à la modification suivante.
+            FileOutputStream(pending).use { output ->
+                output.write(highest.toString().toByteArray())
+                output.fd.sync()
+            }
+            if (!pending.renameTo(editedMarker)) throw IOException("Edit marker could not be renamed")
         }
-        if (!pending.renameTo(editedMarker)) throw IOException("Edit marker could not be renamed")
     }
 
     /**
      * Garde la première copie (les grilles d'avant la première perte), la première copie faite
      * après une modification (les grilles refaites depuis), et les plus récentes, dans la limite de
-     * [MAX_KEPT_COPIES]. Les noms sans numéro (restes d'une version de développement) comptent
+     * [MAX_KEPT_COPIES]. Les dossiers sans numéro (restes d'une version de développement) comptent
      * comme les plus anciens.
      */
     fun prune() {
-        val ordered = directory.listFiles().orEmpty()
-            .filterNot { it.name.startsWith(PENDING_COPY_PREFIX) }
-            .sortedWith(compareBy({ sequenceOf(it.name) }, { it.name }))
+        val ordered = copyDirectories().sortedWith(compareBy({ sequenceOf(it.name) }, { it.name }))
         // Marqueur présent mais illisible : on ne sait plus quelle copie protéger, on n'en supprime aucune.
         val edited = editedSequence() ?: run {
             Log.e(TAG, "Edit marker unreadable, no copy pruned")
@@ -95,11 +111,13 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
     }
 
     /** Les copies gardées (une par dossier), sans celles en cours. */
-    fun copyDirectories(): List<File> = directory.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(PENDING_COPY_PREFIX) }
+    fun copyDirectories(): List<File> {
+        val entries = directory.listFiles()
+        if (entries == null && directory.exists()) Log.e(TAG, "Copies folder $directory unreadable, its copies are ignored")
+        return entries.orEmpty().filter { it.isDirectory && !it.name.startsWith(PENDING_COPY_PREFIX) }
+    }
 
-    private fun copyNames(): List<String> = directory.list().orEmpty().filterNot { it.startsWith(PENDING_COPY_PREFIX) }
-
-    private fun highestSequence(): Int = copyNames().maxOfOrNull(::sequenceOf) ?: 0
+    private fun highestSequence(): Int = copyDirectories().maxOfOrNull { sequenceOf(it.name) } ?: 0
 
     /** 0 sans marqueur ; `null` s'il est illisible, jamais une exception qui traverserait `onCorruption`. */
     private fun editedSequence(): Int? = try {

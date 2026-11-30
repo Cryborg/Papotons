@@ -3,10 +3,14 @@ package com.wobblebot.papotons.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class CorruptedDatabaseCopiesTest {
     @get:Rule
@@ -93,5 +97,84 @@ class CorruptedDatabaseCopiesTest {
         copies.prune()
 
         assertEquals(names, kept())
+    }
+
+    @Test
+    fun `a stray file never takes the place of a copy`() {
+        copies.directory.mkdirs()
+        File(copies.directory, "stray").writeText("stray")
+        for (name in listOf("000001-a", "000002-b", "000003-c", "000004-d")) copy(name)
+
+        copies.prune()
+
+        assertEquals(listOf("000001-a", "000003-c", "000004-d", "stray"), kept())
+    }
+
+    @Test
+    fun `a stray file is no copy, yet it may hold one`() {
+        copies.directory.mkdirs()
+        File(copies.directory, "000001-x").writeText("stray")
+
+        assertFalse(copies.hasCopies())
+        assertTrue(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `a missing or empty folder may hold no copy`() {
+        assertFalse(copies.mayHoldCopies())
+
+        copies.directory.mkdirs()
+
+        assertFalse(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `a copy in progress may hold one`() {
+        copy("${PENDING_COPY_PREFIX}x")
+
+        assertTrue(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `an unreadable folder may hold copies`() {
+        copy("000001-a")
+        copies.directory.setReadable(false)
+        try {
+            assumeTrue("Running as root: every folder is readable", copies.directory.list() == null)
+            assertTrue(copies.mayHoldCopies())
+        } finally {
+            copies.directory.setReadable(true)
+        }
+    }
+
+    @Test
+    fun `simultaneous edits from separate instances never fail`() {
+        copy("000001-a")
+        val marker = File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY.edited")
+        val executor = Executors.newFixedThreadPool(RACE_WRITERS)
+        try {
+            repeat(RACE_ROUNDS) {
+                marker.delete()
+                val start = CountDownLatch(1)
+                val edits = List(RACE_WRITERS) {
+                    executor.submit {
+                        start.await()
+                        CorruptedDatabaseCopies(folder.root).markEdited()
+                    }
+                }
+                start.countDown()
+                // Rethrows the IOException of a writer whose pending marker was renamed by another.
+                edits.forEach { it.get(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+                assertEquals("1", marker.readText())
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private companion object {
+        const val RACE_WRITERS = 8
+        const val RACE_ROUNDS = 200
+        const val RACE_TIMEOUT_SECONDS = 10L
     }
 }

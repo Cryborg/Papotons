@@ -387,7 +387,6 @@ class BoardBackup @Inject constructor(
      * n'existe nulle part ailleurs).
      */
     private fun putRecoveryMaterial(zip: ZipOutputStream, budget: ArchiveBudget, pictogramIds: Set<Long>, photoFiles: Set<String>) {
-        // Same rule as hasCorruptedCopies: an empty folder or an interrupted copy is no loss.
         val copyDirectories = CorruptedDatabaseCopies(context.filesDir).copyDirectories()
         if (copyDirectories.isEmpty()) return
         val referencedPictogramFiles = pictogramIds.map { "$it$PICTOGRAM_FILE_EXTENSION" }.toSet()
@@ -553,8 +552,7 @@ class BoardBackup @Inject constructor(
         }
     }
 
-    // Les dossiers seulement, comme l'analyse : un fichier égaré ne montre pas un bouton qui ne trouverait rien.
-    override suspend fun hasCorruptedCopies(): Boolean = withContext(Dispatchers.IO) { CorruptedDatabaseCopies(context.filesDir).copyDirectories().isNotEmpty() }
+    override suspend fun hasCorruptedCopies(): Boolean = withContext(Dispatchers.IO) { CorruptedDatabaseCopies(context.filesDir).hasCopies() }
 
     override suspend fun analyzeCorruptedCopies(): List<PendingRestore> = withContext(Dispatchers.IO) {
         // Le même verrou que la restauration : jamais une récupération confirmée pendant qu'on relit.
