@@ -61,14 +61,12 @@ fun ParentalGateDialog(onPassed: () -> Unit, onClose: () -> Unit) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.parental_gate_question, question.first, question.second))
                 Spacer(modifier = Modifier.height(QUESTION_SPACING))
-                CodeField(
+                AnswerField(
                     value = answer,
                     onValueChange = { answer = it },
                     label = stringResource(R.string.parental_gate_answer),
                     onDone = submit,
                     requestsFocus = true,
-                    maxLength = null,
-                    isSecret = false,
                 )
             }
         },

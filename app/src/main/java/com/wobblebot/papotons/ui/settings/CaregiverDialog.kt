@@ -21,11 +21,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.data.caregiver.CAREGIVER_CODE_LENGTH
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.data.profile.normalizedProfileName
+import com.wobblebot.papotons.ui.edit.CaregiverCodeField
 import com.wobblebot.papotons.ui.edit.CodeError
-import com.wobblebot.papotons.ui.edit.CodeField
 import com.wobblebot.papotons.ui.edit.codeError
 
 private val FIELD_SPACING = 8.dp
@@ -50,8 +49,8 @@ fun CaregiverDialog(caregiver: Caregiver?, isLast: Boolean, onSave: (String, Str
     val save = {
         val normalized = normalizedProfileName(name)
         isNameMissing = normalized.isEmpty()
-        // Un accompagnant existant garde son code si les deux champs restent vides.
-        val keepsCode = caregiver != null && code.isEmpty() && again.isEmpty()
+        // Un accompagnant existant garde son code si les deux champs restent vides (ou blancs).
+        val keepsCode = caregiver != null && code.isBlank() && again.isBlank()
         codeErrorMessage = if (keepsCode) null else codeError(code, again)
         if (!isNameMissing && codeErrorMessage == null) onSave(normalized, if (keepsCode) null else code)
     }
@@ -73,18 +72,14 @@ fun CaregiverDialog(caregiver: Caregiver?, isLast: Boolean, onSave: (String, Str
                     capitalization = KeyboardCapitalization.Words,
                 )
                 Text(stringResource(R.string.caregiver_code_hint), style = MaterialTheme.typography.bodyMedium)
-                CodeField(
+                CaregiverCodeField(
                     value = code,
                     onValueChange = { code = it },
-                    label = if (caregiver == null) {
-                        stringResource(R.string.caregiver_code, CAREGIVER_CODE_LENGTH)
-                    } else {
-                        stringResource(R.string.caregiver_new_code, CAREGIVER_CODE_LENGTH)
-                    },
+                    label = stringResource(if (caregiver == null) R.string.caregiver_code else R.string.caregiver_new_code),
                     imeAction = ImeAction.Next,
                     isError = codeErrorMessage != null,
                 )
-                CodeField(
+                CaregiverCodeField(
                     value = again,
                     onValueChange = { again = it },
                     label = stringResource(R.string.caregiver_code_again),

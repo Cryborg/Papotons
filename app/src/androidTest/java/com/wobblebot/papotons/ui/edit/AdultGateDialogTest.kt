@@ -1,16 +1,20 @@
 package com.wobblebot.papotons.ui.edit
 
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.data.caregiver.CAREGIVER_CODE_LENGTH
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.ui.settings.CaregiversUiState
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
@@ -54,7 +58,7 @@ class AdultGateDialogTest {
     }
 
     private fun typeCode(code: String) =
-        composeRule.onNodeWithText(string(R.string.caregiver_code, CAREGIVER_CODE_LENGTH)).performTextInput(code)
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).performTextInput(code)
 
     private fun confirm() = composeRule.onNodeWithText(string(R.string.caregiver_gate_confirm)).performClick()
 
@@ -91,7 +95,7 @@ class AdultGateDialogTest {
     @Test
     fun withSeveralCaregiversNobodyIsChosenForThem() {
         show(listOf(marie, paul))
-        typeCode("4721")
+        typeCode("Lune 7!")
 
         composeRule.onNodeWithText(string(R.string.caregiver_gate_confirm)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.caregiver_gate_forgotten)).assertIsNotEnabled()
@@ -100,7 +104,56 @@ class AdultGateDialogTest {
         confirm()
 
         composeRule.waitUntil { passedCount == 1 }
-        assertEquals(listOf(paul.id to "4721"), verified)
+        assertEquals(listOf(paul.id to "Lune 7!"), verified)
+    }
+
+    /** Rien n'aide à deviner : ni la longueur dans un texte, ni « Valider » qui attendrait un nombre de caractères. */
+    @Test
+    fun theGateNeverTellsTheLengthOfTheCode() {
+        show(listOf(marie))
+        val tellsALength = SemanticsMatcher("text with a digit or « caractère »") { node ->
+            val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                listOfNotNull(node.config.getOrNull(SemanticsProperties.EditableText)?.text)
+            texts.any { text -> text.any(Char::isDigit) || text.contains("caractère") }
+        }
+
+        composeRule.onAllNodes(tellsALength, useUnmergedTree = true).assertCountEquals(0)
+        typeCode("  ")
+        composeRule.onNodeWithText(string(R.string.caregiver_gate_confirm)).assertIsNotEnabled()
+        typeCode("a")
+        composeRule.onNodeWithText(string(R.string.caregiver_gate_confirm)).assertIsEnabled()
+    }
+
+    /** Affiché, le code n'est plus un mot de passe pour TalkBack : il l'épelle. */
+    @Test
+    fun theEyeShowsTheCodeToTalkBackToo() {
+        show(listOf(marie))
+        typeCode("Lune 7!")
+        val passwordFields = SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)
+        composeRule.onAllNodes(passwordFields, useUnmergedTree = true).assertCountEquals(1)
+
+        composeRule.onNodeWithContentDescription(string(R.string.caregiver_code_show)).performClick()
+
+        composeRule.onAllNodes(passwordFields, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithText("Lune 7!").assertExists()
+        composeRule.onNodeWithContentDescription(string(R.string.caregiver_code_hide)).assertExists()
+    }
+
+    /** Un code enregistré par l'autoremplissage d'Android serait suggéré à l'enfant. */
+    @Test
+    fun theCodeFieldsAreLeftOutOfAutofill() {
+        show(listOf(marie))
+        assertCodeFieldsLeftOutOfAutofill(expectedCount = 1)
+
+        goToNewCode()
+        assertCodeFieldsLeftOutOfAutofill(expectedCount = 2)
+    }
+
+    private fun assertCodeFieldsLeftOutOfAutofill(expectedCount: Int) {
+        val secretFields = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertEquals(expectedCount, secretFields.size)
+        for (field in secretFields) assertEquals(ContentDataType.None, field.config.getOrNull(SemanticsProperties.ContentDataType))
     }
 
     @Test
@@ -131,7 +184,7 @@ class AdultGateDialogTest {
         show(listOf(marie, paul))
         composeRule.onNodeWithText("Paul").performClick()
         goToNewCode()
-        composeRule.onNodeWithText(string(R.string.caregiver_code, CAREGIVER_CODE_LENGTH)).performTextInput("1357")
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).performTextInput("1357")
         composeRule.onNodeWithText(string(R.string.caregiver_code_again)).performTextInput("1357")
         confirm()
 
@@ -144,7 +197,7 @@ class AdultGateDialogTest {
     fun aRecoveredCodeOpensEvenWhenItCannotBeWritten() {
         show(listOf(marie), canWriteRecovered = false)
         goToNewCode()
-        composeRule.onNodeWithText(string(R.string.caregiver_code, CAREGIVER_CODE_LENGTH)).performTextInput("1357")
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).performTextInput("1357")
         composeRule.onNodeWithText(string(R.string.caregiver_code_again)).performTextInput("1357")
         confirm()
 

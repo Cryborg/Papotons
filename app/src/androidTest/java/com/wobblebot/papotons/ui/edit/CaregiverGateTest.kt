@@ -10,7 +10,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.data.caregiver.CAREGIVER_CODE_LENGTH
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.ui.refusePinConfirmation
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
@@ -24,7 +23,7 @@ import org.junit.runner.RunWith
 
 private const val SPLASH_TIMEOUT_MS = 10_000L
 private const val STORE_TIMEOUT_MS = 5_000L
-private const val CODE = "4721"
+private const val CODE = "Lune 7!"
 
 /**
  * Dès qu'un accompagnant existe, la roue dentée demande son code, plus le calcul. L'accompagnant est
@@ -79,7 +78,7 @@ class CaregiverGateTest {
     }
 
     private fun typeCode(code: String) {
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.caregiver_code, CAREGIVER_CODE_LENGTH)).performTextInput(code)
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).performTextInput(code)
         composeRule.onNodeWithText(string(R.string.caregiver_gate_confirm)).performClick()
         composeRule.waitUntil(STORE_TIMEOUT_MS) { composeRule.onAllNodesWithText(string(R.string.caregiver_gate_title)).fetchSemanticsNodes().isEmpty() }
     }
