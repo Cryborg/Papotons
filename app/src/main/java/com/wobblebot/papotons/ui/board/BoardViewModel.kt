@@ -23,9 +23,11 @@ import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.KeyboardInput
+import com.wobblebot.papotons.domain.QUESTION_MARK
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.domain.endsWithQuestion
 import com.wobblebot.papotons.domain.isInside
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.domain.sentenceText
@@ -417,6 +419,14 @@ class BoardViewModel @Inject constructor(
         if (words.isEmpty()) return
         speaker.speak(sentenceText(sentenceTokens(words)), interrupt = true)
         mediaVolume.refresh()
+    }
+
+    /** Ends the sentence with « ? » (once) and says it, as a question. */
+    fun onAskQuestion() {
+        message.update { words ->
+            if (words.isEmpty() || endsWithQuestion(words)) words else words.adding(SentenceWord(QUESTION_MARK, category = null, picture = null))
+        }
+        onSpeakMessage()
     }
 
     fun onDeleteLastWord() {

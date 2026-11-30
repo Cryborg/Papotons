@@ -425,6 +425,72 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the question button ends the sentence with a question mark and says it as a question`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "je", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux je\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a second question tap says the question again without a second question mark`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a sentence already ending with a question word is said again as it is`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("quoi\u00a0?", closesKeyboard = true)
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("quoi\u00a0?"), viewModel.messageTexts())
+        assertEquals(listOf("quoi\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `the question button on an empty sentence neither adds nor says anything`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onAskQuestion()
+
+        assertTrue(viewModel.state().message.isEmpty())
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
+    fun `delete removes the question mark like a word`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+
+        viewModel.onDeleteLastWord()
+
+        assertEquals(listOf("veux"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `clear empties the message`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.tap("veux")
@@ -481,15 +547,18 @@ class BoardViewModelTest {
         first.tap("A")
         first.tap("B")
         first.tap("ai")
+        first.onAskQuestion()
 
         val second = startViewModel(savedState = first.dieAndKeep(savedState), voice = FakeSpeaker())
 
         // Pile de trois grilles : la troisième revient, pas l'accueil ni la deuxième.
         assertEquals(3L, second.state().board?.id)
         assertTrue(second.state().board?.canGoBack == true)
-        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot.
-        assertEquals(listOf("j'ai"), second.messageTexts())
-        assertEquals(listOf(listOf(10L, 80L)), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot ; le « ? » revient comme un mot.
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
+        assertEquals(listOf(listOf(10L, 80L), emptyList()), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        second.onAskQuestion()
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
     }
 
     @Test

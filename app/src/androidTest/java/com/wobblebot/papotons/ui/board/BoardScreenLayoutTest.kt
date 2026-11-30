@@ -490,15 +490,21 @@ class BoardScreenLayoutTest {
 
     @Test
     fun aNarrowBarKeepsEveryButtonReachable() {
-        // Le pire cas en largeur sur l'émulateur (411 dp) : dossier ouvert, voix en panne, phrase longue.
+        // Worst case for width: smallest window with home and « ? », folder open, speech down, long sentence.
         val words = (0 until LONG_SENTENCE_WORD_COUNT).map { SentenceToken("mot$it", persistentListOf()) }
         val state = homeState.copy(
             board = checkNotNull(homeState.board).copy(canGoBack = true),
             message = words.toImmutableList(),
             speechStatus = SpeechStatus.Unavailable,
         )
-        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions) } }
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+                PapotonsTheme { BoardScreen(state = state, actions = noActions) }
+            }
+        }
 
+        composeRule.onNodeWithContentDescription(context.getString(R.string.board_home)).assertIsDisplayed()
+        val question = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).getBoundsInRoot()
         val deleteLast = composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).getBoundsInRoot()
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         val alertLabel = context.getString(R.string.speech_unavailable)
@@ -507,10 +513,11 @@ class BoardScreenLayoutTest {
 
         // Collés, un appui qui tremble sur « Effacer le dernier mot » viderait toute la phrase.
         assertTrue("delete ends at ${deleteLast.right}, clear starts at ${clear.left}", clear.left - deleteLast.right >= TARGET_SPACING)
-        // Entre l'alerte et les boutons, la phrase, qu'on touche pour la dire, garde au moins une cible.
+        assertTrue("question ends at ${question.right}, delete starts at ${deleteLast.left}", deleteLast.left - question.right >= TARGET_SPACING)
+        // Between the alert and « ? », the sentence, touched to say it, keeps at least one target.
         assertTrue(
-            "alert ends at ${alert.right}, delete starts at ${deleteLast.left}",
-            deleteLast.left - alert.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
+            "alert ends at ${alert.right}, question starts at ${question.left}",
+            question.left - alert.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
         )
         // La roue est sous la barre du haut, dans la barre des adultes.
         assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
@@ -534,6 +541,7 @@ class BoardScreenLayoutTest {
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.board_back)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.board_home)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).assertDoesNotExist()
         val sentence = composeRule.onNodeWithContentDescription(words.joinToString(" ") { it.text }).getBoundsInRoot()
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         assertTrue("sentence is ${sentence.width} wide", sentence.width >= CHILD_BUTTON_MIN_WIDTH)
@@ -556,6 +564,11 @@ class BoardScreenLayoutTest {
         assertFolderTitleKeepsATarget(WIDE_PHONE_WIDTH, fontScale = 1f, isMuted = true)
     }
 
+    @Test
+    fun aPhoneAtTheHomeThresholdKeepsTheFolderEditableAndDoneReachable() {
+        assertFolderTitleKeepsATarget(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, fontScale = 1f, isMuted = false)
+    }
+
     /**
      * En édition dans un dossier au nom long : entre la dernière icône de gauche et la sauvegarde, la
      * place d'une cible pour le titre. Pas sa largeur : celle d'un `IconButton` écrasé reste de 40 dp.
@@ -575,7 +588,11 @@ class BoardScreenLayoutTest {
             }
         }
 
-        val leftmost = if (isMuted) R.string.volume_muted_alert else R.string.board_home
+        val leftmost = when {
+            isMuted -> R.string.volume_muted_alert
+            width >= BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH -> R.string.board_home
+            else -> R.string.board_back
+        }
         val left = composeRule.onNodeWithContentDescription(context.getString(leftmost)).getBoundsInRoot()
         val backup = composeRule.onNodeWithContentDescription(context.getString(R.string.backup_open)).getBoundsInRoot()
         val done = composeRule.onNode(
@@ -607,8 +624,27 @@ class BoardScreenLayoutTest {
     }
 
     @Test
-    fun aPhoneWithoutZoomKeepsBothNavigationButtonsAndATouchableSentence() {
-        // La borne du seuil : 360 dp, dossier, voix en panne, phrase longue.
+    fun aPhoneAtTheQuestionThresholdKeepsBackTheQuestionButtonAndATouchableSentence() {
+        assertTopBarAt(QUESTION_BUTTON_MIN_BAR_WIDTH, hasHomeButton = false, hasQuestionButton = true)
+    }
+
+    @Test
+    fun aPhoneJustBelowTheQuestionThresholdDropsTheQuestionButton() {
+        assertTopBarAt(QUESTION_BUTTON_MIN_BAR_WIDTH - 1.dp, hasHomeButton = false, hasQuestionButton = false)
+    }
+
+    @Test
+    fun aPhoneJustBelowTheHomeThresholdKeepsOnlyBackAndTheQuestionButton() {
+        assertTopBarAt(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH - 1.dp, hasHomeButton = false, hasQuestionButton = true)
+    }
+
+    @Test
+    fun aPhoneAtTheHomeThresholdKeepsBothNavigationButtonsTheQuestionButtonAndATouchableSentence() {
+        assertTopBarAt(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, hasHomeButton = true, hasQuestionButton = true)
+    }
+
+    /** Folder, speech down, long sentence: the worst case at [width]. */
+    private fun assertTopBarAt(width: Dp, hasHomeButton: Boolean, hasQuestionButton: Boolean) {
         val words = (0 until LONG_SENTENCE_WORD_COUNT).map { SentenceToken("mot$it", persistentListOf()) }
         val state = homeState.copy(
             board = checkNotNull(homeState.board).copy(canGoBack = true),
@@ -616,23 +652,37 @@ class BoardScreenLayoutTest {
             speechStatus = SpeechStatus.Unavailable,
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.board_back)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.board_home)).assertIsDisplayed()
+        val home = composeRule.onNodeWithContentDescription(context.getString(R.string.board_home))
+        if (hasHomeButton) home.assertIsDisplayed() else home.assertDoesNotExist()
         val sentence = composeRule.onNodeWithContentDescription(words.joinToString(" ") { it.text }).getBoundsInRoot()
-        assertTrue("sentence is ${sentence.width} wide", sentence.width >= CHILD_BUTTON_MIN_WIDTH)
+        val deleteLast = composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).getBoundsInRoot()
+        val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
+        assertTrue("sentence is ${sentence.width} wide at $width", sentence.width >= CHILD_BUTTON_MIN_WIDTH)
+        assertTrue("clear ends at ${clear.right} at $width", clear.right <= width)
+        val questionNode = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question))
+        if (hasQuestionButton) {
+            val question = questionNode.getBoundsInRoot()
+            assertTrue("question starts at ${question.left}, sentence ends at ${sentence.right}", question.left >= sentence.right)
+            assertTrue("question ends at ${question.right}, delete starts at ${deleteLast.left}", deleteLast.left - question.right >= TARGET_SPACING)
+            assertEquals(clear.width, question.width)
+        } else {
+            questionNode.assertDoesNotExist()
+        }
     }
 
     @Test
     fun touchingTheSentenceSaysItAndEachEraseButtonDoesItsOwnJob() {
         var spoken = 0
+        var asked = 0
         var deleted = 0
         var cleared = 0
-        val actions = noActions.copy(onSpeakMessage = { spoken++ }, onDeleteLastWord = { deleted++ }, onClearMessage = { cleared++ })
+        val actions = noActions.copy(onSpeakMessage = { spoken++ }, onAskQuestion = { asked++ }, onDeleteLastWord = { deleted++ }, onClearMessage = { cleared++ })
         val state = homeState.copy(message = persistentListOf(SentenceToken("je", persistentListOf()), SentenceToken("veux", persistentListOf())))
         composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = actions) } }
 
@@ -643,13 +693,15 @@ class BoardScreenLayoutTest {
         sentence.performClick()
         // Par l'action d'accessibilité aussi (TalkBack, contacteur), pas seulement au toucher.
         sentence.performSemanticsAction(SemanticsActions.OnClick)
+        val question = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).assertIsEnabled()
+        repeat(3) { question.performClick() }
         val deleteLast = composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).assertIsEnabled()
         deleteLast.performClick()
         deleteLast.performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).assertIsEnabled().performClick()
 
-        // Deux effacements pour un vidage : une inversion des deux boutons se verrait.
-        assertEquals(listOf(2, 2, 1), listOf(spoken, deleted, cleared))
+        // Asymmetric counts: swapping two buttons shows.
+        assertEquals(listOf(2, 3, 2, 1), listOf(spoken, asked, deleted, cleared))
     }
 
     @Test
@@ -659,6 +711,7 @@ class BoardScreenLayoutTest {
         val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.board_back)).assert(isButton)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).assert(isButton).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).assert(isButton).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).assertIsNotEnabled()
     }
@@ -712,7 +765,7 @@ class BoardScreenLayoutTest {
         // endroit ne doit ni effacer un mot ni vider la phrase.
         var state by mutableStateOf(homeState.copy(message = persistentListOf(SentenceToken("je", persistentListOf()))))
         composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions) } }
-        fun buttons() = listOf(R.string.message_delete_last, R.string.message_clear)
+        fun buttons() = listOf(R.string.message_question, R.string.message_delete_last, R.string.message_clear)
             .map { composeRule.onNodeWithContentDescription(context.getString(it)).getBoundsInRoot() }
         val withoutAlert = buttons()
 
@@ -744,8 +797,8 @@ class BoardScreenLayoutTest {
         composeRule.onNodeWithContentDescription(context.getString(R.string.lost_boards_alert)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(context.getString(R.string.speech_language_missing)).assertDoesNotExist()
 
-        val deleteLast = composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).getBoundsInRoot()
-        assertTrue("muted alert ends at ${muted.right}, delete starts at ${deleteLast.left}", muted.right <= deleteLast.left)
+        val question = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).getBoundsInRoot()
+        assertTrue("muted alert ends at ${muted.right}, question starts at ${question.left}", muted.right <= question.left)
         // La roue est sous la barre du haut, dans la barre des adultes.
         assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
     }
@@ -768,6 +821,7 @@ class BoardScreenLayoutTest {
             }
         }
 
+        val question = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).getBoundsInRoot()
         val deleteLast = composeRule.onNodeWithContentDescription(context.getString(R.string.message_delete_last)).getBoundsInRoot()
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         val speech = composeRule.onNodeWithText(context.getString(R.string.speech_language_missing)).getBoundsInRoot()
@@ -778,7 +832,8 @@ class BoardScreenLayoutTest {
         assertTrue("delete ends at ${deleteLast.right}, clear starts at ${clear.left}", clear.left - deleteLast.right >= TARGET_SPACING)
         assertTrue("voice alert ends at ${speech.right}, muted starts at ${muted.left}", muted.left - speech.right >= TARGET_SPACING)
         assertTrue("muted ends at ${muted.right}, lost boards starts at ${lost.left}", lost.left - muted.right >= TARGET_SPACING)
-        assertTrue("lost boards ends at ${lost.right}, delete starts at ${deleteLast.left}", lost.right <= deleteLast.left)
+        assertTrue("lost boards ends at ${lost.right}, question starts at ${question.left}", lost.right <= question.left)
+        assertTrue("question ends at ${question.right}, delete starts at ${deleteLast.left}", deleteLast.left - question.right >= TARGET_SPACING)
         // La roue est sous la barre du haut, dans la barre des adultes.
         assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
         // Densité forcée : arrondis au millième de dp près.
