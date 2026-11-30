@@ -7,11 +7,16 @@ import kotlinx.collections.immutable.toImmutableList
 private const val ELIDABLE_SUBJECT = "je"
 private const val APOSTROPHE = "'"
 private const val MUTE_H = 'h'
-private const val WORD_SEPARATOR = " "
+private const val WORD_SEPARATOR = ' '
+/** Before « ? », as in the vocabulary (« quoi ? »): a line never starts with a lone « ? ». */
+private const val NO_BREAK_SPACE = '\u00a0'
+
+/** The word the « ? » button adds at the end of the sentence. */
+const val QUESTION_MARK = "?"
 /** Voyelles en tête de mot (partagées avec les tests du vocabulaire). */
 internal const val VOWELS = "aàâäeéèêëiîïoôöuùûüyÿœæ"
 /** Les mots d'une case, séparés par une espace ou une espace insécable (« quoi ? », « avoir besoin »). */
-internal fun splitWords(text: String): List<String> = text.split(' ', '\u00a0')
+internal fun splitWords(text: String): List<String> = text.split(' ', NO_BREAK_SPACE)
 
 /**
  * Terminaisons de l'infinitif : « je aller » ne devient pas « j'aller ». Elles écartent aussi les
@@ -56,7 +61,15 @@ fun sentenceTokens(words: List<SentenceWord>): List<SentenceToken> = buildList {
 }
 
 /** La phrase en texte : la même pour la voix et pour TalkBack. */
-fun sentenceText(tokens: List<SentenceToken>): String = tokens.joinToString(separator = WORD_SEPARATOR) { it.text }
+fun sentenceText(tokens: List<SentenceToken>): String = buildString {
+    tokens.forEachIndexed { index, token ->
+        if (index > 0) append(if (token.text == QUESTION_MARK) NO_BREAK_SPACE else WORD_SEPARATOR)
+        append(token.text)
+    }
+}
+
+/** True when the last word ends with « ? »: the one of the button, or a word such as « quoi ? ». */
+fun endsWithQuestion(words: List<SentenceWord>): Boolean = words.lastOrNull()?.label?.trimEnd()?.endsWith(QUESTION_MARK) == true
 
 private fun picturesOf(vararg words: SentenceWord): ImmutableList<Picture> =
     words.mapNotNull { it.picture }.toImmutableList()

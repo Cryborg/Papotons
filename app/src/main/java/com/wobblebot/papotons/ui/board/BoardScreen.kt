@@ -133,6 +133,7 @@ data class BoardActions(
     val onTypedWord: (closesKeyboard: Boolean) -> Unit = {},
     /** With the layout the switch key showed. */
     val onSwitchKeyboardLayout: (shown: KeyboardLayout) -> Unit = {},
+    val onAskQuestion: () -> Unit = {},
 )
 
 /** Ce qu'ouvre le contrôle des adultes (code d'un accompagnant, ou calcul) quand il est passé. */
@@ -203,6 +204,7 @@ fun BoardRoute(
             onBack = viewModel::onBack,
             onHome = viewModel::onHome,
             onSpeakMessage = viewModel::onSpeakMessage,
+            onAskQuestion = viewModel::onAskQuestion,
             onDeleteLastWord = viewModel::onDeleteLastWord,
             onClearMessage = viewModel::onClearMessage,
             onSpeechAlertClick = {
@@ -619,7 +621,7 @@ fun BoardScreen(
                 onSpeechAlertClick = actions.onSpeechAlertClick,
                 onMutedAlertClick = actions.onMutedAlertClick,
                 onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
-            ) {
+            ) { hasQuestionButton ->
                 if (state.isEditing) {
                     EditBanner(
                         onDone = actions.onStopEditing,
@@ -634,6 +636,8 @@ fun BoardScreen(
                     MessageBar(
                         words = state.message,
                         onSpeak = actions.onSpeakMessage,
+                        onAskQuestion = actions.onAskQuestion,
+                        hasQuestionButton = hasQuestionButton,
                         onDeleteLastWord = actions.onDeleteLastWord,
                         onClear = actions.onClearMessage,
                         modifier = Modifier.weight(1f),

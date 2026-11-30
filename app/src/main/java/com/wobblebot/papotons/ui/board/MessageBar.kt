@@ -45,13 +45,15 @@ private val WORD_SPACING = 12.dp
 private val COMPACT_WORD_PICTURE_SPACING = 4.dp
 
 /**
- * La phrase en cours et ses boutons d'effacement, à la hauteur de la barre du haut qui la porte.
- * Toucher la phrase la dit : pas de bouton à part, qui prendrait une cible de plus contre ses voisins.
+ * The current sentence, « ? » that ends it as a question, and its erase buttons, as tall as the top bar.
+ * Touching the sentence says it: no separate button, which would squeeze one more target next to its neighbours.
  */
 @Composable
 fun MessageBar(
     words: ImmutableList<SentenceToken>,
     onSpeak: () -> Unit,
+    onAskQuestion: () -> Unit,
+    hasQuestionButton: Boolean,
     onDeleteLastWord: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,7 +73,7 @@ fun MessageBar(
             onClick = onSpeak,
             enabled = hasWords,
             modifier = Modifier
-                // Sa largeur d'au moins une cible est tenue par le seuil de l'accueil dans `BoardTopBar`.
+                // At least one target wide, kept by the home and « ? » thresholds of `BoardTopBar`.
                 .weight(1f)
                 .fillMaxHeight()
                 .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
@@ -104,6 +106,9 @@ fun MessageBar(
                     )
                 }
             }
+        }
+        if (hasQuestionButton) {
+            ChildIconButton(painterResource(R.drawable.ic_question_mark), stringResource(R.string.message_question), onAskQuestion, enabled = hasWords)
         }
         ChildIconButton(painterResource(R.drawable.ic_backspace), stringResource(R.string.message_delete_last), onDeleteLastWord, enabled = hasWords)
         ChildIconButton(painterResource(R.drawable.ic_clear), stringResource(R.string.message_clear), onClear, enabled = hasWords)

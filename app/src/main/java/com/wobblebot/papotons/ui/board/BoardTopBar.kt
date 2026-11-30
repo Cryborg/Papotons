@@ -39,16 +39,18 @@ private const val ALERT_MAX_LINES = 2
 private val WRITTEN_ALERT_MIN_BAR_WIDTH = 720.dp
 
 /**
- * En dessous (téléphone zoomé), un dossier ne montre que le retour, pas l'accueil : avec une alerte,
- * la phrase, qu'on touche pour la dire, n'aurait bientôt plus la largeur d'une cible. Le test de
- * disposition à la borne le vérifie.
+ * Below (phone in portrait), a folder shows back but not home: with an alert and « ? », the sentence,
+ * touched to say it, would soon be narrower than a target. The layout test at the threshold checks it.
  */
-private val BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH = 360.dp
+internal val BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH = 416.dp
+
+/** Below (zoomed phone), no « ? »: same reason, once home is already gone. */
+internal val QUESTION_BUTTON_MIN_BAR_WIDTH = 360.dp
 
 /**
- * L'unique barre au-dessus de la grille : navigation, phrase en cours ([message]), alertes. Les
- * Réglages n'y sont pas : à côté des boutons de l'enfant, ils sont dans la barre des adultes
- * ([BoardAdultBar]). Pas de titre écrit : chaque ligne gagnée revient aux cases.
+ * The only bar above the grid: navigation, alerts and the current sentence ([message], which shows « ? »
+ * when the width allows). Settings are not here, next to the child's buttons, but in the adults' bar
+ * ([BoardAdultBar]). No written title: every line saved goes to the cells.
  */
 @Composable
 fun BoardTopBar(
@@ -62,7 +64,7 @@ fun BoardTopBar(
     onMutedAlertClick: () -> Unit,
     onLostBoardsAlertClick: () -> Unit,
     modifier: Modifier = Modifier,
-    message: @Composable RowScope.() -> Unit,
+    message: @Composable RowScope.(hasQuestionButton: Boolean) -> Unit,
 ) {
     val barMetrics = childBarMetrics()
     BoxWithConstraints(
@@ -73,11 +75,12 @@ fun BoardTopBar(
     ) {
         val isBarWide = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
         val isAlertWritten = isBarWide && !barMetrics.isCompact
-        // Fixé par la largeur de la fenêtre, jamais par l'état : rien ne bouge sous le doigt. En pixels :
-        // en dp, l'arrondi de la marge ferait manquer la borne à certaines densités.
-        val hasHomeButton = with(LocalDensity.current) {
-            constraints.maxWidth + BAR_HORIZONTAL_PADDING.roundToPx() * 2 >= BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH.roundToPx()
-        }
+        // Set by the width (window minus side insets), never by the state: nothing moves under the finger.
+        // In pixels: in dp, rounding the padding would miss the threshold at some densities.
+        val density = LocalDensity.current
+        val outerBarWidth = constraints.maxWidth + with(density) { BAR_HORIZONTAL_PADDING.roundToPx() } * 2
+        val hasHomeButton = outerBarWidth >= with(density) { BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH.roundToPx() }
+        val hasQuestionButton = outerBarWidth >= with(density) { QUESTION_BUTTON_MIN_BAR_WIDTH.roundToPx() }
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
@@ -87,9 +90,9 @@ fun BoardTopBar(
                 ChildIconButton(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.board_back), onBack)
                 if (hasHomeButton) ChildIconButton(painterResource(R.drawable.ic_home), stringResource(R.string.board_home), onHome)
             }
-            // Les alertes entre la navigation et la phrase : qu'une alerte apparaisse ou disparaisse,
-            // seule la phrase change de largeur. Les boutons d'effacement ne bougent jamais sous le
-            // doigt, ni le bord droit de la phrase contre eux : c'est là que l'appui pour la dire est stable.
+            // Alerts sit between navigation and the sentence: when one comes or goes, only the sentence
+            // changes width. « ? », the erase buttons and the right edge of the sentence never move under
+            // the finger: that is where touching the sentence to say it stays stable.
             for (alert in visibleAlerts(isBarWide, speechStatus, isMuted, hasLostBoards)) {
                 when (alert) {
                     TopBarAlert.Speech -> SpeechAlert(speechStatus, isAlertWritten, onSpeechAlertClick)
@@ -110,7 +113,7 @@ fun BoardTopBar(
                     )
                 }
             }
-            message()
+            message(hasQuestionButton)
         }
     }
 }
