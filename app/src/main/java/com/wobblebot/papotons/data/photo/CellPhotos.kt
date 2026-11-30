@@ -253,6 +253,18 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
         return null
     }
 
+    /**
+     * What a cell would show, by the same full decode: a body the decoder refuses behind readable
+     * dimensions is not displayable (a truncated file still is, its missing rows filled in).
+     * Without the memory to check, it is not: a restore then rewrites it from the archive, and a
+     * failed rewrite leaves the device copy untouched.
+     */
+    internal fun isDisplayable(name: String): Boolean = try {
+        decodeForDisplay(File(photosDirectory, name)) != null
+    } catch (error: OutOfMemoryError) {
+        false
+    }
+
     private fun decodeForDisplay(file: File): ImageBitmap? = try {
         val options = BitmapFactory.Options().apply {
             inSampleSize = DISPLAY_SAMPLE_SIZE

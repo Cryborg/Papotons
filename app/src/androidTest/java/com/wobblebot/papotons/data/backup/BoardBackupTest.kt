@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
 import com.wobblebot.papotons.data.OpenedDatabase
+import com.wobblebot.papotons.data.PENDING_COPY_PREFIX
 import com.wobblebot.papotons.data.PapotonsDatabase
 import com.wobblebot.papotons.data.PapotonsDatabases
 import com.wobblebot.papotons.data.board.BoardEntity
@@ -225,6 +226,19 @@ class BoardBackupTest {
         assertFalse(photoImagePath(MISSING_PHOTO) in names)
         // Sans copie corrompue, rien d'autre que le format.
         assertTrue(names.none { it.startsWith("papotons/") })
+    }
+
+    @Test
+    fun anEmptyCopiesFolderOrAnInterruptedCopyCarriesNoRecoveryMaterial() = runBlocking {
+        orphanPictogram.writeBytes(image(Color.BLACK, 64))
+        copies.mkdirs()
+        backup.export(Uri.fromFile(archive))
+        assertTrue(ZipFile(archive).use { zip -> zip.entries().asSequence().none { it.name.startsWith("papotons/") } })
+
+        File(copies, "${PENDING_COPY_PREFIX}x").mkdirs()
+        File(copies, "${PENDING_COPY_PREFIX}x/papotons.db").writeText("à moitié copiée")
+        backup.export(Uri.fromFile(archive))
+        assertTrue(ZipFile(archive).use { zip -> zip.entries().asSequence().none { it.name.startsWith("papotons/") } })
     }
 
     @Test
@@ -493,6 +507,32 @@ class BoardBackupTest {
     }
 
     @Test
+    fun imagesGoneOnceTheDocumentIsTruncatedAreLeftOutAndTheBackupStillRestores() = runBlocking {
+        backup.afterDocumentOpened = {
+            File(photosDirectory, PHOTO).delete()
+            downloaded.delete()
+        }
+        val before = content()
+
+        assertEquals(2, backup.export(Uri.fromFile(archive)))
+
+        val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
+        assertFalse(photoImagePath(PHOTO) in names)
+        assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in names)
+        assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in names)
+        // org.json escapes the slashes of the paths.
+        val declarations = ZipFile(archive).use { zip ->
+            zip.entries().asSequence().filterNot { it.name.startsWith("images/") }.joinToString { zip.getInputStream(it).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
+        }.replace("\\/", "/")
+        assertFalse(photoImagePath(PHOTO) in declarations)
+        assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in declarations)
+        assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in declarations)
+        assertTrue(repository.observeUnsavedChanges().first())
+        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(before.withoutCellIds().cells.toSet(), content().withoutCellIds().cells.toSet())
+    }
+
+    @Test
     fun aLargeRecoveryFileTravelsAndTheBackupStillRestores() = runBlocking {
         File(copies, "000001-x").mkdirs()
         File(copies, "000001-x/papotons.db").writeBytes(ByteArray(9 * 1024 * 1024))
@@ -540,6 +580,24 @@ class BoardBackupTest {
 
         // Ni réécrite ni recompressée : une restauration sur la même tablette n'abîme pas les photos.
         assertArrayEquals(before, File(photosDirectory, PHOTO).readBytes())
+    }
+
+    @Test
+    fun aPhotoDamagedOnTheDeviceBehindAnIntactHeaderIsTakenBackFromTheBackup() = runBlocking {
+        backup.export(Uri.fromFile(archive))
+        val photo = File(photosDirectory, PHOTO)
+        // A truncated file still decodes (the missing rows are filled in): scrambled compressed pixels do not.
+        val bytes = photo.readBytes()
+        bytes.fill(0x55, String(bytes, Charsets.ISO_8859_1).indexOf("IDAT") + 24, bytes.size - 20)
+        photo.writeBytes(bytes)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photo.path, bounds)
+        assertEquals(1600 to 900, bounds.outWidth to bounds.outHeight)
+
+        backup.restore(backup.analyze(Uri.fromFile(archive)))
+
+        val restored = checkNotNull(BitmapFactory.decodeFile(photo.path))
+        assertEquals(480 to 480, restored.width to restored.height)
     }
 
     /** Copie [archive] dans [crafted] en transformant ses entrées. */
