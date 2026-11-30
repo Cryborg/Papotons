@@ -22,6 +22,9 @@ private const val SEQUENCE_DIGITS = 6
 /** Nom d'une copie en cours, jamais comptée parmi les gardées. */
 const val PENDING_COPY_PREFIX = ".pending-"
 
+/** Shared by every instance: two writers renaming the same pending marker would make one of them fail. */
+private val editLock = Any()
+
 /**
  * Les copies de bases corrompues (`files/corrupted-databases/<numéro>-<suffixe>/`), partagées par
  * la fabrique qui les fait et le dépôt qui en déduit une perte. Le marqueur de modification vit
@@ -42,18 +45,20 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
      */
     @Throws(IOException::class)
     fun markEdited() {
-        val highest = highestSequence()
-        if (highest == 0 || (editedSequence() ?: 0) >= highest) return
-        // Remonte l'échec : une modification sans son marqueur ne serait pas protégée. Temporaire
-        // puis renommage : un marqueur à moitié écrit protégerait une mauvaise copie.
-        val pending = File(editedMarker.path + ".pending")
-        // Synchronisé avant le renommage : après une coupure de courant, un marqueur vide rendrait
-        // l'élagage impossible jusqu'à la modification suivante.
-        FileOutputStream(pending).use { output ->
-            output.write(highest.toString().toByteArray())
-            output.fd.sync()
+        synchronized(editLock) {
+            val highest = highestSequence()
+            if (highest == 0 || (editedSequence() ?: 0) >= highest) return
+            // Remonte l'échec : une modification sans son marqueur ne serait pas protégée. Temporaire
+            // puis renommage : un marqueur à moitié écrit protégerait une mauvaise copie.
+            val pending = File(editedMarker.path + ".pending")
+            // Synchronisé avant le renommage : après une coupure de courant, un marqueur vide rendrait
+            // l'élagage impossible jusqu'à la modification suivante.
+            FileOutputStream(pending).use { output ->
+                output.write(highest.toString().toByteArray())
+                output.fd.sync()
+            }
+            if (!pending.renameTo(editedMarker)) throw IOException("Edit marker could not be renamed")
         }
-        if (!pending.renameTo(editedMarker)) throw IOException("Edit marker could not be renamed")
     }
 
     /**

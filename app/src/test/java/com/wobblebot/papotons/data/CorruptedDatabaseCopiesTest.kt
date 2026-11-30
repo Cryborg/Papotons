@@ -7,6 +7,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class CorruptedDatabaseCopiesTest {
     @get:Rule
@@ -93,5 +96,36 @@ class CorruptedDatabaseCopiesTest {
         copies.prune()
 
         assertEquals(names, kept())
+    }
+
+    @Test
+    fun `simultaneous edits from separate instances never fail`() {
+        copy("000001-a")
+        val marker = File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY.edited")
+        val executor = Executors.newFixedThreadPool(RACE_WRITERS)
+        try {
+            repeat(RACE_ROUNDS) {
+                marker.delete()
+                val start = CountDownLatch(1)
+                val edits = List(RACE_WRITERS) {
+                    executor.submit {
+                        start.await()
+                        CorruptedDatabaseCopies(folder.root).markEdited()
+                    }
+                }
+                start.countDown()
+                // Rethrows the IOException of a writer whose pending marker was renamed by another.
+                edits.forEach { it.get(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+                assertEquals("1", marker.readText())
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private companion object {
+        const val RACE_WRITERS = 8
+        const val RACE_ROUNDS = 200
+        const val RACE_TIMEOUT_SECONDS = 10L
     }
 }
