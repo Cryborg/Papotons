@@ -7,6 +7,7 @@ import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.MAX_VOICE_NAME_LENGTH
+import com.wobblebot.papotons.domain.SpeechRate
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -380,6 +381,41 @@ class BackupArchiveTest {
 
         assertEquals(listOf("fr-fr-x-frb-local", null), restore(entries(twoProfiles)).profiles.map { it.voiceName })
         assertEquals(null, restore(beforeVoices).profiles.single().voiceName)
+    }
+
+    @Test
+    fun `each profile comes back with its own speed, and the normal speed is not written`() {
+        // Lente chez Léo seulement : un aller-retour qui les mélangerait ou les perdrait se verrait.
+        val anna = ProfileEntity(id = 4, name = "Anna", startBoardId = null)
+        val annaHome = BoardEntity(id = 1000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 4, coreBoardId = 1, screenPosition = 0)
+        val twoProfiles = content.copy(profiles = listOf(leo.copy(speechRatePercent = SpeechRate.SLOW.percent), anna), boards = content.boards + annaHome)
+        val archive = entries(twoProfiles)
+        val written = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONArray("ext_papotons_profiles")
+
+        assertEquals(listOf(75, 100), restore(archive).profiles.map { it.speechRatePercent })
+        assertEquals(75, written.getJSONObject(0).getInt("ext_papotons_speech_rate"))
+        assertFalse(written.getJSONObject(1).has("ext_papotons_speech_rate"))
+    }
+
+    /** Une valeur brouillée en base ne repart pas telle quelle dans une sauvegarde. */
+    @Test
+    fun `a scrambled speed is not exported`() {
+        val archive = entries(content.copy(profiles = listOf(leo.copy(speechRatePercent = 9_999))))
+        val written = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONArray("ext_papotons_profiles").getJSONObject(0)
+
+        assertFalse(written.has("ext_papotons_speech_rate"))
+    }
+
+    /** Un réglage de confort ne rend jamais une sauvegarde irrestaurable (invariant 4). */
+    @Test
+    fun `any unknown speed comes back normal, never refused`() {
+        val values = listOf<Any>(60, "lente", "75", 75.5, 1.5, true, 1e20, (1L shl Int.SIZE_BITS) + SpeechRate.SLOW.percent, JSONObject.NULL)
+        for (value in values) {
+            val archive = withFirstProfileChanged { it.put("ext_papotons_speech_rate", value) }
+
+            assertEquals("$value", SpeechRate.NORMAL.percent, restore(archive).profiles.single().speechRatePercent)
+        }
+        assertEquals(SpeechRate.NORMAL.percent, restore(withFirstProfileChanged { it.remove("ext_papotons_speech_rate") }).profiles.single().speechRatePercent)
     }
 
     @Test

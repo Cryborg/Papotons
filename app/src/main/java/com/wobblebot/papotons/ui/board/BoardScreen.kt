@@ -74,6 +74,7 @@ import com.wobblebot.papotons.ui.backup.RecoveryChoiceDialog
 import com.wobblebot.papotons.ui.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
 import com.wobblebot.papotons.ui.edit.EditorApps
+import com.wobblebot.papotons.ui.edit.EditorSpeech
 import com.wobblebot.papotons.ui.edit.AdultGateDialog
 import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.CaregiverActions
@@ -426,9 +427,12 @@ private fun BoardSettingsDialog(
             onExitLockChanged = profilesViewModel::onExitLockChanged,
         )
     }
-    val voiceSample = stringResource(R.string.voice_sample)
-    val voiceActions = remember(profilesViewModel, viewModel, voiceSample) {
-        VoiceActions(onChosen = profilesViewModel::onVoiceChosen, onPreview = { viewModel.onVoicePreview(voiceSample, it) })
+    val voiceActions = remember(profilesViewModel, viewModel) {
+        VoiceActions(
+            onChosen = profilesViewModel::onVoiceChosen,
+            onSpeechRateChosen = profilesViewModel::onSpeechRateChosen,
+            onPreview = viewModel::onVoicePreview,
+        )
     }
     val screenActions = remember(screensViewModel) {
         ScreenActions(
@@ -503,6 +507,9 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, ap
             },
         )
     }
+    val editorSpeech = remember(viewModel, state.speechStatus, state.isMuted) {
+        EditorSpeech(status = state.speechStatus, isMuted = state.isMuted, onListen = viewModel::onEditorListen)
+    }
     val canTakePhoto = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCameraResult)
     val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), viewModel::onPhotoResult)
@@ -537,6 +544,7 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, ap
             },
             onClose = viewModel::onEditorClose,
             apps = editorApps,
+            speech = editorSpeech,
         )
     }
     state.pictogramSearch?.let { search ->

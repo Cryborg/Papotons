@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.FontScale
-import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.then
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.text.TextLayoutResult
@@ -84,15 +84,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val LARGE_FONT_SCALE = 2f
-// Cases larges et basses : le libellé n'y est plus limité par la largeur, c'est là qu'il pourrait
-// prendre la place du picto.
-private const val WIDE_CELL_ROWS = 7
-private const val WIDE_CELL_COLUMNS = 2
-// Cases plus de deux fois plus larges que hautes, comme l'accueil sur une tablette en paysage.
-private const val FLAT_CELL_ROWS = 12
-// Un grand téléphone en portrait, fixé : sur un écran plus bas, douze rangées laissent au libellé moins
-// que sa taille minimale.
-private val TALL_PHONE_SIZE = DpSize(412.dp, 914.dp)
 // Le réglage de police par défaut d'une tablette Samsung.
 private const val TABLET_FONT_SCALE = 1.15f
 // Plus de mots qu'il n'en tient dans la phrase, même sur tablette.
@@ -125,6 +116,14 @@ private const val LARGE_CELLS_COLUMNS = 4
 // Une barre de navigation à trois boutons, ou plus.
 private const val NAVIGATION_BAR_HEIGHT_PX = 200
 private const val INSET_TOLERANCE_DP = 0.5f
+// Téléphone moyen couché, et tablette couchée : l'une prend la barre basse, l'autre garde la sienne.
+private val LANDSCAPE_MEDIUM_PHONE_SIZE = DpSize(914.dp, 411.dp)
+private val LANDSCAPE_TABLET_SIZE = DpSize(1280.dp, 800.dp)
+// Barre basse de 64 dp moins ses marges de 4 et 12 dp : la cible minimale.
+private val COMPACT_SENTENCE_CARD_HEIGHT = 48.dp
+// Barre de 104 dp moins ses marges de 6 et 20 dp.
+private val REGULAR_SENTENCE_CARD_HEIGHT = 78.dp
+private const val MIN_WIDE_PICTOGRAM_SHARE = 0.75f
 
 private val isScreenTabRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 
@@ -219,37 +218,20 @@ class BoardScreenLayoutTest {
         assertCellsStayPut(fontScale = LARGE_FONT_SCALE)
     }
 
+    /**
+     * Cases plates (accueil d'une tablette couchée), qui gardent le picto au-dessus du libellé : police à
+     * 200 %, le libellé n'est plus limité par la largeur et sa taille adaptative prendrait toute la hauteur
+     * si rien ne réservait la part du picto.
+     */
     @Test
-    fun aPictogramKeepsItsShareOfAWideShortCellWithALargeFont() {
-        // Cases larges et basses, police à 200 % : le libellé n'est plus limité par la largeur et sa
-        // taille adaptative prendrait toute la hauteur si rien ne réservait la part du picto.
-        val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
-        val cells = (0 until WIDE_CELL_ROWS * WIDE_CELL_COLUMNS).map { index ->
-            Cell(
-                id = index.toLong(),
-                row = index / WIDE_CELL_COLUMNS,
-                column = index % WIDE_CELL_COLUMNS,
-                label = "mot$index",
-                linkedBoardId = null,
-                pictogramId = BUNDLED_PICTOGRAM_ID,
-                category = WordCategory.VERB,
-            )
-        }
-        val state = homeState.copy(board = DisplayedBoard(id = 1, name = "Accueil", grid = layoutGrid(WIDE_CELL_ROWS, WIDE_CELL_COLUMNS, cells), canGoBack = false))
-        composeRule.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, LARGE_FONT_SCALE),
-                LocalPictogramImages provides { image },
-            ) {
-                PapotonsTheme { BoardScreen(state = state, actions = noActions) }
-            }
-        }
+    fun aPictogramKeepsItsShareOfAFlatCellWithALargeFont() {
+        showInWindow(LANDSCAPE_TABLET_SIZE, homeWithPictograms(), fontScale = LARGE_FONT_SCALE)
 
-        val cell = cellBounds("mot0")
-        val pictogram = composeRule.onAllNodesWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true)[0].getBoundsInRoot()
+        val cell = cellBounds("mot1")
+        val pictogram = composeRule.onAllNodesWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true)[1].getBoundsInRoot()
         // Le texte lui-même, pas la case cliquable qui le fusionne : il doit garder sa place aussi.
-        val label = composeRule.onNodeWithText("mot0", useUnmergedTree = true).getBoundsInRoot()
+        val label = composeRule.onNodeWithText("mot1", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("label at ${label.top}, pictogram ends at ${pictogram.bottom}", label.top >= pictogram.bottom)
         assertTrue(
             "pictogram ${pictogram.height} in cell ${cell.height}",
             pictogram.height.value >= cell.height.value * MIN_PICTOGRAM_SHARE,
@@ -259,26 +241,8 @@ class BoardScreenLayoutTest {
 
     @Test
     fun aLabelShrinksToTheHeightOfAFlatCell() {
-        val cells = (0 until FLAT_CELL_ROWS * WIDE_CELL_COLUMNS).map { index ->
-            Cell(
-                id = index.toLong(),
-                row = index / WIDE_CELL_COLUMNS,
-                column = index % WIDE_CELL_COLUMNS,
-                // Des jambages (g, j, p) : ce sont eux qui sortaient de la case.
-                label = if (index == 0) "manger" else "jeu$index",
-                linkedBoardId = null,
-                pictogramId = BUNDLED_PICTOGRAM_ID,
-                category = WordCategory.VERB,
-            )
-        }
-        val state = homeState.copy(board = DisplayedBoard(id = 1, name = "Accueil", grid = layoutGrid(FLAT_CELL_ROWS, WIDE_CELL_COLUMNS, cells), canGoBack = false))
-        composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(TALL_PHONE_SIZE)) {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, TABLET_FONT_SCALE)) {
-                    PapotonsTheme { BoardScreen(state = state, actions = noActions) }
-                }
-            }
-        }
+        // Des jambages (g, j, p) : ce sont eux qui sortaient de la case.
+        showInWindow(LANDSCAPE_TABLET_SIZE, homeWithPictograms { index -> if (index == 1) "manger" else "jeu$index" }, fontScale = TABLET_FONT_SCALE)
 
         val layouts = mutableListOf<TextLayoutResult>()
         val getLayout = composeRule.onNodeWithText("manger", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
@@ -287,9 +251,100 @@ class BoardScreenLayoutTest {
         assertFalse("text of ${layouts.single().multiParagraph.height} px in ${layouts.single().size}", layouts.single().hasVisualOverflow)
     }
 
+    private fun bundledPictogramImage() = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
+
+    /** L'accueil standard, un picto dans chaque case ; la première est un dossier. */
+    private fun homeWithPictograms(label: (Int) -> String = { index -> "mot$index" }): BoardUiState {
+        val rowCount = BoardSize.STANDARD.homeRowCount
+        val columnCount = BoardSize.STANDARD.homeColumnCount
+        val cells = (0 until rowCount * columnCount).map { index ->
+            Cell(
+                id = index.toLong(),
+                row = index / columnCount,
+                column = index % columnCount,
+                label = label(index),
+                linkedBoardId = if (index == 0) 2 else null,
+                pictogramId = BUNDLED_PICTOGRAM_ID,
+                category = WordCategory.VERB,
+            )
+        }
+        return homeState.copy(board = DisplayedBoard(id = 1, name = "Accueil", grid = layoutGrid(rowCount, columnCount, cells), canGoBack = false))
+    }
+
+    /** Une fenêtre de [size] : la place donnée à l'écran, et la hauteur annoncée qui choisit la barre du haut. */
+    private fun showInWindow(size: DpSize, state: BoardUiState, fontScale: Float = 1f) {
+        val image = bundledPictogramImage()
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalPictogramImages provides { image },
+                ) {
+                    PapotonsTheme { BoardScreen(state = state, actions = noActions) }
+                }
+            }
+        }
+    }
+
+    private fun sentenceCardBounds() = composeRule.onNodeWithContentDescription(context.getString(R.string.message_hint)).getBoundsInRoot()
+
+    @Test
+    fun aLandscapePhoneGivesTheGridTheHeightOfALowBarAndPutsEachPictureBesideItsLabel() {
+        showInWindow(LANDSCAPE_MEDIUM_PHONE_SIZE, homeWithPictograms())
+
+        assertEquals(COMPACT_SENTENCE_CARD_HEIGHT.value, sentenceCardBounds().height.value, INSET_TOLERANCE_DP)
+        val pictograms = composeRule.onAllNodesWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true)
+        val lastIndex = BoardSize.STANDARD.homeRowCount * BoardSize.STANDARD.homeColumnCount - 1
+        for (index in listOf(0, lastIndex)) {
+            val cell = cellBounds("mot$index")
+            val pictogram = pictograms[index].getBoundsInRoot()
+            val label = composeRule.onNodeWithText("mot$index", useUnmergedTree = true).getBoundsInRoot()
+            assertTrue(
+                "pictogram ${pictogram.height} in cell ${cell.height}",
+                pictogram.height.value >= cell.height.value * MIN_WIDE_PICTOGRAM_SHARE,
+            )
+            assertTrue("label at ${label.left}, pictogram ends at ${pictogram.right}", label.left >= pictogram.right && label.right <= cell.right)
+        }
+        // La marque du dossier reste devant le picto, pas dessus.
+        val mark = composeRule.onNodeWithTag(FOLDER_MARK_TEST_TAG, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("mark ends at ${mark.right}", mark.right <= pictograms[0].getBoundsInRoot().left)
+    }
+
+    @Test
+    fun aLandscapePhoneSentencePutsEachPictureBeforeItsWord() {
+        showInWindow(LANDSCAPE_MEDIUM_PHONE_SIZE, homeState.copy(message = persistentListOf(SentenceToken("oui", persistentListOf(BUNDLED_PICTURE)))))
+
+        val card = composeRule.onNodeWithContentDescription("oui").getBoundsInRoot()
+        val pictogram = composeRule.onNodeWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true).getBoundsInRoot()
+        val word = composeRule.onNodeWithText("oui", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("word at ${word.left}, pictogram ends at ${pictogram.right}", word.left >= pictogram.right)
+        assertTrue("pictogram ${pictogram.top}..${pictogram.bottom} in ${card.top}..${card.bottom}", pictogram.top >= card.top && pictogram.bottom <= card.bottom)
+    }
+
+    @Test
+    fun aLowBarKeepsEveryAlertAsAnIcon() {
+        showInWindow(LANDSCAPE_MEDIUM_PHONE_SIZE, homeState.copy(speechStatus = SpeechStatus.LanguageMissing, isMuted = true, hasLostBoards = true))
+
+        for (alert in listOf(R.string.speech_language_missing, R.string.volume_muted_alert, R.string.lost_boards_alert)) {
+            composeRule.onNodeWithContentDescription(context.getString(alert)).assertIsDisplayed()
+        }
+        // Écrite, l'alerte serait rognée dans la barre basse dès que la police grandit.
+        composeRule.onNodeWithText(context.getString(R.string.speech_language_missing), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aLandscapeTabletKeepsItsTopBarAndItsPicturesAboveTheLabels() {
+        showInWindow(LANDSCAPE_TABLET_SIZE, homeWithPictograms())
+
+        assertEquals(REGULAR_SENTENCE_CARD_HEIGHT.value, sentenceCardBounds().height.value, INSET_TOLERANCE_DP)
+        val pictogram = composeRule.onAllNodesWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true)[0].getBoundsInRoot()
+        val label = composeRule.onNodeWithText("mot0", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("label at ${label.top}, pictogram ends at ${pictogram.bottom}", label.top >= pictogram.bottom)
+    }
+
     @Test
     fun aCellDoesNotMoveWhenItsPictogramArrives() {
-        val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
+        val image = bundledPictogramImage()
         val withPictogram = homeState.copy(
             board = checkNotNull(homeState.board).copy(
                 grid = layoutGrid(2, 3, cells.map { it.copy(pictogramId = BUNDLED_PICTOGRAM_ID, category = WordCategory.NOUN) }),
@@ -329,20 +384,12 @@ class BoardScreenLayoutTest {
     }
 
     /**
-     * Case plate (téléphone couché) : le picto centré passe à côté de la marque du coin, il ne descend
-     * pas sous elle. Descendu, il ne restait presque rien de lui.
+     * Case plate (accueil d'une tablette couchée) : le picto centré passe à côté de la marque du coin, il
+     * ne descend pas sous elle. Descendu, il ne restait presque rien de lui.
      */
     @Test
     fun aFolderPictogramInAFlatCellKeepsTheSizeOfAWordPictogram() {
-        val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
-        val folder = Cell(id = 1, row = 0, column = 0, label = "Manger", linkedBoardId = 2, pictogramId = BUNDLED_PICTOGRAM_ID, category = WordCategory.NOUN)
-        val word = Cell(id = 2, row = 0, column = 1, label = "pomme", linkedBoardId = null, pictogramId = BUNDLED_PICTOGRAM_ID, category = WordCategory.NOUN)
-        val state = homeState.copy(board = checkNotNull(homeState.board).copy(grid = layoutGrid(FLAT_CELL_ROWS, WIDE_CELL_COLUMNS, listOf(folder, word))))
-        composeRule.setContent {
-            CompositionLocalProvider(LocalPictogramImages provides { image }) {
-                PapotonsTheme { BoardScreen(state = state, actions = noActions) }
-            }
-        }
+        showInWindow(LANDSCAPE_TABLET_SIZE, homeWithPictograms())
 
         val pictograms = composeRule.onAllNodesWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true)
         val folderPictogram = pictograms[0].getBoundsInRoot()
@@ -498,7 +545,7 @@ class BoardScreenLayoutTest {
             speechStatus = SpeechStatus.Unavailable,
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -534,7 +581,7 @@ class BoardScreenLayoutTest {
             speechStatus = SpeechStatus.Unavailable,
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(MAXIMUM_ZOOM_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(MAXIMUM_ZOOM_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -582,7 +629,7 @@ class BoardScreenLayoutTest {
         )
         composeRule.setContent {
             DeviceConfigurationOverride(
-                DeviceConfigurationOverride.ForcedSize(DpSize(width, PORTRAIT_PHONE_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
+                DeviceConfigurationOverride.WindowSize(DpSize(width, PORTRAIT_PHONE_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
             ) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
@@ -614,7 +661,7 @@ class BoardScreenLayoutTest {
             board = checkNotNull(homeState.board).copy(name = "Nourriture et boissons du goûter", canGoBack = true),
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -652,7 +699,7 @@ class BoardScreenLayoutTest {
             speechStatus = SpeechStatus.Unavailable,
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(width, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -736,7 +783,7 @@ class BoardScreenLayoutTest {
         val screens = (0 until MANY_SCREENS).map { Screen(1000L + it, "Écran au nom très long $it", BoardSize.STANDARD) }.toImmutableList()
         val state = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -816,7 +863,7 @@ class BoardScreenLayoutTest {
             hasLostBoards = true,
         )
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(WIDE_BAR_WIDTH, WIDE_BAR_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(WIDE_BAR_WIDTH, WIDE_BAR_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions) }
             }
         }
@@ -854,7 +901,7 @@ class BoardScreenLayoutTest {
     @Test
     fun inPortraitTheAdultBarIsBelowTheGrid() {
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = homeState, actions = noActions, profileName = "Léo") }
             }
         }
@@ -871,7 +918,7 @@ class BoardScreenLayoutTest {
         }
         val state = homeState.copy(board = DisplayedBoard(id = 13, name = "Grandes cases", grid = layoutGrid(LARGE_CELLS_ROWS, LARGE_CELLS_COLUMNS, largeCells), canGoBack = false))
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(LANDSCAPE_PHONE_WIDTH, LANDSCAPE_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(LANDSCAPE_PHONE_WIDTH, LANDSCAPE_PHONE_HEIGHT))) {
                 PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = "Léo") }
             }
         }
@@ -934,7 +981,7 @@ class BoardScreenLayoutTest {
         val screens = (0 until MANY_SCREENS).map { Screen(1000L + it, "Écran au nom très long $it", BoardSize.STANDARD) }.toImmutableList()
         val state = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
         composeRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT_SCALE)) {
                     PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = "Marie-Charlotte Dupont-Lefèvre") }

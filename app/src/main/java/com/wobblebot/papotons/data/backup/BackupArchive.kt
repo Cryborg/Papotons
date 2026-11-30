@@ -12,6 +12,7 @@ import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
 import com.wobblebot.papotons.domain.isValidApp
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.storableVoiceName
 import org.json.JSONArray
 import org.json.JSONException
@@ -84,6 +85,7 @@ private const val KEY_PROFILES = "ext_papotons_profiles"
 private const val KEY_START_BOARD_ID = "ext_papotons_start_board_id"
 private const val KEY_EXIT_LOCKED = "ext_papotons_exit_locked"
 private const val KEY_VOICE = "ext_papotons_voice"
+private const val KEY_SPEECH_RATE = "ext_papotons_speech_rate"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
@@ -272,6 +274,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
         .put(KEY_PROFILES, JSONArray(content.profiles.map { profile ->
             JSONObject().put(KEY_ID, profile.id).put(KEY_NAME, profile.name).put(KEY_EXIT_LOCKED, profile.isExitLocked)
                 .apply { profile.voiceName?.let { put(KEY_VOICE, it) } }
+                .apply { SpeechRate.fromPercent(profile.speechRatePercent).takeIf { it != SpeechRate.NORMAL }?.let { put(KEY_SPEECH_RATE, it.percent) } }
         }))
     val all = linkedMapOf(MANIFEST_PATH to manifest.toString()) + entries
     // Ce que la restauration refuserait ne s'écrit pas : une sauvegarde de Papotons se restaure toujours.
@@ -317,6 +320,8 @@ fun readManifest(text: String): BackupManifest = parse {
             isExitLocked = profile.booleanOrNull(KEY_EXIT_LOCKED) ?: true,
             // Jamais refusée sur sa valeur : une voix absente de la tablette retombe sur l'automatique.
             voiceName = storableVoiceName(profile.stringOrNull(KEY_VOICE)),
+            // Jamais refusée : un réglage de confort ne rend pas une sauvegarde irrestaurable.
+            speechRatePercent = SpeechRate.fromPercent(profile.opt(KEY_SPEECH_RATE) as? Int).percent,
         )
     })
 }

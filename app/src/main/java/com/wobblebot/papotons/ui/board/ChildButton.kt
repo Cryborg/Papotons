@@ -11,13 +11,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Entre deux cibles voisines : un appui qui tremble ne doit pas toucher la voisine. */
@@ -26,14 +29,32 @@ internal val TARGET_SPACING = 8.dp
 /** La cible minimale d'Android, en largeur : en hauteur, un bouton de l'enfant prend toute la barre. */
 internal val CHILD_BUTTON_MIN_WIDTH = 48.dp
 
-/** Les cibles de la barre, carte de la phrase comprise, ont toutes la même hauteur. */
-internal val CHILD_BAR_TOP_PADDING = 6.dp
+/** Sous cette hauteur de fenêtre (téléphone couché, fenêtre basse), la barre de l'enfant se resserre : la borne « compacte » de Material. */
+private val COMPACT_WINDOW_HEIGHT = 480.dp
+
+internal fun isCompactHeight(windowHeight: Dp): Boolean = windowHeight < COMPACT_WINDOW_HEIGHT
 
 /**
- * Plus grand qu'en haut : un appui qui dépasse une case du haut de la grille tombe dans le vide, pas
- * sur « Tout effacer », qui vide la phrase sans retour possible.
+ * La barre du haut, celle de l'enfant : sa hauteur et la marge de ses cibles (carte de la phrase
+ * comprise, toutes de la même hauteur). Hauteur fixe pour une hauteur de fenêtre donnée : ce qui
+ * s'affiche ou disparaît dans la barre (boutons d'un dossier, alerte, mots de la phrase) ne doit jamais
+ * déplacer la grille, et après publication, changer sa hauteur déplacerait toutes les cases à l'écran
+ * (invariant 3). La marge du bas est plus grande qu'en haut : un appui qui dépasse une
+ * case du haut de la grille tombe dans le vide, pas sur « Tout effacer », qui vide la phrase sans
+ * retour possible.
  */
-internal val CHILD_BAR_BOTTOM_PADDING = 20.dp
+@Immutable
+internal data class ChildBarMetrics(val height: Dp, val topPadding: Dp, val bottomPadding: Dp, val isCompact: Boolean)
+
+private val REGULAR_CHILD_BAR = ChildBarMetrics(height = 104.dp, topPadding = 6.dp, bottomPadding = 20.dp, isCompact = false)
+
+/** Fenêtre basse : la carte de la phrase garde la cible minimale (48 dp), le reste revient aux cases. */
+private val COMPACT_CHILD_BAR = ChildBarMetrics(height = 64.dp, topPadding = 4.dp, bottomPadding = 12.dp, isCompact = true)
+
+/** Fixé par la fenêtre, jamais par l'état : rien ne bouge sous le doigt. */
+@Composable
+internal fun childBarMetrics(): ChildBarMetrics =
+    if (isCompactHeight(LocalWindowInfo.current.containerDpSize.height)) COMPACT_CHILD_BAR else REGULAR_CHILD_BAR
 
 private val CHILD_BUTTON_HORIZONTAL_PADDING = 8.dp
 private const val DISABLED_CONTENT_ALPHA = 0.38f
@@ -50,6 +71,7 @@ internal fun ChildButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val outline = MaterialTheme.colorScheme.outline
+    val metrics = childBarMetrics()
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -61,7 +83,7 @@ internal fun ChildButton(
         // aucun rôle, contrairement à `IconButton` : TalkBack doit dire « bouton ».
         modifier = modifier
             .fillMaxHeight()
-            .padding(top = CHILD_BAR_TOP_PADDING, bottom = CHILD_BAR_BOTTOM_PADDING)
+            .padding(top = metrics.topPadding, bottom = metrics.bottomPadding)
             .widthIn(min = CHILD_BUTTON_MIN_WIDTH)
             .semantics { role = Role.Button },
     ) {

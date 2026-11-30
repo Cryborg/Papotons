@@ -26,19 +26,15 @@ import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.speech.SpeechStatus
 
-/**
- * Hauteur fixe : ce qui s'affiche ou disparaît ici (boutons d'un dossier, alerte, mots de la phrase)
- * ne doit jamais déplacer la grille. Après publication, la changer déplacerait toutes les cases à
- * l'écran (invariant 3).
- */
-private val TOP_BAR_HEIGHT = 104.dp
 private val BAR_HORIZONTAL_PADDING = 8.dp
 private val ALERT_ICON_SPACING = 8.dp
 private val ALERT_MAX_WIDTH = 200.dp
 private const val ALERT_MAX_LINES = 2
 /**
  * En dessous, l'alerte n'est plus qu'une icône : écrite, elle ne laisserait presque rien à la phrase
- * (téléphone, écran partagé), et les boutons de la phrase finiraient l'un sur l'autre.
+ * (téléphone, écran partagé), et les boutons de la phrase finiraient l'un sur l'autre, et seule la plus
+ * importante reste. Une barre basse les garde toutes, mais réduites à leur icône : deux lignes de texte
+ * y seraient rognées dès que la police grandit.
  */
 private val WRITTEN_ALERT_MIN_BAR_WIDTH = 720.dp
 
@@ -70,13 +66,15 @@ fun BoardTopBar(
     modifier: Modifier = Modifier,
     message: @Composable RowScope.(hasQuestionButton: Boolean) -> Unit,
 ) {
+    val barMetrics = childBarMetrics()
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(TOP_BAR_HEIGHT)
+            .height(barMetrics.height)
             .padding(horizontal = BAR_HORIZONTAL_PADDING),
     ) {
-        val isAlertWritten = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
+        val isBarWide = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
+        val isAlertWritten = isBarWide && !barMetrics.isCompact
         // Set by the width (window minus side insets), never by the state: nothing moves under the finger.
         // In pixels: in dp, rounding the padding would miss the threshold at some densities.
         val density = LocalDensity.current
@@ -95,7 +93,7 @@ fun BoardTopBar(
             // Alerts sit between navigation and the sentence: when one comes or goes, only the sentence
             // changes width. « ? », the erase buttons and the right edge of the sentence never move under
             // the finger: that is where touching the sentence to say it stays stable.
-            for (alert in visibleAlerts(isAlertWritten, speechStatus, isMuted, hasLostBoards)) {
+            for (alert in visibleAlerts(isBarWide, speechStatus, isMuted, hasLostBoards)) {
                 when (alert) {
                     TopBarAlert.Speech -> SpeechAlert(speechStatus, isAlertWritten, onSpeechAlertClick)
                     // Haut-parleur barré : un appui monte le son, c'est ce qu'il faut même si c'est la

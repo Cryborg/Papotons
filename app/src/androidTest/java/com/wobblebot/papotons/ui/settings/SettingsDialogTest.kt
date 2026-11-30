@@ -9,11 +9,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +30,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.speech.VoiceGender
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
@@ -54,7 +55,7 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null), Profile(2, "Anna", isExitLocked = false, voiceName = null))
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
     private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
@@ -65,6 +66,9 @@ class SettingsDialogTest {
     private val acknowledgedResets = mutableListOf<PreferencesReset>()
     private val chosenVoices = mutableListOf<Pair<Long, String?>>()
     private val previewedVoices = mutableListOf<String?>()
+    private val chosenSpeechRates = mutableListOf<Pair<Long, SpeechRate>>()
+    private val previewedSpeechRates = mutableListOf<SpeechRate>()
+    private val previewedTexts = mutableListOf<String>()
     private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
 
     private fun show(
@@ -100,7 +104,15 @@ class SettingsDialogTest {
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
                     screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
-                    voiceActions = VoiceActions(onChosen = { id, name -> chosenVoices += id to name }, onPreview = { previewedVoices += it }),
+                    voiceActions = VoiceActions(
+                        onChosen = { id, name -> chosenVoices += id to name },
+                        onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
+                        onPreview = { text, name, rate ->
+                            previewedTexts += text
+                            previewedVoices += name
+                            previewedSpeechRates += rate
+                        },
+                    ),
                     onPageChosen = { page = it },
                     onEditBoards = {},
                     onBackup = {},
@@ -131,6 +143,41 @@ class SettingsDialogTest {
         assertEquals(listOf(2L to null), chosenVoices)
         assertEquals(listOf<String?>("fr-a"), previewedVoices)
         composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertDoesNotExist()
+    }
+
+    /**
+     * Anna, ouverte, parle lentement avec la seconde voix : l'accueil le résume, la page coche « Lente » seule,
+     * le choix vise Anna, et chaque essai (d'une voix à sa vitesse, d'un cran avec sa voix) dit sa phrase.
+     */
+    @Test
+    fun theSpeedSectionChoosesAndPlaysTheSpeedOfTheOpenProfile() {
+        val anna = leoAndAnna[1].copy(voiceName = "fr-b", speechRate = SpeechRate.SLOW)
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0], anna), openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.voice_summary_with_speech_rate, string(R.string.voice_numbered, 2), string(R.string.speech_rate_slow_in_summary)))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.speech_rate_slow)).performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.speech_rate_normal)).performScrollTo().assertIsNotSelected()
+        composeRule.onNodeWithText(string(R.string.speech_rate_fast)).performScrollTo().assertIsNotSelected().performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.voice_numbered, 1))).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.speech_rate_very_slow))).performScrollTo().performClick()
+
+        assertEquals(listOf(2L to SpeechRate.FAST), chosenSpeechRates)
+        assertEquals(listOf<String?>("fr-a", "fr-b"), previewedVoices)
+        assertEquals(listOf(SpeechRate.SLOW, SpeechRate.VERY_SLOW), previewedSpeechRates)
+        assertEquals(listOf(string(R.string.voice_sample), string(R.string.speech_rate_sample)), previewedTexts)
+    }
+
+    /** Sans voix listée, la vitesse se choisit quand même, sans rien à écouter. */
+    @Test
+    fun withoutAnyVoiceListedTheSpeedIsChosenButNotPlayed() {
+        page = SettingsPage.Voice
+        show(voices = persistentListOf())
+
+        composeRule.onNodeWithText(string(R.string.speech_rate_very_fast)).performScrollTo().performClick()
+
+        assertEquals(listOf(1L to SpeechRate.VERY_FAST), chosenSpeechRates)
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.speech_rate_very_fast))).assertDoesNotExist()
     }
 
     /** La voix choisie n'est plus installée : « Automatique », qui parle à sa place, est coché, et la page le dit. */

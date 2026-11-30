@@ -7,6 +7,7 @@ import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.TooManyProfilesException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.domain.Profile
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -21,7 +22,7 @@ import javax.inject.Inject
 private const val TAG = "ProfilesViewModel"
 
 /** Une action sur les utilisateurs qui n'a rien changé. */
-enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, TooMany }
+enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, SpeechRateNotSaved, TooMany }
 
 @Immutable
 data class ProfilesUiState(
@@ -75,6 +76,13 @@ class ProfilesViewModel @Inject constructor(
         val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
         if (profile != null && profile.voiceName == voiceName) return
         work.run(ProfileFailure.VoiceNotSaved, profileId) { repository.setVoice(profileId, voiceName) }
+    }
+
+    /** Rechoisir la vitesse enregistrée ne fait rien, comme la voix. */
+    fun onSpeechRateChosen(profileId: Long, rate: SpeechRate) {
+        val profile = uiState.value.profiles.firstOrNull { it.id == profileId }
+        if (profile != null && profile.speechRate == rate) return
+        work.run(ProfileFailure.SpeechRateNotSaved, profileId) { repository.setSpeechRate(profileId, rate) }
     }
 
     /** Toucher l'utilisateur déjà ouvert ne fait rien : la phrase de l'enfant ne se vide pas pour rien. */

@@ -1,33 +1,35 @@
 package com.wobblebot.papotons.ui.board
 
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppTap
-import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
+import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.backup.BackupContent
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardRepository
-import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.AppLink
+import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.WordCategory
-import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import io.mockk.every
@@ -37,9 +39,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -51,7 +53,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import android.net.Uri
 import org.junit.Test
 import java.io.File
 import java.io.IOException
@@ -376,6 +377,23 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `listening in the editor speaks the cell at once and leaves the sentence alone`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+        val refreshesBefore = volume.refreshCount
+
+        viewModel.onEditorListen("un verre d'eau")
+
+        assertEquals(listOf("un verre d'eau"), speaker.spoken)
+        // Un second appui remplace le premier au lieu d'attendre derrière lui.
+        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(refreshesBefore + 1, volume.refreshCount)
+        assertEquals(listOf("je"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `an empty sentence is never sent to the voice`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
@@ -520,6 +538,16 @@ class BoardViewModelTest {
 
         assertEquals(1, speaker.recoverCount)
         assertEquals(1, speaker.refreshCount)
+    }
+
+    @Test
+    fun `the voice preview reaches the speaker with its text, voice and speed`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onVoicePreview("essai", "fr-b", SpeechRate.SLOW)
+
+        assertEquals(listOf(Triple("essai", "fr-b", SpeechRate.SLOW)), speaker.previews)
+        assertTrue(speaker.spoken.isEmpty())
     }
 
     @Test
