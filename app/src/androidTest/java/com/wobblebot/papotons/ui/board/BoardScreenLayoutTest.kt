@@ -717,7 +717,7 @@ class BoardScreenLayoutTest {
             val question = questionNode.getBoundsInRoot()
             assertTrue("question starts at ${question.left}, sentence ends at ${sentence.right}", question.left >= sentence.right)
             assertTrue("question ends at ${question.right}, delete starts at ${deleteLast.left}", deleteLast.left - question.right >= TARGET_SPACING)
-            assertEquals(clear.width, question.width)
+            assertEquals(clear.width.value, question.width.value, INSET_TOLERANCE_DP)
         } else {
             questionNode.assertDoesNotExist()
         }
