@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.ui.settings
 
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.speech.VoiceGender
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
@@ -38,6 +40,7 @@ import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +58,7 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL))
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
     private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
@@ -67,6 +70,7 @@ class SettingsDialogTest {
     private val chosenVoices = mutableListOf<Pair<Long, String?>>()
     private val previewedVoices = mutableListOf<String?>()
     private val chosenSpeechRates = mutableListOf<Pair<Long, SpeechRate>>()
+    private val chosenThemes = mutableListOf<Pair<Long, ThemeChoice>>()
     private val previewedSpeechRates = mutableListOf<SpeechRate>()
     private val previewedTexts = mutableListOf<String>()
     private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
@@ -101,6 +105,7 @@ class SettingsDialogTest {
                         onRename = { _, _ -> },
                         onDelete = {},
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
+                        onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
                     screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
@@ -166,6 +171,24 @@ class SettingsDialogTest {
         assertEquals(listOf<String?>("fr-a", "fr-b"), previewedVoices)
         assertEquals(listOf(SpeechRate.SLOW, SpeechRate.VERY_SLOW), previewedSpeechRates)
         assertEquals(listOf(string(R.string.voice_sample), string(R.string.speech_rate_sample)), previewedTexts)
+    }
+
+    /** Anna, ouverte, est en sombre : l'accueil le résume, la page coche « Sombre » seul, et le choix vise Anna. */
+    @Test
+    fun theThemePageChoosesTheThemeOfTheOpenProfile() {
+        // « Comme la tablette » is offered from Android 10 only.
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val anna = leoAndAnna[1].copy(theme = ThemeChoice.DARK)
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0], anna), openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.settings_theme)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.theme_dark)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.settings_theme_of, "Anna")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.theme_dark)).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.theme_light)).assertIsNotSelected().performClick()
+        composeRule.onNodeWithText(string(R.string.theme_system)).assertIsNotSelected().performClick()
+
+        assertEquals(listOf(2L to ThemeChoice.LIGHT, 2L to ThemeChoice.SYSTEM), chosenThemes)
     }
 
     /** Sans voix listée, la vitesse se choisit quand même, sans rien à écouter. */

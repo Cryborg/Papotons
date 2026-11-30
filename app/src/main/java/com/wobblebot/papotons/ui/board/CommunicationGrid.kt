@@ -48,6 +48,7 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppAvailability
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 import kotlinx.collections.immutable.ImmutableList
 
@@ -114,55 +115,58 @@ fun CommunicationGrid(
             up = stringResource(R.string.edit_move_up),
             down = stringResource(R.string.edit_move_down),
         )
-        CellGridBox(rowCount, columnCount, modifier.onSizeChanged { gridSize = it.toSize() }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(GRID_PADDING),
-                verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
-            ) {
-                for ((rowIndex, row) in grid.withIndex()) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
-                    ) {
-                        for ((columnIndex, cell) in row.withIndex()) {
-                            val slot = GridSlot(rowIndex, columnIndex)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            ) {
-                                when {
-                                    cell != null -> CellButton(
-                                        cell = cell,
-                                        isEditing = isEditing,
-                                        onClick = { onCellClick(cell) },
-                                        onLongClick = { onCellLongClick(cell) },
-                                        isLifted = drag.cell?.id == cell.id,
-                                        drag = if (isEditing) drag else null,
-                                        slot = slot,
-                                        geometry = geometry,
-                                        onCellMoved = onCellMoved,
-                                        moveActions = if (isEditing) {
-                                            remember(cell, slot, rowCount, columnCount, moveLabels, onCellMoved) {
-                                                moveActions(slot, rowCount, columnCount, moveLabels) { target -> onCellMoved(cell, target.row, target.column) }
-                                            }
-                                        } else {
-                                            emptyList()
-                                        },
-                                    )
-                                    isEditing -> AddSlot(rowIndex, columnIndex, onClick = { onEmptySlotClick(rowIndex, columnIndex) })
+        // The free slots and the drop ring of edition stay light too: they sit among the cells.
+        LightCellColors {
+            CellGridBox(rowCount, columnCount, modifier.onSizeChanged { gridSize = it.toSize() }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(GRID_PADDING),
+                    verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
+                ) {
+                    for ((rowIndex, row) in grid.withIndex()) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
+                        ) {
+                            for ((columnIndex, cell) in row.withIndex()) {
+                                val slot = GridSlot(rowIndex, columnIndex)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                ) {
+                                    when {
+                                        cell != null -> CellButton(
+                                            cell = cell,
+                                            isEditing = isEditing,
+                                            onClick = { onCellClick(cell) },
+                                            onLongClick = { onCellLongClick(cell) },
+                                            isLifted = drag.cell?.id == cell.id,
+                                            drag = if (isEditing) drag else null,
+                                            slot = slot,
+                                            geometry = geometry,
+                                            onCellMoved = onCellMoved,
+                                            moveActions = if (isEditing) {
+                                                remember(cell, slot, rowCount, columnCount, moveLabels, onCellMoved) {
+                                                    moveActions(slot, rowCount, columnCount, moveLabels) { target -> onCellMoved(cell, target.row, target.column) }
+                                                }
+                                            } else {
+                                                emptyList()
+                                            },
+                                        )
+                                        isEditing -> AddSlot(rowIndex, columnIndex, onClick = { onEmptySlotClick(rowIndex, columnIndex) })
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                val lifted = drag.cell
+                if (lifted != null) LiftedCell(lifted, geometry, drag, hoveredSlot)
             }
-            val lifted = drag.cell
-            if (lifted != null) LiftedCell(lifted, geometry, drag, hoveredSlot)
         }
     }
 }

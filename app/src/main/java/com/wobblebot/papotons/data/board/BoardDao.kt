@@ -147,6 +147,9 @@ abstract class BoardDao {
     @Query("UPDATE profiles SET speech_rate_percent = :percent WHERE id = :profileId")
     abstract suspend fun setSpeechRate(profileId: Long, percent: Int): Int
 
+    @Query("UPDATE profiles SET theme = :theme WHERE id = :profileId")
+    abstract suspend fun setTheme(profileId: Long, theme: String): Int
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     abstract suspend fun deleteProfileRow(profileId: Long): Int
 

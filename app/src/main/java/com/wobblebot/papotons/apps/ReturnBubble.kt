@@ -8,7 +8,7 @@ import android.view.View
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.ui.theme.PapotonsColorScheme
+import com.wobblebot.papotons.ui.theme.PapotonsLightColorScheme
 
 private const val RING_WIDTH_DP = 5f
 private const val FULL_TURN_DEGREES = 360f
@@ -21,9 +21,9 @@ private const val TOP_DEGREES = -90f
  */
 class ReturnBubble(context: Context) : View(context) {
     private val ringWidthPx = RING_WIDTH_DP * resources.displayMetrics.density
-    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PapotonsColorScheme.surface.toArgb() }
-    private val trackPaint = ringPaint(PapotonsColorScheme.surfaceVariant.toArgb())
-    private val remainingPaint = ringPaint(PapotonsColorScheme.primary.toArgb())
+    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PapotonsLightColorScheme.surface.toArgb() }
+    private val trackPaint = ringPaint(PapotonsLightColorScheme.surfaceVariant.toArgb())
+    private val remainingPaint = ringPaint(PapotonsLightColorScheme.primary.toArgb())
     private val ringBounds = RectF()
     private val icon = checkNotNull(ContextCompat.getDrawable(context, R.mipmap.ic_launcher_round)) { "Launcher icon missing" }
 

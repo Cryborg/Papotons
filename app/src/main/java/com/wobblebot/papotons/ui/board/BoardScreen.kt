@@ -425,6 +425,7 @@ private fun BoardSettingsDialog(
             onRename = profilesViewModel::onRename,
             onDelete = profilesViewModel::onDelete,
             onExitLockChanged = profilesViewModel::onExitLockChanged,
+            onThemeChosen = profilesViewModel::onThemeChosen,
         )
     }
     val voiceActions = remember(profilesViewModel, viewModel) {

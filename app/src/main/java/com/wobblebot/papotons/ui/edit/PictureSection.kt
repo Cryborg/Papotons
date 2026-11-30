@@ -4,9 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.CellPicture
 import com.wobblebot.papotons.ui.board.PhotoFailure
 import com.wobblebot.papotons.ui.board.Pictogram
+import com.wobblebot.papotons.ui.theme.LightCellColors
 
 private val PICTURE_PREVIEW_SIZE = 96.dp
 
@@ -81,14 +84,19 @@ private fun PicturePreview(state: CellEditorState, pictogramId: Long?, photoFile
     val photoPreview = stringResource(R.string.editor_preview_photo)
     val pictogramPreview = stringResource(R.string.editor_preview_pictogram)
     val chosen = state.chosenPictogram
-    if (photoFile != null) {
-        CellPicture(Picture.Photo(photoFile), Modifier.size(PICTURE_PREVIEW_SIZE).semantics { contentDescription = photoPreview })
-    } else if (pictogramId == null) {
+    if (photoFile == null && pictogramId == null) {
         Text(stringResource(R.string.editor_no_pictogram))
-    } else if (chosen != null && chosen.id == pictogramId) {
-        // Not stored on the device yet: show the search result's image.
-        Image(bitmap = chosen.image, contentDescription = pictogramPreview, modifier = Modifier.size(PICTURE_PREVIEW_SIZE))
-    } else {
-        Pictogram(pictogramId, Modifier.size(PICTURE_PREVIEW_SIZE).semantics { contentDescription = pictogramPreview })
+        return
+    }
+    // A picture on light, as in its cell: the black lines of a pictogram vanish on the dark editor.
+    LightCellColors {
+        Surface(modifier = Modifier.size(PICTURE_PREVIEW_SIZE), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+            when {
+                photoFile != null -> CellPicture(Picture.Photo(photoFile), Modifier.fillMaxSize().semantics { contentDescription = photoPreview })
+                // Not stored on the device yet: show the search result's image.
+                chosen != null && chosen.id == pictogramId -> Image(bitmap = chosen.image, contentDescription = pictogramPreview, modifier = Modifier.fillMaxSize())
+                pictogramId != null -> Pictogram(pictogramId, Modifier.fillMaxSize().semantics { contentDescription = pictogramPreview })
+            }
+        }
     }
 }

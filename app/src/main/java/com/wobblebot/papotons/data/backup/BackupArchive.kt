@@ -7,12 +7,13 @@ import com.wobblebot.papotons.data.board.withFirstScreens
 import com.wobblebot.papotons.data.photo.CELL_PHOTO_NAME
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
-import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
-import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
+import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 import org.json.JSONArray
 import org.json.JSONException
@@ -86,6 +87,7 @@ private const val KEY_START_BOARD_ID = "ext_papotons_start_board_id"
 private const val KEY_EXIT_LOCKED = "ext_papotons_exit_locked"
 private const val KEY_VOICE = "ext_papotons_voice"
 private const val KEY_SPEECH_RATE = "ext_papotons_speech_rate"
+private const val KEY_THEME = "ext_papotons_theme"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
@@ -275,6 +277,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
             JSONObject().put(KEY_ID, profile.id).put(KEY_NAME, profile.name).put(KEY_EXIT_LOCKED, profile.isExitLocked)
                 .apply { profile.voiceName?.let { put(KEY_VOICE, it) } }
                 .apply { SpeechRate.fromPercent(profile.speechRatePercent).takeIf { it != SpeechRate.NORMAL }?.let { put(KEY_SPEECH_RATE, it.percent) } }
+                .apply { ThemeChoice.fromStored(profile.theme).takeIf { it != ThemeChoice.LIGHT }?.let { put(KEY_THEME, it.storedValue) } }
         }))
     val all = linkedMapOf(MANIFEST_PATH to manifest.toString()) + entries
     // Ce que la restauration refuserait ne s'écrit pas : une sauvegarde de Papotons se restaure toujours.
@@ -322,6 +325,7 @@ fun readManifest(text: String): BackupManifest = parse {
             voiceName = storableVoiceName(profile.stringOrNull(KEY_VOICE)),
             // Jamais refusée : un réglage de confort ne rend pas une sauvegarde irrestaurable.
             speechRatePercent = SpeechRate.fromPercent(profile.opt(KEY_SPEECH_RATE) as? Int).percent,
+            theme = ThemeChoice.fromStored(profile.opt(KEY_THEME) as? String).storedValue,
         )
     })
 }

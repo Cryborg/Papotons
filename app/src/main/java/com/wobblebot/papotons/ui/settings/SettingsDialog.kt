@@ -1,8 +1,5 @@
 package com.wobblebot.papotons.ui.settings
 
-import android.os.Build
-import android.util.Log
-import android.view.Window
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,7 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,8 +47,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
@@ -61,15 +54,15 @@ import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.about.AboutDialog
-import com.wobblebot.papotons.ui.hideNavigationBar
+import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.update.UpdateReadyDialog
 import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-private const val TAG = "SettingsDialog"
 private val HEADER_MIN_HEIGHT = 64.dp
 private val HEADER_PADDING = 4.dp
 private val HEADER_TITLE_SPACING = 8.dp
@@ -143,23 +136,7 @@ fun SettingsDialog(
             windowTitle = title,
         ),
     ) {
-        // Les icônes des barres système, claires par défaut, disparaissent sur le fond clair. On les
-        // passe en sombre sur toutes les versions, après avoir rendu les barres transparentes là où la
-        // plateforme pourrait encore les peindre (avant Android 15) : jamais d'icônes sombres sur fond sombre.
-        val view = LocalView.current
-        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            if (dialogWindow == null) {
-                Log.w(TAG, "Settings window not found, system bar icons left as they are")
-            } else {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) makeSystemBarsTransparent(dialogWindow)
-                val controller = WindowCompat.getInsetsController(dialogWindow, view)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
-                // Fenêtre à part : le masquage de l'activité ne vaut pas pour elle.
-                hideNavigationBar(controller)
-            }
-        }
+        DialogSystemBars(hidesNavigationBar = true)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
             Column(modifier = Modifier.safeDrawingPadding()) {
                 val pageTitle = pageTitle(page, content)
@@ -191,6 +168,7 @@ fun SettingsDialog(
                             SettingsPage.Caregivers -> CaregiversPage(content.caregivers, caregiverActions)
                             SettingsPage.Screens -> ScreensPage(content.screens, content.screensState, content.newScreenSize, screenActions)
                             SettingsPage.Voice -> VoicePage(content.profiles, content.voices, voiceActions)
+                            SettingsPage.Theme -> ThemePage(content.profiles, profileActions.onThemeChosen)
                         }
                     }
                 }
@@ -217,6 +195,9 @@ private fun pageTitle(page: SettingsPage, content: SettingsContent): String = wh
     SettingsPage.Voice -> content.profiles.openProfileName()
         ?.let { stringResource(R.string.settings_voice_of, it) }
         ?: stringResource(R.string.settings_voice)
+    SettingsPage.Theme -> content.profiles.openProfileName()
+        ?.let { stringResource(R.string.settings_theme_of, it) }
+        ?: stringResource(R.string.settings_theme)
 }
 
 /** Fermer à l'accueil, revenir en sous-page ; le titre est le titre de la page. */
@@ -285,6 +266,14 @@ private fun ColumnScope.SettingsHome(
                 title = stringResource(R.string.settings_voice),
                 summary = voiceSummary(openProfile.voiceName, openProfile.speechRate, content.voices),
                 onClick = { onPageChosen(SettingsPage.Voice) },
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = R.drawable.ic_contrast,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_theme),
+                summary = stringResource(openProfile.theme.title),
+                onClick = { onPageChosen(SettingsPage.Theme) },
             )
             SettingsDivider()
             SettingsSwitchRow(
@@ -380,13 +369,6 @@ private fun UpdateRowContent(status: UpdateStatus, onStartUpdate: () -> Unit, on
     }
 }
 
-/** Avant Android 15 seulement : ensuite, la plateforme ignore ces couleurs (bord à bord imposé). */
-@Suppress("DEPRECATION")
-private fun makeSystemBarsTransparent(window: Window) {
-    window.statusBarColor = android.graphics.Color.TRANSPARENT
-    window.navigationBarColor = android.graphics.Color.TRANSPARENT
-}
-
 /**
  * En tête de l'accueil : sur quelles grilles on travaille, et le chemin pour en changer. Carte étroite
  * (zoom, police agrandie) : « Changer » passe sous le prénom, qui garderait sinon quelques lettres.
@@ -444,7 +426,7 @@ private fun SettingsDialogPreview() {
             screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS)),
             screensState = ScreensUiState(),
             newScreenSize = BoardSize.STANDARD,
-            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL)), openProfileId = 1),
+            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT)), openProfileId = 1),
             voices = persistentListOf(),
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),
             hasUnsavedChanges = true,
@@ -452,7 +434,7 @@ private fun SettingsDialogPreview() {
             updateStatus = UpdateStatus.ReadyToInstall,
             preferencesReset = PreferencesReset.None,
         ),
-        profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }),
+        profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }, onThemeChosen = { _, _ -> }),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
         screenActions = ScreenActions(onCreate = { _, _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
         voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }),

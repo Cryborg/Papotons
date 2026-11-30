@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.sentenceText
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import kotlinx.collections.immutable.ImmutableList
 
 private val SENTENCE_CONTENT_PADDING = 12.dp
@@ -69,41 +70,44 @@ fun MessageBar(
         horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            onClick = onSpeak,
-            enabled = hasWords,
-            modifier = Modifier
-                // At least one target wide, kept by the home and « ? » thresholds of `BoardTopBar`.
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
-                // TalkBack lit toute la phrase, puis annonce l'action « Dire la phrase ».
-                .semantics {
-                    contentDescription = sentence
-                    // `Surface(onClick)` ne donne aucun rôle : sans lui, TalkBack ne dit pas « bouton ».
-                    role = Role.Button
-                    // L'action porte elle-même la parole, sans dépendre de sa fusion avec le `clickable` de
-                    // la Surface : TalkBack et le contacteur disent la phrase (vérifié par le test instrumenté).
-                    onClick(label = speakLabel) {
-                        onSpeak()
-                        true
+        // The sentence holds pictograms: light, like the cells.
+        LightCellColors {
+            Surface(
+                onClick = onSpeak,
+                enabled = hasWords,
+                modifier = Modifier
+                    // At least one target wide, kept by the home and « ? » thresholds of `BoardTopBar`.
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
+                    // TalkBack lit toute la phrase, puis annonce l'action « Dire la phrase ».
+                    .semantics {
+                        contentDescription = sentence
+                        // `Surface(onClick)` ne donne aucun rôle : sans lui, TalkBack ne dit pas « bouton ».
+                        role = Role.Button
+                        // L'action porte elle-même la parole, sans dépendre de sa fusion avec le `clickable` de
+                        // la Surface : TalkBack et le contacteur disent la phrase (vérifié par le test instrumenté).
+                        onClick(label = speakLabel) {
+                            onSpeak()
+                            true
+                        }
+                    },
+                shape = BoardCardShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
+            ) {
+                if (hasWords) {
+                    SentenceWords(words, isCompact = barMetrics.isCompact)
+                } else {
+                    Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = SENTENCE_CONTENT_PADDING)) {
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                },
-            shape = BoardCardShape,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
-        ) {
-            if (hasWords) {
-                SentenceWords(words, isCompact = barMetrics.isCompact)
-            } else {
-                Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = SENTENCE_CONTENT_PADDING)) {
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
