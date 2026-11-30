@@ -20,6 +20,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.PREFERENCES_RESET
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.createPreferences
@@ -471,7 +472,9 @@ class BoardRepositoryTest {
     @Test
     fun `a corrupted preferences file is replaced and the marker set again`() = runTest {
         // 0xFF répété : varint sans fin, jamais un protobuf valide.
-        preferencesFile.writeBytes(ByteArray(64) { 0xFF.toByte() })
+        val corrupted = ByteArray(64) { 0xFF.toByte() }
+        preferencesFile.writeBytes(corrupted)
+        val copy = File(folder.root, "settings.preferences_pb.corrupted").apply { writeBytes(byteArrayOf(1)) }
         val dao = FakeBoardDao(boards = listOf(BoardEntity(id = HOME_BOARD_ID, name = "mine", rowCount = 1, columnCount = 1)))
         val repository = BoardRepository(dao, preferences, context)
 
@@ -479,6 +482,10 @@ class BoardRepositoryTest {
 
         assertEquals(true, preferences.data.first()[CORE_VOCABULARY_SEEDED])
         assertFalse(repository.observeLostBoards().first())
+        assertEquals(true, preferences.data.first()[PREFERENCES_RESET])
+        // Only one copy, the latest: the older one is replaced.
+        assertTrue(copy.readBytes().contentEquals(corrupted))
+        assertFalse(preferencesFile.readBytes().contentEquals(corrupted))
     }
 
     @Test

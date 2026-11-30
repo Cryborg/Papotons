@@ -55,6 +55,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
@@ -93,6 +94,7 @@ data class SettingsContent(
     /** L'appli est épinglée en ce moment (l'option cochée ne fait que le demander). */
     val isAppPinned: Boolean,
     val updateStatus: UpdateStatus,
+    val preferencesReset: PreferencesReset,
 )
 
 /**
@@ -114,6 +116,7 @@ fun SettingsDialog(
     onBackup: () -> Unit,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
+    onAcknowledgePreferencesReset: (PreferencesReset) -> Unit,
     onClose: () -> Unit,
 ) {
     var isAboutOpen by remember { mutableStateOf(false) }
@@ -177,6 +180,7 @@ fun SettingsDialog(
                                 onStartUpdate = onStartUpdate,
                                 onInstallUpdate = { isUpdateConfirmOpen = true },
                                 onAbout = { isAboutOpen = true },
+                                onAcknowledgePreferencesReset = onAcknowledgePreferencesReset,
                             )
                             SettingsPage.Profiles -> ProfilesPage(content.profiles, profileActions)
                             SettingsPage.Caregivers -> CaregiversPage(content.caregivers, caregiverActions)
@@ -246,7 +250,9 @@ private fun ColumnScope.SettingsHome(
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onAbout: () -> Unit,
+    onAcknowledgePreferencesReset: (PreferencesReset) -> Unit,
 ) {
+    PreferencesResetCard(content.preferencesReset, onAcknowledgePreferencesReset)
     val openProfile = content.profiles.openProfile()
     val openName = openProfile?.name
     if (openName != null) OpenProfileCard(openName, onChange = { onPageChosen(SettingsPage.Profiles) })
@@ -426,6 +432,7 @@ private fun SettingsDialogPreview() {
             hasUnsavedChanges = true,
             isAppPinned = false,
             updateStatus = UpdateStatus.ReadyToInstall,
+            preferencesReset = PreferencesReset.None,
         ),
         profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
@@ -435,6 +442,7 @@ private fun SettingsDialogPreview() {
         onBackup = {},
         onStartUpdate = {},
         onInstallUpdate = {},
+        onAcknowledgePreferencesReset = {},
         onClose = {},
     )
 }
