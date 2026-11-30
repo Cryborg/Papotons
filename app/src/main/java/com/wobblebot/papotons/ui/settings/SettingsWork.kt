@@ -27,7 +27,10 @@ class SettingsWork<F : Any>(private val scope: CoroutineScope, private val tag: 
         lastFailure.value = null
     }
 
-    fun run(onFailure: F, targetId: Long?, action: suspend () -> Unit) {
+    fun run(onFailure: F, targetId: Long?, action: suspend () -> Unit) = run({ onFailure }, targetId, action)
+
+    /** [failureOf] nomme l'échec à afficher selon l'exception ; il ne change pas ce qui est attrapé. */
+    fun run(failureOf: (Exception) -> F, targetId: Long?, action: suspend () -> Unit) {
         if (working.value) return
         working.value = true
         lastFailure.value = null
@@ -38,23 +41,23 @@ class SettingsWork<F : Any>(private val scope: CoroutineScope, private val tag: 
                 // Une IllegalStateException elle aussi : la page qui part n'est pas un échec.
                 throw exception
             } catch (exception: IOException) {
-                report(onFailure, targetId, exception)
+                report(failureOf(exception), targetId, exception)
             } catch (exception: SQLiteException) {
-                report(onFailure, targetId, exception)
+                report(failureOf(exception), targetId, exception)
             } catch (exception: IllegalStateException) {
                 // Base fermée, utilisateur ouvert pas encore connu : un message, pas un plantage.
-                report(onFailure, targetId, exception)
+                report(failureOf(exception), targetId, exception)
             } catch (exception: IllegalArgumentException) {
                 // Nom refusé par le dépôt (la modale aurait dû l'empêcher).
-                report(onFailure, targetId, exception)
+                report(failureOf(exception), targetId, exception)
             } finally {
                 working.value = false
             }
         }
     }
 
-    private fun report(onFailure: F, targetId: Long?, exception: Exception) {
-        Log.e(tag, "Settings action failed ($onFailure, target $targetId)", exception)
-        lastFailure.value = onFailure
+    private fun report(failure: F, targetId: Long?, exception: Exception) {
+        Log.e(tag, "Settings action failed ($failure, target $targetId)", exception)
+        lastFailure.value = failure
     }
 }
