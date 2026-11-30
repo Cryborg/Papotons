@@ -97,7 +97,7 @@ class BoardProfilesTest {
         repository.switchProfile(anna)
         repository.ensureHomeBoard()
 
-        val annaHouse = repository.createScreen("Maison", BoardSize.MEDIUM)
+        val annaHouse = repository.createScreen("Maison", BoardSize.MEDIUM, withCoreVocabulary = true)
         repository.moveScreen(annaHouse, -1)
 
         assertEquals(anna, dao.boards.value.single { it.id == annaHouse }.profileId)
@@ -243,7 +243,7 @@ class BoardProfilesTest {
         val repository = freshRepository(dao)
         val anna = repository.createProfile("Anna")
         repository.switchProfile(anna)
-        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
+        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val annaHome = dao.homeOf(anna)
         repository.addWord(annaHome, 6, 7, CellContent("porte", null, null, null, null))
         val door = dao.cells.value.single { it.label == "porte" }

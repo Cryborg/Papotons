@@ -200,9 +200,10 @@ abstract class BoardDao {
     }
 
     /**
-     * Un nouvel écran de [profileId] : [seed] (le sous-arbre d'un accueil de taille, ids de
-     * `CoreVocabulary`) copié à neuf, racine nommée [name], rangée après le dernier écran. Jamais
-     * au-delà de [MAX_SCREENS] écrans ni de [MAX_BOARDS] grilles. Rend l'id de l'écran.
+     * Un nouvel écran de [profileId] : [seed] (le sous-arbre d'un accueil de taille, ou cet accueil
+     * seul et sans case, ids de `CoreVocabulary`) copié à neuf, racine nommée [name], rangée après le
+     * dernier écran. Jamais au-delà de [MAX_SCREENS] écrans ni de [MAX_BOARDS] grilles. Rend l'id de
+     * l'écran.
      */
     @Transaction
     open suspend fun insertScreen(profileId: Long, name: String, seed: VocabularySeed, rootCoreBoardId: Long): Long {

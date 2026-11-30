@@ -76,7 +76,7 @@ class ScreensViewModelTest {
     @Test
     fun `deleting a screen deletes its photos, and only those`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
-        val house = repository.createScreen("Maison", BoardSize.MEDIUM)
+        val house = repository.createScreen("Maison", BoardSize.MEDIUM, withCoreVocabulary = true)
         addPhotoWord(house, HOUSE_PHOTO)
         addPhotoWord(HOME_BOARD_ID, HOME_PHOTO)
         val viewModel = viewModel()
@@ -94,14 +94,27 @@ class ScreensViewModelTest {
         val viewModel = viewModel()
         dao.insertFailure = SQLiteException("disk full")
 
-        viewModel.onCreate("Maison", BoardSize.LARGE_CELLS)
+        viewModel.onCreate("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
 
         assertEquals(ScreenFailure.NotCreated, viewModel.uiState.value.failure)
         assertFalse(viewModel.uiState.value.isWorking)
         dao.insertFailure = null
-        viewModel.onCreate("Maison", BoardSize.LARGE_CELLS)
+        viewModel.onCreate("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         assertNull(viewModel.uiState.value.failure)
         assertEquals(2, screenIds().size)
+    }
+
+    @Test
+    fun `a screen gets the core vocabulary only when the adult asks for it`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val viewModel = viewModel()
+
+        viewModel.onCreate("Vide", BoardSize.MEDIUM, withCoreVocabulary = false)
+        viewModel.onCreate("Rempli", BoardSize.MEDIUM, withCoreVocabulary = true)
+
+        val (empty, filled) = screenIds().drop(1).map { id -> dao.cells.value.count { it.boardId == id } }
+        assertEquals(0, empty)
+        assertTrue("$filled cells", filled > 0)
     }
 
     @Test
@@ -118,7 +131,7 @@ class ScreensViewModelTest {
     @Test
     fun `deleting a screen a folder still opens says to remove that folder`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         dao.insertCell(CellEntity(boardId = HOME_BOARD_ID, row = 6, column = 7, label = "door", linkedBoardId = house, pictogramId = null, category = null))
         val viewModel = viewModel()
 
@@ -131,10 +144,10 @@ class ScreensViewModelTest {
     @Test
     fun `a screen beyond the limit is refused as one too many`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
-        repeat(MAX_SCREENS - 1) { repository.createScreen("Écran $it", BoardSize.LARGE_CELLS) }
+        repeat(MAX_SCREENS - 1) { repository.createScreen("Écran $it", BoardSize.LARGE_CELLS, withCoreVocabulary = true) }
         val viewModel = viewModel()
 
-        viewModel.onCreate("De trop", BoardSize.LARGE_CELLS)
+        viewModel.onCreate("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
 
         assertEquals(ScreenFailure.TooMany, viewModel.uiState.value.failure)
         assertEquals(MAX_SCREENS, screenIds().size)
@@ -144,7 +157,7 @@ class ScreensViewModelTest {
     @Test
     fun `a second move while the first is written is ignored`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val viewModel = viewModel()
         val slowWrite = CompletableDeferred<Unit>()
         dao.screenPositionGate = slowWrite

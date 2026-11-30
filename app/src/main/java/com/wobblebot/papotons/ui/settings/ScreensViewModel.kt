@@ -45,7 +45,9 @@ class ScreensViewModel @Inject constructor(
         work.clearFailure()
     }
 
-    fun onCreate(name: String, size: BoardSize) = work.run(::creationFailure, targetId = null) { repository.createScreen(name, size) }
+    fun onCreate(name: String, size: BoardSize, withCoreVocabulary: Boolean) = work.run(::creationFailure, targetId = null) {
+        repository.createScreen(name, size, withCoreVocabulary)
+    }
 
     fun onRename(screenId: Long, name: String) = work.run(ScreenFailure.NotRenamed, screenId) { repository.renameScreen(screenId, name) }
 

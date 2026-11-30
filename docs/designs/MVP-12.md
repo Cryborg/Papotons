@@ -72,7 +72,7 @@ Le mécanisme qui rend vraie la règle « on ajoute » de l'invariant 3 : un mot
 ### Stockage
 
 - Colonne `vocabulary_version` sur `boards`, ajoutée par migration (défaut 0) ; sans valeur par défaut dans `BoardEntity`, pour qu'un chemin d'écriture qui l'oublie ne compile pas ; `null` pour une grille de l'adulte.
-- **Une seule fonction pose la version courante** sur une copie : la graine du premier lancement (`seedIfEmpty`), un nouvel utilisateur, un nouvel écran, un dossier copié par la mise à niveau. Les copies prennent des ids d'au moins 1000 (`nextUserBoardId`), comme aujourd'hui.
+- **Une seule fonction pose la version courante** sur une copie : la graine du premier lancement (`seedIfEmpty`), un nouvel utilisateur, un nouvel écran avec le vocabulaire de base, un dossier copié par la mise à niveau. Un écran créé vide (`docs/designs/ECRAN-VIDE.md`) n'est pas une copie : il garde le `core_board_id` de l'accueil de sa taille (pour sa taille), mais prend la version `null`, sinon un mot ajouté au vocabulaire tomberait dans les cases libres d'un écran que l'adulte a composé lui-même. Les copies prennent des ids d'au moins 1000 (`nextUserBoardId`), comme aujourd'hui.
 - Sauvegarde : `ext_papotons_vocabulary_version` par grille, format du `.obz` monté à 4 (un build plus ancien refuse alors le fichier au lieu d'en perdre la version). Une valeur négative ou illisible vaut 0 ; une valeur au-delà de la version courante (sauvegarde d'une version plus récente de l'appli) est gardée telle quelle et ne déclenche rien.
 - Récupération d'une copie abîmée : `RECOVERABLE_SCHEMAS` s'étend au nouveau schéma et relit la colonne, avec le même repli.
 

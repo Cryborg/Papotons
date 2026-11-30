@@ -34,7 +34,7 @@ import kotlinx.collections.immutable.ImmutableList
 /** Les actions sur les écrans, regroupées pour la signature des Réglages. */
 @Immutable
 data class ScreenActions(
-    val onCreate: (String, BoardSize) -> Unit,
+    val onCreate: (name: String, size: BoardSize, withCoreVocabulary: Boolean) -> Unit,
     val onRename: (Long, String) -> Unit,
     val onDelete: (Long) -> Unit,
     val onMove: (screenId: Long, offset: Int) -> Unit,
@@ -92,9 +92,9 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
     if (editedScreenId == NEW_SCREEN) {
         ScreenDialog(
             target = ScreenDialogTarget.New(newScreenSize),
-            onSave = { name, size ->
+            onSave = { name, size, withCoreVocabulary ->
                 close()
-                actions.onCreate(name, size)
+                actions.onCreate(name, size, withCoreVocabulary)
             },
             onDelete = close,
             onClose = close,
@@ -105,7 +105,7 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
             key(screen.id) {
                 ScreenDialog(
                     target = ScreenDialogTarget.Existing(screen.name, canDelete = screens.size > 1),
-                    onSave = { name, _ ->
+                    onSave = { name, _, _ ->
                         close()
                         if (name != screen.name) actions.onRename(screen.id, name)
                     },
