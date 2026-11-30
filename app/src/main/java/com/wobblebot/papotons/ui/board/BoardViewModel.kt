@@ -627,6 +627,15 @@ class BoardViewModel @Inject constructor(
         speaker.preview(text, voiceName)
     }
 
+    /**
+     * « Écouter » dans l'éditeur : [spoken] dit comme le dira la case (voix et réglages de l'utilisateur
+     * ouvert, relance d'un moteur en panne), sans entrer dans la phrase de l'enfant.
+     */
+    fun onEditorListen(spoken: String) {
+        speaker.speak(spoken, interrupt = true)
+        mediaVolume.refresh()
+    }
+
     /** Monte le son à un niveau audible ; s'il reste coupé, la modale pour l'adulte s'ouvre. */
     fun onMutedAlertClick() {
         if (!mediaVolume.raise()) isVolumeLockedDialogOpen.value = true
