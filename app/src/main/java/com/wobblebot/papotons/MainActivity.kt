@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -106,13 +108,16 @@ private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: (
     val boardState by boardViewModel.uiState.collectAsStateWithLifecycle()
 
     Box {
-        BoardRoute(
-            viewModel = boardViewModel,
-            state = boardState,
-            updateStatus = updateStatus,
-            onStartUpdate = onStartUpdate,
-            onInstallUpdate = inAppUpdateManager::completeUpdate,
-        )
+        // The splash only blocks touch: TalkBack and switch access would still reach, and speak, hidden cells.
+        Box(modifier = if (isSplashFinished) Modifier else Modifier.clearAndSetSemantics {}) {
+            BoardRoute(
+                viewModel = boardViewModel,
+                state = boardState,
+                updateStatus = updateStatus,
+                onStartUpdate = onStartUpdate,
+                onInstallUpdate = inAppUpdateManager::completeUpdate,
+            )
+        }
         // Dernier enfant de la Box : dessiné au-dessus, il reçoit les taps en premier.
         if (!isSplashFinished) {
             StudioSplashScreen(onFinished = { isSplashFinished = true })
