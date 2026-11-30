@@ -1,5 +1,7 @@
 package com.wobblebot.papotons.ui.board
 
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
@@ -15,6 +17,7 @@ import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
@@ -789,7 +792,7 @@ class BoardViewModelTest {
         viewModel.onStartEditing()
 
         viewModel.onEmptySlotClick(1, 2)
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)
 
         val folder = dao.boards.value.single { it.name == "Animaux" }
         assertEquals(BoardSize.LARGE_CELLS.folderRowCount to BoardSize.LARGE_CELLS.folderColumnCount, folder.rowCount to folder.columnCount)
@@ -814,7 +817,7 @@ class BoardViewModelTest {
         assertEquals(listOf(2L, 3L), choices.map { it.boardId })
         assertTrue(choices.all { it.isOtherSize })
         viewModel.onFolderChosen(choices.first())
-        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("second", null, null, null, null, null), asFolder = true)
 
         assertNull(viewModel.state().editor)
         assertEquals(2L, viewModel.state().board?.grid?.get(0)?.get(0)?.linkedBoardId)
@@ -830,7 +833,7 @@ class BoardViewModelTest {
         viewModel.onFolderChosen(existing)
 
         viewModel.onFolderChosen(null)
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, null), asFolder = true)
 
         val linked = checkNotNull(viewModel.state().board?.grid?.get(0)?.get(0)?.linkedBoardId)
         assertEquals("Animaux", dao.boards.value.single { it.id == linked }.name)
@@ -846,7 +849,7 @@ class BoardViewModelTest {
         val boardCount = dao.boards.value.size
 
         assertTrue(checkNotNull(viewModel.state().editor).folderChoices.isEmpty())
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, null), asFolder = true)
 
         assertNull(viewModel.state().editor)
         assertEquals(boardCount + 1, dao.boards.value.size)
@@ -884,7 +887,7 @@ class BoardViewModelTest {
         viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
         dao.boards.value = dao.boards.value.map { if (it.id == 2L) it.copy(screenPosition = 2) else it }
 
-        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("second", null, null, null, null, null), asFolder = true)
 
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
     }
@@ -896,11 +899,14 @@ class BoardViewModelTest {
         viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
         viewModel.onStartEditing()
         viewModel.tap("food")
+        viewModel.onEditFolder()
         assertFalse(checkNotNull(viewModel.state().editor).isSharedFolder)
         viewModel.onEditorClose()
+        viewModel.onBack()
 
         dao.cells.value += CellEntity(id = 30, boardId = 2, row = 0, column = 1, label = "food", linkedBoardId = 14, pictogramId = null, category = null)
         viewModel.tap("food")
+        viewModel.onEditFolder()
 
         assertTrue(checkNotNull(viewModel.state().editor).isSharedFolder)
     }
@@ -910,12 +916,13 @@ class BoardViewModelTest {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = editorInLargeFood(dao)
         viewModel.onFolderChosen(checkNotNull(viewModel.state().editor).folderChoices.first())
-        viewModel.onEditorSave(CellContent("second", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("second", null, null, null, null, null), asFolder = true)
         dao.folderChoicesGate = CompletableDeferred()
         viewModel.onEmptySlotClick(0, 1)
         viewModel.onEditorClose()
 
         viewModel.tap("second")
+        viewModel.onEditFolder()
         checkNotNull(dao.folderChoicesGate).complete(Unit)
         advanceUntilIdle()
 
@@ -928,7 +935,7 @@ class BoardViewModelTest {
         dao.folderChoicesGate = CompletableDeferred()
         val viewModel = editorInLargeFood(dao)
         dao.insertGate = CompletableDeferred()
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, null), asFolder = false)
 
         checkNotNull(dao.folderChoicesGate).complete(Unit)
         checkNotNull(dao.insertGate).complete(Unit)
@@ -1113,6 +1120,81 @@ class BoardViewModelTest {
         assertFalse(second.state().isSettingsOpen)
     }
 
+    /** Une grille d'une ligne : une case Appli en catégorie Verbe (« ai » a des formes), un mot. */
+    private fun appBoardDao() = FakeBoardDao(
+        listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 1, columnCount = 2)),
+        listOf(
+            CellEntity(id = 1, boardId = HOME_BOARD_ID, row = 0, column = 0, label = "ai", linkedBoardId = null, pictogramId = null, category = "VERB", appPackage = "com.example.game", appMinutes = 15),
+            CellEntity(id = 2, boardId = HOME_BOARD_ID, row = 0, column = 1, label = "je", linkedBoardId = null, pictogramId = null, category = null),
+        ),
+    )
+
+    @Test
+    fun `an app cell never speaks, never enters the sentence, and shows no verb forms`() = runTest(dispatcher) {
+        val viewModel = startViewModel(appBoardDao())
+
+        viewModel.tap("ai")
+        viewModel.onCellLongClick(viewModel.cell("ai"))
+
+        assertEquals(emptyList<String>(), speaker.spoken)
+        assertEquals(emptyList<String>(), viewModel.messageTexts())
+        assertNull(viewModel.state().verbForms)
+    }
+
+    @Test
+    fun `an available app cell launches, unless a session already runs or the app is unavailable`() = runTest(dispatcher) {
+        val viewModel = startViewModel(appBoardDao())
+        val app = viewModel.cell("ai")
+
+        assertEquals(AppTap.Launch, viewModel.onAppCellClick(app, AppAvailability.Available, isSessionRunning = false))
+        assertEquals(AppTap.Ignore, viewModel.onAppCellClick(app, AppAvailability.Available, isSessionRunning = true))
+        assertEquals(AppTap.Ignore, viewModel.onAppCellClick(app, AppAvailability.NotInstalled, isSessionRunning = false))
+        assertNull(viewModel.state().editor)
+    }
+
+    @Test
+    fun `while editing an app cell opens the editor, even when unavailable`() = runTest(dispatcher) {
+        val viewModel = startViewModel(appBoardDao())
+        viewModel.onStartEditing()
+
+        val tap = viewModel.onAppCellClick(viewModel.cell("ai"), AppAvailability.NotInstalled, isSessionRunning = false)
+
+        assertEquals(AppTap.OpenEditor, tap)
+        assertEquals("ai", (viewModel.state().editor?.target as? EditTarget.ExistingCell)?.cell?.label)
+    }
+
+    @Test
+    fun `a new app cell is written with its app and time`() = runTest(dispatcher) {
+        val (viewModel, dao) = editingEmptyHome()
+
+        viewModel.onEditorSave(CellContent("Jeu", null, null, null, null, app = AppLink("com.example.game", 30)), asFolder = false)
+
+        val written = dao.cells.value.single()
+        assertEquals("com.example.game", written.appPackage)
+        assertEquals(30, written.appMinutes)
+        assertEquals(AppLink("com.example.game", 30), viewModel.cell("Jeu").app)
+    }
+
+    @Test
+    fun `coming back late from the overlay permission page ends the edit, in time keeps it`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onStartEditing()
+        viewModel.onOverlayPermissionRequested()
+        assertTrue(viewModel.isAwaitingOverlayPermission)
+        nowMs += PHOTO_REQUEST_TIMEOUT_MS
+
+        viewModel.onReturnToForeground()
+
+        assertFalse(viewModel.isAwaitingOverlayPermission)
+        assertTrue(viewModel.state().isEditing)
+
+        viewModel.onOverlayPermissionRequested()
+        nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
+        viewModel.onReturnToForeground()
+
+        assertFalse(viewModel.state().isEditing)
+    }
+
     @Test
     fun `while editing a word opens the editor, a folder opens, nothing speaks`() = runTest(dispatcher) {
         val viewModel = startViewModel()
@@ -1139,7 +1221,7 @@ class BoardViewModelTest {
 
         viewModel.onStartEditing()
         viewModel.onEmptySlotClick(1, 2)
-        viewModel.onEditorSave(CellContent("eau", null, WordCategory.NOUN, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("eau", null, WordCategory.NOUN, null, null, app = null), asFolder = false)
 
         assertNull(viewModel.state().editor)
         val word = viewModel.state().board?.grid?.get(1)?.get(2)
@@ -1147,7 +1229,7 @@ class BoardViewModelTest {
         assertNull(word?.linkedBoardId)
 
         viewModel.onEmptySlotClick(0, 0)
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)
         val folder = checkNotNull(viewModel.state().board?.grid?.get(0)?.get(0))
         assertEquals("Animaux", dao.boards.value.single { it.id == folder.linkedBoardId }.name)
     }
@@ -1160,8 +1242,8 @@ class BoardViewModelTest {
         viewModel.onEmptySlotClick(0, 0)
         dao.insertGate = CompletableDeferred()
 
-        viewModel.onEditorSave(CellContent("eau", null, null, null, null), asFolder = false)
-        viewModel.onEditorSave(CellContent("eau", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("eau", null, null, null, null, app = null), asFolder = false)
+        viewModel.onEditorSave(CellContent("eau", null, null, null, null, app = null), asFolder = false)
         // Fermer pendant l'écriture ne la perd pas de vue.
         viewModel.onEditorClose()
         assertTrue(viewModel.state().editor?.isWriting == true)
@@ -1178,7 +1260,7 @@ class BoardViewModelTest {
         viewModel.onStartEditing()
         viewModel.tap("veux")
         // Une case existante garde son type, quoi que dise asFolder.
-        viewModel.onEditorSave(CellContent("voudrais", null, WordCategory.VERB, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("voudrais", null, WordCategory.VERB, null, null, app = null), asFolder = true)
         assertEquals("voudrais", viewModel.state().board?.grid?.get(0)?.get(1)?.label)
         assertNull(viewModel.state().board?.grid?.get(0)?.get(1)?.linkedBoardId)
 
@@ -1202,7 +1284,7 @@ class BoardViewModelTest {
         viewModel.tap("veux")
         dao.cells.value = dao.cells.value.filterNot { it.label == "veux" }
 
-        viewModel.onEditorSave(CellContent("voudrais", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("voudrais", null, null, null, null, app = null), asFolder = false)
 
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
     }
@@ -1213,7 +1295,7 @@ class BoardViewModelTest {
         viewModel.onStartEditing()
         // (1, 1) est déjà pris (« lost ») : un « + » affiché avant que la grille ne soit relue.
         viewModel.onEmptySlotClick(1, 1)
-        viewModel.onEditorSave(CellContent("y", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("y", null, null, null, null, app = null), asFolder = false)
 
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
         assertEquals("lost", viewModel.state().board?.grid?.get(1)?.get(1)?.label)
@@ -1227,7 +1309,7 @@ class BoardViewModelTest {
         viewModel.onStartEditing()
         dao.insertGate = CompletableDeferred()
         viewModel.onEmptySlotClick(0, 0)
-        viewModel.onEditorSave(CellContent("lent", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("lent", null, null, null, null, app = null), asFolder = false)
 
         viewModel.onStopEditing()
         viewModel.onStartEditing()
@@ -1287,7 +1369,7 @@ class BoardViewModelTest {
         val target = viewModel.state().editor?.target as EditTarget.ExistingCell
         assertEquals(HOME_BOARD_ID, target.boardId)
         assertEquals(3L, target.cell.id)
-        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, null), asFolder = true)
         assertEquals(2L, viewModel.state().board?.id)
         assertEquals("Animaux", viewModel.state().board?.name)
     }
@@ -1357,7 +1439,7 @@ class BoardViewModelTest {
         viewModel.onStartEditing()
         viewModel.onEmptySlotClick(0, 0)
 
-        viewModel.onEditorSave(CellContent("eau", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("eau", null, null, null, null, app = null), asFolder = false)
 
         assertEquals(EditFailure.Storage, viewModel.state().editor?.failure)
         assertFalse(viewModel.state().editor?.isWriting == true)
@@ -1385,7 +1467,7 @@ class BoardViewModelTest {
         assertEquals(20L, viewModel.state().editor?.chosenPictogram?.id)
         assertTrue(pictogramStore.stored.isEmpty())
 
-        viewModel.onEditorSave(CellContent("poire", 20, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("poire", 20, null, null, null, app = null), asFolder = false)
 
         assertEquals(setOf(20L), pictogramStore.stored.keys)
         assertEquals(20L, dao.cells.value.single().pictogramId)
@@ -1402,7 +1484,7 @@ class BoardViewModelTest {
         viewModel.onSearchPick(10)
         pictogramStore.canStore = false
 
-        viewModel.onEditorSave(CellContent("pomme", 10, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("pomme", 10, null, null, null, app = null), asFolder = false)
 
         assertEquals(EditFailure.Storage, viewModel.state().editor?.failure)
         assertEquals(emptyList<CellEntity>(), dao.cells.value)
@@ -1410,7 +1492,7 @@ class BoardViewModelTest {
 
         // L'adulte réessaie une fois la place libérée : le choix n'a pas été perdu.
         pictogramStore.canStore = true
-        viewModel.onEditorSave(CellContent("pomme", 10, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("pomme", 10, null, null, null, app = null), asFolder = false)
         assertEquals(setOf(10L), pictogramStore.stored.keys)
         assertEquals(10L, dao.cells.value.single().pictogramId)
     }
@@ -1462,7 +1544,7 @@ class BoardViewModelTest {
         viewModel.onSearchPick(20)
 
         // L'adulte retire le picto et enregistre sans : rien n'est gardé.
-        viewModel.onEditorSave(CellContent("poire", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("poire", null, null, null, null, app = null), asFolder = false)
         assertTrue(pictogramStore.stored.isEmpty())
         assertNull(dao.cells.value.single().pictogramId)
 
@@ -1473,7 +1555,7 @@ class BoardViewModelTest {
         viewModel.onSearchPick(10)
         viewModel.onEditorClose()
         viewModel.onEmptySlotClick(0, 2)
-        viewModel.onEditorSave(CellContent("autre", 10, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("autre", 10, null, null, null, app = null), asFolder = false)
         assertTrue(pictogramStore.stored.isEmpty())
     }
 
@@ -1551,7 +1633,7 @@ class BoardViewModelTest {
         viewModel.onChosenPictogramRemoved()
 
         assertNull(viewModel.state().editor?.chosenPictogram)
-        viewModel.onEditorSave(CellContent("poire", 20, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("poire", 20, null, null, null, app = null), asFolder = false)
         assertTrue(pictogramStore.stored.isEmpty())
     }
 
@@ -1563,7 +1645,7 @@ class BoardViewModelTest {
         viewModel.onSearchPick(20)
         pictogramStore.storeGate = CompletableDeferred()
 
-        viewModel.onEditorSave(CellContent("poire", 20, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("poire", 20, null, null, null, app = null), asFolder = false)
         viewModel.onChosenPictogramRemoved()
         checkNotNull(pictogramStore.storeGate).complete(Unit)
 
@@ -1594,7 +1676,7 @@ class BoardViewModelTest {
         assertFalse(viewModel.isAwaitingPhoto)
         assertEquals("photo1.jpg", viewModel.state().editor?.chosenPhoto)
 
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", "Mamie Jeanne"), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", "Mamie Jeanne", app = null), asFolder = false)
 
         assertEquals(setOf("photo1.jpg"), photos.committed)
         assertEquals(emptyList<String>(), photos.deleted)
@@ -1627,9 +1709,9 @@ class BoardViewModelTest {
         viewModel.onGalleryRequested()
         viewModel.onPhotoResult(gallery)
 
-        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null, app = null), asFolder = false)
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
-        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         assertEquals(setOf("photo1.jpg"), photos.committed)
         viewModel.onEditorClose()
@@ -1649,7 +1731,7 @@ class BoardViewModelTest {
         val viewModel = startViewModel(dao)
         viewModel.onStartEditing()
         viewModel.tap("Mamie")
-        viewModel.onEditorSave(CellContent("Mamie", 7, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", 7, null, null, null, app = null), asFolder = false)
         assertEquals(listOf("old.jpg"), photos.deleted)
 
         viewModel.tap("Papi")
@@ -1706,7 +1788,7 @@ class BoardViewModelTest {
         viewModel.onPhotoResult(gallery)
         assertTrue(viewModel.state().editor?.isImportingPhoto == true)
         // « Enregistrer » attend la fin de l'import.
-        viewModel.onEditorSave(CellContent("x", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", null, null, null, null, app = null), asFolder = false)
         assertFalse(viewModel.state().editor?.isWriting == true)
 
         assertTrue(dao.cells.value.isEmpty())
@@ -1747,7 +1829,7 @@ class BoardViewModelTest {
     fun `a cell keeping its photo never loses it, saved or not`() = runTest(dispatcher) {
         val (viewModel, dao) = editingCellWithPhoto()
 
-        viewModel.onEditorSave(CellContent("Mamou", null, null, "old.jpg", "Mamie Jeanne"), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamou", null, null, "old.jpg", "Mamie Jeanne", app = null), asFolder = false)
 
         assertTrue(photos.deleted.isEmpty())
         assertEquals("old.jpg", dao.cells.value.single().photoFile)
@@ -1755,7 +1837,7 @@ class BoardViewModelTest {
         // Une écriture qui échoue n'efface pas non plus l'ancienne photo.
         viewModel.tap("Mamou")
         dao.cells.value = emptyList()
-        viewModel.onEditorSave(CellContent("Mamie", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, null, null, app = null), asFolder = false)
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
         assertTrue(photos.deleted.isEmpty())
     }
@@ -1766,7 +1848,7 @@ class BoardViewModelTest {
         viewModel.onGalleryRequested()
         viewModel.onPhotoResult(gallery)
         photos.commitGate = CompletableDeferred()
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         viewModel.onStopEditing()
         checkNotNull(photos.commitGate).complete(Unit)
@@ -1782,7 +1864,7 @@ class BoardViewModelTest {
         viewModel.onPhotoResult(gallery)
         photos.canCommit = false
 
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         assertEquals(EditFailure.Storage, viewModel.state().editor?.failure)
         assertTrue(dao.cells.value.isEmpty())
@@ -1807,7 +1889,7 @@ class BoardViewModelTest {
         assertNull(viewModel.state().editor?.chosenPhoto)
         assertEquals(listOf("photo1.jpg"), photos.deleted)
 
-        viewModel.onEditorSave(CellContent("x", 10, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", 10, null, null, null, app = null), asFolder = false)
         assertEquals(setOf(10L), pictogramStore.stored.keys)
     }
 
@@ -1882,7 +1964,7 @@ class BoardViewModelTest {
 
         assertFalse(viewModel.state().editor?.isImportingPhoto == true)
         assertEquals(listOf("photo1.jpg"), photos.deleted)
-        viewModel.onEditorSave(CellContent("eau", null, null, null, null), asFolder = false)
+        viewModel.onEditorSave(CellContent("eau", null, null, null, null, app = null), asFolder = false)
         assertEquals("eau", dao.cells.value.single().label)
     }
 
@@ -1895,7 +1977,7 @@ class BoardViewModelTest {
         viewModel.onGalleryRequested()
         viewModel.onPhotoResult(gallery)
         photos.commitGate = CompletableDeferred()
-        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         viewModel.onStopEditing()
         checkNotNull(photos.commitGate).complete(Unit)
@@ -1909,7 +1991,7 @@ class BoardViewModelTest {
         viewModel.onGalleryRequested()
         viewModel.onPhotoResult(gallery)
 
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         assertEquals(setOf("photo1.jpg"), photos.committed)
         assertEquals(listOf("old.jpg"), photos.deleted)
@@ -1926,7 +2008,7 @@ class BoardViewModelTest {
         viewModel.onPhotoResult(gallery)
         val gateOfA = CompletableDeferred<Unit>()
         photos.commitGate = gateOfA
-        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null, app = null), asFolder = false)
         viewModel.onStopEditing()
         viewModel.onStartEditing()
         // B : son propre choix.
@@ -1951,13 +2033,13 @@ class BoardViewModelTest {
         viewModel.onPhotoResult(gallery)
 
         // Brouillon en retard : il vise encore la première photo, déjà effacée.
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo1.jpg", null, app = null), asFolder = false)
 
         assertEquals(EditFailure.Storage, viewModel.state().editor?.failure)
         assertTrue(dao.cells.value.none { it.label == "Mamie" })
         assertEquals(listOf("photo1.jpg"), photos.deleted)
         assertTrue(photos.committed.isEmpty())
-        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo2.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamie", null, null, "photo2.jpg", null, app = null), asFolder = false)
         assertEquals("photo2.jpg", dao.cells.value.single { it.label == "Mamie" }.photoFile)
         assertEquals(listOf("photo1.jpg"), photos.deleted)
     }
@@ -1968,7 +2050,7 @@ class BoardViewModelTest {
         // La case a déjà reçu une nouvelle photo, que l'éditeur n'a pas encore vue.
         dao.cells.value = dao.cells.value.map { it.copy(photoFile = "new.jpg") }
 
-        viewModel.onEditorSave(CellContent("Mamou", null, null, "old.jpg", null), asFolder = false)
+        viewModel.onEditorSave(CellContent("Mamou", null, null, "old.jpg", null, app = null), asFolder = false)
 
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
         assertEquals("Mamie" to "new.jpg", dao.cells.value.single().let { it.label to it.photoFile })

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.apps.AppAvailability
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
@@ -162,12 +163,16 @@ private fun CellButton(
     moveActions: List<CustomAccessibilityAction>,
 ) {
     val isFolder = cell.linkedBoardId != null
-    // Seul un verbe a des formes, hors édition ; ailleurs un appui long reste un appui simple.
+    val app = cell.app
+    // Seul un mot verbe a des formes, hors édition ; ailleurs un appui long reste un appui simple.
     // En édition, il soulève la case (`cellDrag`).
-    val hasForms = cell.category == WordCategory.VERB && !isFolder && !isEditing
+    val hasForms = cell.category == WordCategory.VERB && !isFolder && app == null && !isEditing
+    val isAppAvailable = app == null || LocalAppAvailability.current(app) == AppAvailability.Available
     val description = when {
         isFolder -> stringResource(R.string.board_folder_description, cell.label)
         isEditing -> stringResource(R.string.edit_cell_description, cell.label)
+        app != null && isAppAvailable -> stringResource(R.string.app_cell_description, cell.label)
+        app != null -> stringResource(R.string.app_cell_unavailable_description, cell.label)
         else -> null
     }
     CellCard(
@@ -210,7 +215,7 @@ internal fun CellCard(cell: Cell, modifier: Modifier) {
             MaterialTheme.colorScheme.outline,
         ),
     ) {
-        CellFace(cell.label, cell.picture, isFolder)
+        CellFace(cell.label, cell.picture, isFolder, cell.app)
     }
 }
 

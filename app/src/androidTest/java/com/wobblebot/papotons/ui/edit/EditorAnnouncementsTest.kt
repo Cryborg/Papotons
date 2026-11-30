@@ -68,6 +68,7 @@ class EditorAnnouncementsTest {
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},
+                    apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                 )
             }
         }
@@ -109,6 +110,7 @@ class EditorAnnouncementsTest {
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},
+                    apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                 )
             }
         }

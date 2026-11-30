@@ -17,6 +17,7 @@ import org.junit.Test
 private const val PHOTO = "0a1b2c3d-0000-4000-8000-00000000000a.jpg"
 private const val MISSING_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000b.jpg"
 private const val DEFAULT_NAME = "Utilisateur"
+private const val GAME_PACKAGE = "com.example.game"
 
 class BackupArchiveTest {
     private val leo = ProfileEntity(id = 1, name = "Léo", startBoardId = null)
@@ -40,6 +41,7 @@ class BackupArchiveTest {
         // Image absente de l'appareil : la référence revient quand même.
         cell(5, 7, 0, 1, "pomme").copy(pictogramId = 999, photoFile = MISSING_PHOTO),
         cell(6, 12, 0, 0, "vieux"),
+        cell(7, 1, 1, 2, "Jeu").copy(appPackage = GAME_PACKAGE, appMinutes = 20, pictogramId = 31),
     )
 
     private val content = BackupContent(listOf(leo), listOf(home, food, unreachable), cells)
@@ -185,6 +187,29 @@ class BackupArchiveTest {
     @Test
     fun `a folder opening a missing board is refused`() {
         assertRefused(RefusalReason.Invalid) { validate(content.copy(cells = cells + cell(9, 7, 0, 0).copy(linkedBoardId = 40))) }
+    }
+
+    @Test
+    fun `an app cell keeps its app and its time through export and restore`() {
+        val restored = restore(entries()).cells.single { it.label == "Jeu" }
+
+        assertEquals(GAME_PACKAGE, restored.appPackage)
+        assertEquals(20, restored.appMinutes)
+    }
+
+    @Test
+    fun `a broken app is refused at export and at restore`() {
+        val broken = listOf(
+            cell(9, 7, 0, 0).copy(appPackage = "not a package", appMinutes = 15),
+            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = 61),
+            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = null),
+            cell(9, 7, 0, 0).copy(appPackage = null, appMinutes = 15),
+            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = 15, linkedBoardId = 12),
+        )
+        for (cell in broken) {
+            assertRefused(RefusalReason.Invalid) { validate(content.copy(cells = cells + cell)) }
+            assertRefused(RefusalReason.Invalid) { entries(content.copy(cells = cells + cell)) }
+        }
     }
 
     @Test

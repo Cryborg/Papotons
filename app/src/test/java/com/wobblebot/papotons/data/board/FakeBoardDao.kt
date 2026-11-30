@@ -129,10 +129,31 @@ class FakeBoardDao(
         return id
     }
 
-    override suspend fun updateCellContent(cellId: Long, label: String, pictogramId: Long?, category: String?, photoFile: String?, spokenText: String?): Int {
+    override suspend fun updateCellContent(
+        cellId: Long,
+        label: String,
+        pictogramId: Long?,
+        category: String?,
+        photoFile: String?,
+        spokenText: String?,
+        appPackage: String?,
+        appMinutes: Int?,
+    ): Int {
         val before = cells.value
         cells.value = before.map {
-            if (it.id == cellId) it.copy(label = label, pictogramId = pictogramId, category = category, photoFile = photoFile, spokenText = spokenText) else it
+            if (it.id == cellId) {
+                it.copy(
+                    label = label,
+                    pictogramId = pictogramId,
+                    category = category,
+                    photoFile = photoFile,
+                    spokenText = spokenText,
+                    appPackage = appPackage,
+                    appMinutes = appMinutes,
+                )
+            } else {
+                it
+            }
         }
         return before.count { it.id == cellId }
     }

@@ -159,6 +159,34 @@ class CorruptedCopyRecoveryTest {
     }
 
     @Test
+    fun `an app cell comes back with its app and time`() = runTest {
+        val cells = cellsOf(cell(1).apply { put("app_package", "com.example.game"); put("app_minutes", 20L) })
+
+        assertEquals("com.example.game", cells.single().appPackage)
+        assertEquals(20, cells.single().appMinutes)
+    }
+
+    @Test
+    fun `a garbled app leaves its whole cell out, never a word that speaks`() = runTest {
+        val recovered = recover(
+            tables(
+                cells = listOf(
+                    cell(1, column = 0).apply { put("app_package", "com.example.game"); put("app_minutes", 20L) },
+                    cell(2, column = 1).apply { put("app_package", "pas un paquet"); put("app_minutes", 20L) },
+                    cell(3, column = 2).apply { put("app_package", "com.example.game"); put("app_minutes", 600L) },
+                    cell(4, row = 1, column = 0).apply { put("app_package", "com.example.game") },
+                    cell(5, row = 1, column = 1).apply { put("app_minutes", 20L) },
+                    cell(6, row = 1, column = 2).apply { put("app_package", "com.example.game"); put("app_minutes", 20L); put("linked_board_id", 2L) },
+                    cell(7, boardId = 2).apply { put("app_package", byteArrayOf(1, 2)); put("app_minutes", 20L) },
+                ),
+            ),
+        )!!
+
+        assertEquals(listOf(1L), recovered.content.cells.map { it.id })
+        assertEquals(mapOf("cell app" to 6), recovered.leftOut)
+    }
+
+    @Test
     fun `a board with a damaged size or profile is left out with its cells, an unreadable name is replaced`() = runTest {
         val recovered = recover(
             tables(

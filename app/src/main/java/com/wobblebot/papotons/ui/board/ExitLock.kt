@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -13,11 +14,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.wobblebot.papotons.apps.AppSession
+import com.wobblebot.papotons.apps.AppTimeService
 import kotlinx.coroutines.delay
 
 private const val TAG = "ExitLock"
@@ -36,8 +40,8 @@ fun shouldRequestPin(isExitLocked: Boolean, hasRequested: Boolean, isPinned: Boo
 
 /**
  * Épingle l'appli (épinglage d'Android, avec sa confirmation) tant que l'utilisateur ouvert est protégé,
- * édition comprise. Seul le bouton Bureau désépingle : un désépinglage verrouille l'appareil s'il a un
- * code, et ce départ terminerait l'édition et fermerait les Réglages.
+ * édition comprise. Seuls le bouton Bureau et les cases Appli désépinglent : un désépinglage verrouille
+ * l'appareil s'il a un code, et ce départ terminerait l'édition et fermerait les Réglages.
  */
 @Composable
 fun ExitLockEffect(isExitLocked: Boolean) {
@@ -89,6 +93,41 @@ fun leaveToHomeScreen(activity: Activity) {
     }
 }
 
+/**
+ * Ouvre l'appli d'une case pour son temps. La session et son service d'abord, pendant que Papotons est
+ * au premier plan (seul moment où Android permet de démarrer le service), puis le désépinglage, puis
+ * l'appli. Tout échec arrête la session et laisse (ou remet) Papotons épinglée.
+ */
+fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: AppSession) {
+    if (!session.start(minutes, SystemClock.elapsedRealtime())) return
+    try {
+        ContextCompat.startForegroundService(activity, Intent(activity, AppTimeService::class.java))
+    } catch (exception: IllegalStateException) {
+        Log.w(TAG, "App time service refused: nothing launched", exception)
+        session.stop()
+        return
+    }
+    val wasPinned = isPinned(activity)
+    if (!unpin(activity)) {
+        session.stop()
+        return
+    }
+    val failure = try {
+        activity.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        null
+    } catch (exception: ActivityNotFoundException) {
+        exception
+    } catch (exception: SecurityException) {
+        exception
+    }
+    if (failure != null) {
+        Log.w(TAG, "App could not be launched", failure)
+        session.stop()
+        // ExitLockEffect ne redemanderait pas seul : Papotons n'est pas passée par ON_STOP.
+        if (wasPinned) pin(activity)
+    }
+}
+
 private fun isPinned(activity: Activity): Boolean =
     activity.getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
 
@@ -104,16 +143,23 @@ private fun pin(activity: Activity) {
     }
 }
 
-private fun unpin(activity: Activity) {
+/** Vrai si l'appli n'est plus épinglée ensuite. */
+private fun unpin(activity: Activity): Boolean {
     // L'épinglage seulement : un mode kiosque posé par un gestionnaire d'appareils n'est pas le nôtre.
     val state = activity.getSystemService(ActivityManager::class.java).lockTaskModeState
-    if (state == ActivityManager.LOCK_TASK_MODE_LOCKED) Log.w(TAG, "Kiosk mode set by a device manager: the home screen stays out of reach")
-    if (state != ActivityManager.LOCK_TASK_MODE_PINNED) return
-    try {
+    if (state == ActivityManager.LOCK_TASK_MODE_LOCKED) {
+        Log.w(TAG, "Kiosk mode set by a device manager: other apps stay out of reach")
+        return false
+    }
+    if (state != ActivityManager.LOCK_TASK_MODE_PINNED) return true
+    return try {
         activity.stopLockTask()
+        true
     } catch (exception: SecurityException) {
         Log.w(TAG, "Unpinning refused: the app was pinned by someone else", exception)
+        false
     } catch (exception: IllegalStateException) {
         Log.w(TAG, "Unpinning refused", exception)
+        false
     }
 }

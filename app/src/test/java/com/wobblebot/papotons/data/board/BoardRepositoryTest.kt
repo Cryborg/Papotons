@@ -809,7 +809,7 @@ class BoardRepositoryTest {
         val preferences = FakePreferences().apply { writeFailure = IOException("disk full") }
         val dao = homeOnly()
 
-        BoardRepository(dao, preferences, context).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
+        BoardRepository(dao, preferences, context).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
 
         assertEquals(listOf("eau"), dao.cells.value.map { it.label })
     }
@@ -818,7 +818,7 @@ class BoardRepositoryTest {
     fun `a backup marks the boards saved, unless an edit came after its snapshot`() = runTest {
         val repository = BoardRepository(homeOnly(), FakePreferences(), context)
         val (_, before) = repository.snapshot()
-        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
+        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
 
         repository.markSaved(before)
         assertTrue(repository.observeUnsavedChanges().first())
@@ -925,7 +925,7 @@ class BoardRepositoryTest {
 
     @Test
     fun `every kind of edit marks the boards unsaved`() = runTest {
-        val word = CellContent("eau", null, null, null, null)
+        val word = CellContent("eau", null, null, null, null, app = null)
         val edits: List<suspend (BoardRepository, FakeBoardDao) -> Unit> = listOf(
             { repository, _ -> repository.addWord(HOME_BOARD_ID, 0, 0, word) },
             { repository, _ -> repository.addFolder(HOME_BOARD_ID, 0, 0, word, BoardSize.STANDARD) },
@@ -960,7 +960,7 @@ class BoardRepositoryTest {
         val repository = BoardRepository(homeOnly(), preferences, context)
         preferences.writeFailure = IOException("disk full")
 
-        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
+        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
 
         assertTrue(repository.observeUnsavedChanges().first())
     }
@@ -970,7 +970,7 @@ class BoardRepositoryTest {
         val dao = homeOnly()
         val repository = BoardRepository(dao, FakePreferences(), context)
         dao.insertGate = kotlinx.coroutines.CompletableDeferred()
-        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null)) }
+        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null)) }
         // L'écriture a commencé (drapeau, compte) mais la base ne l'a pas encore.
         runCurrent()
         val (content, count) = repository.snapshot()
@@ -989,7 +989,7 @@ class BoardRepositoryTest {
         val repository = BoardRepository(dao, FakePreferences(), context)
         val (_, count) = repository.snapshot()
         dao.insertGate = kotlinx.coroutines.CompletableDeferred()
-        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null)) }
+        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null)) }
         runCurrent()
 
         repository.markSaved(count)

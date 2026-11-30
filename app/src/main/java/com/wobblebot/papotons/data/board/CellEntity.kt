@@ -56,4 +56,7 @@ data class CellEntity(
     @ColumnInfo(name = "photo_file") val photoFile: String? = null,
     /** Ce que dit la case ; `null` : son libellé. */
     @ColumnInfo(name = "spoken_text") val spokenText: String? = null,
+    /** Paquet de l'appli que lance la case, avec [appMinutes] ; `null` pour un mot ou un dossier. */
+    @ColumnInfo(name = "app_package") val appPackage: String? = null,
+    @ColumnInfo(name = "app_minutes") val appMinutes: Int? = null,
 )

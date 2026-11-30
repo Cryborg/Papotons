@@ -204,4 +204,32 @@ class MigrationTest {
             database.close()
         }
     }
+
+    /** Les cases Appli arrivent en colonnes vides : aucune case ne change ni ne bouge (invariants 3 et 4). */
+    @Test
+    fun version6CellsGainNoAppAndKeepEverything() {
+        helper.createDatabase(DATABASE_NAME, 6).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked) VALUES (1, 'Léo', NULL, 1)")
+            execSQL("INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES (1, 'home', 2, 2, 1, 1, 0), (2, 'food', 1, 1, 1, 2, NULL)")
+            execSQL(
+                "INSERT INTO cells (id, board_id, grid_row, grid_column, label, linked_board_id, pictogram_id, word_category, photo_file, spoken_text) VALUES " +
+                    "(1, 1, 1, 0, 'manger', 2, 4610, 'VERB', NULL, NULL), (2, 1, 0, 1, 'eau', NULL, 32464, 'NOUN', NULL, 'de l''eau')"
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 7, true).close()
+
+        val database = buildDatabase(InstrumentationRegistry.getInstrumentation().targetContext, DATABASE_NAME)
+        try {
+            val cells = runBlocking { database.boardDao().snapshot() }.cells.sortedBy { it.id }
+            assertEquals(
+                listOf(listOf<Any?>(1L, 1L, 1, 0, "manger", 2L, null), listOf<Any?>(2L, 1L, 0, 1, "eau", null, "de l'eau")),
+                cells.map { listOf(it.id, it.boardId, it.row, it.column, it.label, it.linkedBoardId, it.spokenText) },
+            )
+            assertTrue(cells.all { it.appPackage == null && it.appMinutes == null })
+        } finally {
+            database.close()
+        }
+    }
 }

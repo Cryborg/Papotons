@@ -14,6 +14,7 @@ import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 
 /** Le premier schéma avec des utilisateurs. */
@@ -22,14 +23,14 @@ internal const val FIRST_SCHEMA_WITH_PROFILES = 4
 /** Le premier schéma avec des écrans. */
 private const val FIRST_SCHEMA_WITH_SCREENS = 5
 
-/** Le premier schéma avec une voix par utilisateur. */
-private const val FIRST_SCHEMA_WITH_VOICES = 6
+/** Le premier schéma avec des cases Appli. */
+private const val FIRST_SCHEMA_WITH_APPS = 7
 
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2
 
 /** Les schémas que Papotons a écrits. */
-val RECOVERABLE_SCHEMAS = 1..FIRST_SCHEMA_WITH_VOICES
+val RECOVERABLE_SCHEMAS = 1..FIRST_SCHEMA_WITH_APPS
 
 /** Un caractère de remplacement stocké tel quel : le texte a été abîmé avant d'être écrit (décodé ailleurs sans vérification). */
 private const val REPLACEMENT_CHARACTER = '\uFFFD'
@@ -219,6 +220,11 @@ private suspend fun recoverCells(
         } else {
             row.long("linked_board_id")?.takeIf { boards[it]?.profileId == board.profileId } ?: run { leaveOut("cell folder"); continue }
         }
+        // Comme un dossier brouillé : une case Appli abîmée n'est pas gardée en mot qui parle.
+        val appPackage = row.text("app_package")
+        val appMinutes = row.int("app_minutes")
+        val isAppReadable = (row["app_package"] == null || appPackage != null) && (row["app_minutes"] == null || appMinutes != null)
+        if (!isAppReadable || !isValidApp(appPackage, appMinutes, linkedBoardId)) run { leaveOut("cell app"); continue }
         // Après toutes les règles qui écartent : une case écartée ne doit pas garder la place d'une autre.
         if (!places.add(Triple(board.id, gridRow, gridColumn))) run { leaveOut("cell place taken"); continue }
         // Au-delà du plafond d'images de la sauvegarde, la case revient sans la nouvelle image. Le picto
@@ -241,6 +247,8 @@ private suspend fun recoverCells(
             category = row.text("word_category")?.takeIf { WordCategory.fromStoredName(it) != null }.also { if (it == null && row["word_category"] != null) degrade("category") },
             photoFile = photoFile,
             spokenText = row.readableText("spoken_text").also { if (it == null && row["spoken_text"] != null) degrade("phrase") },
+            appPackage = appPackage,
+            appMinutes = appMinutes,
         )
     }
     return cells

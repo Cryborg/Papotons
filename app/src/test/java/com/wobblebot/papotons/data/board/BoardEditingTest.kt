@@ -2,6 +2,7 @@ package com.wobblebot.papotons.data.board
 
 import android.content.Context
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
@@ -46,13 +47,13 @@ class BoardEditingTest {
         val dao = FakeBoardDao(listOf(home), listOf(cell(1, HOME_BOARD_ID, 0, 0, "je")))
         val repository = repository(dao)
 
-        repository.addWord(HOME_BOARD_ID, 1, 2, CellContent("eau", 32464, WordCategory.NOUN, null, null))
+        repository.addWord(HOME_BOARD_ID, 1, 2, CellContent("eau", 32464, WordCategory.NOUN, null, null, app = null))
 
         val added = dao.cells.value.single { it.label == "eau" }
         assertEquals(Triple(HOME_BOARD_ID, 1, 2), Triple(added.boardId, added.row, added.column))
         assertEquals(32464L, added.pictogramId)
         assertEquals("NOUN", added.category)
-        assertThrows(SQLiteConstraintException::class.java) { runBlocking { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("x", null, null, null, null)) } }
+        assertThrows(SQLiteConstraintException::class.java) { runBlocking { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("x", null, null, null, null, app = null)) } }
         assertEquals(listOf("je", "eau"), dao.cells.value.map { it.label })
     }
 
@@ -60,7 +61,7 @@ class BoardEditingTest {
     fun `a folder brings its own empty board named after it`() = runTest {
         val dao = FakeBoardDao(listOf(home))
 
-        repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Animaux", null, WordCategory.NOUN, null, null), BoardSize.STANDARD)
+        repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Animaux", null, WordCategory.NOUN, null, null, app = null), BoardSize.STANDARD)
 
         val folderCell = dao.cells.value.single()
         val folderBoard = dao.boards.value.single { it.id == folderCell.linkedBoardId }
@@ -75,12 +76,37 @@ class BoardEditingTest {
         val repository = repository(dao)
         val folderCell = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single()
 
-        repository.updateCell(folderCell, CellContent("new", 7, WordCategory.VERB, null, null))
+        repository.updateCell(folderCell, CellContent("new", 7, WordCategory.VERB, null, null, app = null))
 
         val updated = dao.cells.value.single()
         assertEquals(Triple("new", 7L, "VERB"), Triple(updated.label, updated.pictogramId, updated.category))
         assertEquals(1 to 2, updated.row to updated.column)
         assertEquals("new", dao.boards.value.single { it.id == 2L }.name)
+    }
+
+    @Test
+    fun `an app cell keeps its app and time, changes them in place, and never becomes a folder`() = runTest {
+        val dao = FakeBoardDao(listOf(home, BoardEntity(2, "dossier", 1, 1)), listOf(cell(5, HOME_BOARD_ID, 0, 0, "dossier", linkedBoardId = 2)))
+        val repository = repository(dao)
+
+        repository.addWord(HOME_BOARD_ID, 1, 2, CellContent("Jeu", null, null, null, null, app = AppLink("com.example.game", 20)))
+        val app = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single { it.label == "Jeu" }
+        repository.updateCell(app, CellContent("Jeu", null, null, null, null, app = AppLink("com.example.other", 45)))
+
+        val updated = dao.cells.value.single { it.label == "Jeu" }
+        assertEquals(Triple("com.example.other", 45, 1 to 2), Triple(updated.appPackage, updated.appMinutes, updated.row to updated.column))
+        val folder = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single { it.label == "dossier" }
+        assertThrows(InvalidAppException::class.java) {
+            runBlocking { repository.updateCell(folder, CellContent("dossier", null, null, null, null, app = AppLink("com.example.game", 20))) }
+        }
+        assertThrows(InvalidAppException::class.java) {
+            runBlocking { repository.addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null, app = AppLink("com.example.game", 20)), BoardSize.STANDARD) }
+        }
+        assertThrows(InvalidAppException::class.java) {
+            runBlocking { repository.addWord(HOME_BOARD_ID, 1, 1, CellContent("Jeu", null, null, null, null, app = AppLink("com.example.game", 61))) }
+        }
+        assertEquals(null, dao.cells.value.single { it.label == "dossier" }.appPackage)
+        assertEquals(2, dao.cells.value.size)
     }
 
     @Test
@@ -138,7 +164,7 @@ class BoardEditingTest {
         val dao = FakeBoardDao(listOf(home, BoardEntity(2, "keep", 1, 1)), listOf(cell(2, HOME_BOARD_ID, 0, 0, "je")))
         val repository = repository(dao)
 
-        repository.updateCell(checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single(), CellContent("moi", null, null, null, null))
+        repository.updateCell(checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single(), CellContent("moi", null, null, null, null, app = null))
 
         assertEquals("keep", dao.boards.value.single { it.id == 2L }.name)
     }
@@ -149,9 +175,9 @@ class BoardEditingTest {
         val dao = FakeBoardDao(listOf(home) + others)
         val repository = repository(dao)
 
-        repository.addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null), BoardSize.STANDARD)
+        repository.addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null, app = null), BoardSize.STANDARD)
         assertThrows(TooManyBoardsException::class.java) {
-            runBlocking { repository.addFolder(HOME_BOARD_ID, 1, 1, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD) }
+            runBlocking { repository.addFolder(HOME_BOARD_ID, 1, 1, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD) }
         }
 
         assertEquals(MAX_BOARDS, dao.boards.value.size)
@@ -163,7 +189,7 @@ class BoardEditingTest {
         val dao = FakeBoardDao(listOf(home, BoardEntity(id = MAX_BOARD_ID, name = "dernière", rowCount = 1, columnCount = 1)))
 
         assertThrows(TooManyBoardsException::class.java) {
-            runBlocking { repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null), BoardSize.STANDARD) }
+            runBlocking { repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null, app = null), BoardSize.STANDARD) }
         }
 
         assertEquals(2, dao.boards.value.size)
@@ -176,8 +202,8 @@ class BoardEditingTest {
         dao.extraCellCount = MAX_CELLS - 1
         val repository = repository(dao)
 
-        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("je", null, null, null, null))
-        assertThrows(TooManyCellsException::class.java) { runBlocking { repository.addWord(HOME_BOARD_ID, 0, 1, CellContent("eau", null, null, null, null)) } }
+        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("je", null, null, null, null, app = null))
+        assertThrows(TooManyCellsException::class.java) { runBlocking { repository.addWord(HOME_BOARD_ID, 0, 1, CellContent("eau", null, null, null, null, app = null)) } }
 
         assertEquals(1, dao.cells.value.size)
     }
@@ -188,9 +214,9 @@ class BoardEditingTest {
         dao.extraCellCount = MAX_CELLS - 1
         val repository = repository(dao)
 
-        repository.addFolder(HOME_BOARD_ID, 0, 0, CellContent("Jeux", null, null, null, null), BoardSize.STANDARD)
+        repository.addFolder(HOME_BOARD_ID, 0, 0, CellContent("Jeux", null, null, null, null, app = null), BoardSize.STANDARD)
         assertThrows(TooManyCellsException::class.java) {
-            runBlocking { repository.addFolder(HOME_BOARD_ID, 0, 1, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD) }
+            runBlocking { repository.addFolder(HOME_BOARD_ID, 0, 1, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD) }
         }
 
         assertEquals(1, dao.cells.value.size)
@@ -201,7 +227,7 @@ class BoardEditingTest {
     fun `a folder may take the last board id the backup accepts`() = runTest {
         val dao = FakeBoardDao(listOf(home, BoardEntity(id = MAX_BOARD_ID - 1, name = "avant-dernière", rowCount = 1, columnCount = 1)))
 
-        repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null), BoardSize.STANDARD)
+        repository(dao).addFolder(HOME_BOARD_ID, 1, 0, CellContent("Jeux", null, null, null, null, app = null), BoardSize.STANDARD)
 
         assertTrue(dao.boards.value.any { it.id == MAX_BOARD_ID })
     }
@@ -212,9 +238,9 @@ class BoardEditingTest {
         val dao = FakeBoardDao(listOf(home), listOf(cell(1, HOME_BOARD_ID, 0, 0, "je")))
         val repository = repository(dao)
         val edits = listOf<suspend () -> Unit>(
-            { repository.addWord(HOME_BOARD_ID, 0, 1, CellContent("eau", null, null, null, null)) },
-            { repository.addFolder(HOME_BOARD_ID, 0, 2, CellContent("Jeux", null, null, null, null), BoardSize.STANDARD) },
-            { repository.updateCell(checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.first(), CellContent("moi", null, null, null, null)) },
+            { repository.addWord(HOME_BOARD_ID, 0, 1, CellContent("eau", null, null, null, null, app = null)) },
+            { repository.addFolder(HOME_BOARD_ID, 0, 2, CellContent("Jeux", null, null, null, null, app = null), BoardSize.STANDARD) },
+            { repository.updateCell(checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.first(), CellContent("moi", null, null, null, null, app = null)) },
             { repository.deleteCell(checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.first(), HOME_BOARD_ID, HOME_BOARD_ID) },
         )
         for ((index, edit) in edits.withIndex()) {
@@ -234,7 +260,7 @@ class BoardEditingTest {
         File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY.edited/occupied").mkdirs()
         val dao = FakeBoardDao(listOf(home))
 
-        assertThrows(IOException::class.java) { runBlocking { repository(dao).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null)) } }
+        assertThrows(IOException::class.java) { runBlocking { repository(dao).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null)) } }
 
         assertEquals(emptyList<CellEntity>(), dao.cells.value)
     }
@@ -263,7 +289,7 @@ class BoardEditingTest {
         val repository = repository(dao)
         val cell = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single()
 
-        repository.updateCell(cell, CellContent("Mamou", cell.pictogramId, cell.category, cell.photoFile, cell.spokenText))
+        repository.updateCell(cell, CellContent("Mamou", cell.pictogramId, cell.category, cell.photoFile, cell.spokenText, app = null))
 
         val updated = dao.cells.value.single()
         assertEquals(Triple("Mamou", "m.jpg", "Mamie Jeanne"), Triple(updated.label, updated.photoFile, updated.spokenText))

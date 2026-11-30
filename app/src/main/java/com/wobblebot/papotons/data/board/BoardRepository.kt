@@ -71,6 +71,8 @@ private fun CellContent.toEntity(boardId: Long, row: Int, column: Int, linkedBoa
     category = category?.name,
     photoFile = photoFile,
     spokenText = spokenText,
+    appPackage = app?.packageName,
+    appMinutes = app?.minutes,
 )
 
 /**
@@ -406,6 +408,8 @@ class BoardRepository @Inject constructor(
             content.category?.name,
             content.photoFile,
             content.spokenText,
+            content.app?.packageName,
+            content.app?.minutes,
         )
     }
 

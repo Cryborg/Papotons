@@ -7,6 +7,9 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.apps.AppTap
+import com.wobblebot.papotons.apps.appTapDecision
 import com.wobblebot.papotons.data.DATABASE_REPLACEMENT_TIMEOUT_MS
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.conjugation.Conjugations
@@ -181,6 +184,8 @@ class BoardViewModel @Inject constructor(
         }
     }
 
+    val isAwaitingOverlayPermission: Boolean get() = cellEditing.isAwaitingOverlayPermission
+
     /**
      * La grille affichée reste la précédente tant que la suivante n'est pas lue : une grille
      * introuvable n'émet rien (pas d'écran vide en passant), elle fait seulement revenir d'un cran.
@@ -308,6 +313,8 @@ class BoardViewModel @Inject constructor(
             cellEditing.open(EditTarget.ExistingCell(boardId, cell))
             return
         }
+        // Hors édition, une case Appli ne parle pas : elle passe par onAppCellClick.
+        if (cell.app != null) return
         if (linkedBoardId != null) {
             // Un second appui pendant que la grille suivante se charge viserait encore l'ancienne
             // grille affichée : il n'empile rien.
@@ -318,13 +325,13 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * Appui long sur un verbe (jamais un dossier, jamais en édition) : la page de ses formes. Un verbe
-     * hors de la table parle comme un appui simple. Un appui parti pendant le chargement d'une autre
-     * grille, ou juste avant l'ouverture du clavier, reste sans effet.
+     * Appui long sur un verbe (jamais un dossier ni une case Appli, jamais en édition) : la page de ses
+     * formes. Un verbe hors de la table parle comme un appui simple. Un appui parti pendant le chargement
+     * d'une autre grille, ou juste avant l'ouverture du clavier, reste sans effet.
      */
     fun onCellLongClick(cell: Cell) {
         // Comme un dossier : un appui parti pendant qu'une autre grille se charge ne vise plus rien.
-        if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
+        if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || cell.app != null || !isShowingTopOf(navigation.value)) return
         val forms = if (cell.category == WordCategory.VERB) conjugationTable.formsOf(cell.spoken) else null
         if (forms == null) {
             // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
@@ -333,6 +340,18 @@ class BoardViewModel @Inject constructor(
         } else {
             verbForms.value = VerbFormsPage(cell, forms)
         }
+    }
+
+    /**
+     * Une case Appli touchée : en édition, l'éditeur ; sinon la décision d'[appTapDecision]. Le
+     * lancement revient à l'écran, qui a l'activité (désépinglage, ouverture de l'appli).
+     */
+    fun onAppCellClick(cell: Cell, availability: AppAvailability, isSessionRunning: Boolean): AppTap {
+        val tap = appTapDecision(isEditing.value, isBoardLoading = !isShowingTopOf(navigation.value), availability, isSessionRunning)
+        if (tap == AppTap.OpenEditor) onCellClick(cell)
+        // Ni le nom de l'appli ni le libellé : ce sont les choix de l'utilisateur.
+        if (tap == AppTap.Ignore && availability != AppAvailability.Available) Log.i(TAG, "App cell ${cell.id} unavailable: $availability")
+        return tap
     }
 
     /** Une forme touchée entre dans la phrase comme un mot de la grille, avec l'image de sa case ; la grille revient. */
@@ -533,6 +552,12 @@ class BoardViewModel @Inject constructor(
     fun onGalleryRequested() = cellEditing.onGalleryRequested()
 
     fun onPhotoRequestFailed() = cellEditing.onPhotoRequestFailed()
+
+    fun onOverlayPermissionRequested() = cellEditing.onOverlayPermissionRequested()
+
+    fun onOverlayPermissionRequestFailed() = cellEditing.onOverlayPermissionRequestFailed()
+
+    fun onReturnToForeground() = cellEditing.onReturnToForeground()
 
     fun onCameraResult(isSaved: Boolean) = cellEditing.onCameraResult(isSaved)
 

@@ -11,6 +11,7 @@ import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
+import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 import org.json.JSONArray
 import org.json.JSONException
@@ -86,6 +87,8 @@ private const val KEY_VOICE = "ext_papotons_voice"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
+private const val KEY_APP_PACKAGE = "ext_papotons_app_package"
+private const val KEY_APP_MINUTES = "ext_papotons_app_minutes"
 
 /**
  * Crédit des pictos ARASAAC (invariant 5), seule source de l'export : licence de chaque image du manifeste
@@ -181,6 +184,7 @@ fun validate(content: BackupContent) {
         checkLength(cell.label, cell.boardId)
         cell.spokenText?.let { checkLength(it, cell.boardId) }
         cell.category?.let { checkLength(it, cell.boardId) }
+        if (!isValidApp(cell.appPackage, cell.appMinutes, cell.linkedBoardId)) refuse(RefusalReason.Invalid, "App in board ${cell.boardId}")
     }
     val imageCount = cells.mapNotNull { it.pictogramId }.toSet().size + cells.mapNotNull { it.photoFile }.toSet().size
     if (imageCount > MAX_IMAGES) refuse(RefusalReason.TooLarge, "$imageCount images")
@@ -220,6 +224,8 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
             cell.category?.let { button.put(KEY_CATEGORY, it) }
             cell.pictogramId?.let { button.put(KEY_PICTOGRAM_ID, it) }
             cell.photoFile?.let { button.put(KEY_PHOTO, it) }
+            cell.appPackage?.let { button.put(KEY_APP_PACKAGE, it) }
+            cell.appMinutes?.let { button.put(KEY_APP_MINUTES, it) }
             cell.linkedBoardId?.let { button.put(KEY_LOAD_BOARD, JSONObject().put(KEY_ID, it.toString()).put(KEY_PATH, boardPath(it))) }
             // La photo l'emporte sur le picto, comme à l'affichage.
             val photo = cell.photoFile?.takeIf { it in photosInArchive }
@@ -369,6 +375,8 @@ fun readBoard(text: String): Pair<BoardEntity, List<CellEntity>> = parse {
             category = button.stringOrNull(KEY_CATEGORY),
             photoFile = button.stringOrNull(KEY_PHOTO),
             spokenText = button.stringOrNull(KEY_VOCALIZATION),
+            appPackage = button.stringOrNull(KEY_APP_PACKAGE),
+            appMinutes = button.intOrNull(KEY_APP_MINUTES),
         )
     }
     board to cells
