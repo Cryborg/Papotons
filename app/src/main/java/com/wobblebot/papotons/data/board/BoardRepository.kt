@@ -592,7 +592,7 @@ class BoardRepository @Inject constructor(
             // Couvert aujourd'hui par la base trouvée vide ou par les copies ; gardé : une perte
             // connue de ce processus seul ne doit jamais dépendre de ces deux-là.
             unsavedLostBoards.value -> "lost boards (unsaved)"
-            copies().directory.exists() -> "corrupted database copies"
+            copies().mayHoldCopies() -> "corrupted databases folder not empty or unreadable"
             isLossRecorded() != false -> "lost boards, or preferences unreadable"
             else -> null
         }

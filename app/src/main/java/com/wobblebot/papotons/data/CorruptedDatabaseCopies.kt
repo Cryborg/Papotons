@@ -28,7 +28,7 @@ private val editLock = Any()
 /**
  * Les copies de bases corrompues (`files/corrupted-databases/<numéro>-<suffixe>/`), partagées par
  * la fabrique qui les fait et le dépôt qui en déduit une perte. Le marqueur de modification vit
- * HORS du dossier.
+ * HORS du dossier : toute entrée y couperait le ménage des images ([mayHoldCopies]).
  */
 class CorruptedDatabaseCopies(filesDirectory: File) {
     val directory = File(filesDirectory, CORRUPTED_DATABASES_DIRECTORY)
@@ -37,9 +37,18 @@ class CorruptedDatabaseCopies(filesDirectory: File) {
     /**
      * The one definition of a kept copy: a directory that is not in progress. A missing folder (the
      * usual case), an empty one or a stray file counts none. An unreadable one counts none too, since
-     * nothing could be recovered from it (logged by [copyDirectories]).
+     * nothing could be recovered from it (logged by [copyDirectories]); [mayHoldCopies] stays wary of it.
      */
     fun hasCopies(): Boolean = copyDirectories().isNotEmpty()
+
+    /**
+     * Wider than [hasCopies], for what cannot be undone: an unreadable folder, a copy in progress or a
+     * stray entry may still hold the lost boards. Only an empty or missing folder is safe.
+     */
+    fun mayHoldCopies(): Boolean {
+        val names = directory.list() ?: return directory.exists()
+        return names.isNotEmpty()
+    }
 
     fun nextName(suffix: String): String = "${(highestSequence() + 1).toString().padStart(SEQUENCE_DIGITS, '0')}-$suffix"
 

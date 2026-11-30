@@ -3,6 +3,7 @@ package com.wobblebot.papotons.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -110,11 +111,40 @@ class CorruptedDatabaseCopiesTest {
     }
 
     @Test
-    fun `a stray file is no copy`() {
+    fun `a stray file is no copy, yet it may hold one`() {
         copies.directory.mkdirs()
         File(copies.directory, "000001-x").writeText("stray")
 
         assertFalse(copies.hasCopies())
+        assertTrue(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `a missing or empty folder may hold no copy`() {
+        assertFalse(copies.mayHoldCopies())
+
+        copies.directory.mkdirs()
+
+        assertFalse(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `a copy in progress may hold one`() {
+        copy("${PENDING_COPY_PREFIX}x")
+
+        assertTrue(copies.mayHoldCopies())
+    }
+
+    @Test
+    fun `an unreadable folder may hold copies`() {
+        copy("000001-a")
+        copies.directory.setReadable(false)
+        try {
+            assumeTrue("Running as root: every folder is readable", copies.directory.list() == null)
+            assertTrue(copies.mayHoldCopies())
+        } finally {
+            copies.directory.setReadable(true)
+        }
     }
 
     @Test

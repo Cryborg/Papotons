@@ -20,6 +20,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.PENDING_COPY_PREFIX
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.createPreferences
@@ -41,6 +42,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -644,9 +646,49 @@ class BoardRepositoryTest {
         val repository = BoardRepository(dao, FakePreferences(), context)
         repository.ensureHomeBoard()
         // Corruption détectée par la lecture des références : la copie arrive pendant celle-ci.
-        dao.onCountBoards = { File(folder.root, CORRUPTED_DATABASES_DIRECTORY).mkdirs() }
+        dao.onCountBoards = { File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY/000001-copy").mkdirs() }
 
         repository.sweepOrphanImages()
+
+        assertNothingSwept()
+    }
+
+    @Test
+    fun `an empty corrupted databases folder does not stop the sweep`() = runTest {
+        val repository = BoardRepository(boardsWithImages(), FakePreferences(), context)
+        repository.ensureHomeBoard()
+        // Left by a copy that failed on a full disk.
+        File(folder.root, CORRUPTED_DATABASES_DIRECTORY).mkdirs()
+
+        repository.sweepOrphanImages()
+
+        assertEquals(setOf("11.png", "12.png"), remaining("pictograms"))
+        assertEquals(setOf(photoOfMamie), remaining("photos"))
+    }
+
+    @Test
+    fun `nothing is swept while a corrupted database copy is in progress`() = runTest {
+        val repository = BoardRepository(boardsWithImages(), FakePreferences(), context)
+        repository.ensureHomeBoard()
+        File(folder.root, "$CORRUPTED_DATABASES_DIRECTORY/${PENDING_COPY_PREFIX}x").mkdirs()
+
+        repository.sweepOrphanImages()
+
+        assertNothingSwept()
+    }
+
+    @Test
+    fun `nothing is swept while the corrupted databases folder cannot be read`() = runTest {
+        val repository = BoardRepository(boardsWithImages(), FakePreferences(), context)
+        repository.ensureHomeBoard()
+        val directory = File(folder.root, CORRUPTED_DATABASES_DIRECTORY).apply { mkdirs() }
+        directory.setReadable(false)
+        try {
+            assumeTrue("Running as root: every folder is readable", directory.list() == null)
+            repository.sweepOrphanImages()
+        } finally {
+            directory.setReadable(true)
+        }
 
         assertNothingSwept()
     }
