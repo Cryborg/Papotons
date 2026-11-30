@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,8 +22,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.board.TARGET_SPACING
 
 internal val PAGE_PADDING = 16.dp
 internal val SECTION_SPACING = 20.dp
@@ -254,3 +259,44 @@ fun FailureText(text: String, modifier: Modifier = Modifier) {
 
 /** L'espacement vertical commun des pages. */
 internal val pageArrangement = Arrangement.spacedBy(SECTION_SPACING)
+
+/**
+ * Une ligne d'un groupe de boutons radio. Avec [onPreview], deux cibles côte à côte, jamais
+ * imbriquées : la ligne choisit, « Écouter » fait entendre sans choisir.
+ */
+@Composable
+internal fun RadioChoiceRow(title: String, summary: String?, isChosen: Boolean, isEnabled: Boolean, onChosen: () -> Unit, onPreview: (() -> Unit)?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = ROW_MIN_HEIGHT)
+                .selectable(selected = isChosen, enabled = isEnabled, role = Role.RadioButton, onClick = onChosen)
+                .padding(
+                    start = ROW_HORIZONTAL_PADDING,
+                    top = ROW_VERTICAL_PADDING,
+                    end = if (onPreview == null) ROW_HORIZONTAL_PADDING else 0.dp,
+                    bottom = ROW_VERTICAL_PADDING,
+                ),
+        ) {
+            RadioButton(selected = isChosen, onClick = null, enabled = isEnabled)
+            Spacer(modifier = Modifier.width(ROW_ICON_SPACING))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                if (summary != null) {
+                    Text(text = summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (onPreview != null) {
+            IconButton(onClick = onPreview) {
+                Icon(
+                    painterResource(R.drawable.ic_play_arrow),
+                    stringResource(R.string.voice_listen_description, title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

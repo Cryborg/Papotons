@@ -424,9 +424,12 @@ private fun BoardSettingsDialog(
             onExitLockChanged = profilesViewModel::onExitLockChanged,
         )
     }
-    val voiceSample = stringResource(R.string.voice_sample)
-    val voiceActions = remember(profilesViewModel, viewModel, voiceSample) {
-        VoiceActions(onChosen = profilesViewModel::onVoiceChosen, onPreview = { viewModel.onVoicePreview(voiceSample, it) })
+    val voiceActions = remember(profilesViewModel, viewModel) {
+        VoiceActions(
+            onChosen = profilesViewModel::onVoiceChosen,
+            onSpeechRateChosen = profilesViewModel::onSpeechRateChosen,
+            onPreview = viewModel::onVoicePreview,
+        )
     }
     val screenActions = remember(screensViewModel) {
         ScreenActions(

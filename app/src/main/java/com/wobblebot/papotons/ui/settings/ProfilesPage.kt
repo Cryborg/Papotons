@@ -72,8 +72,8 @@ fun ProfilesPage(state: ProfilesUiState, actions: ProfileActions) {
     val isFull = state.profiles.size >= MAX_PROFILES
     AddButton(stringResource(R.string.profile_add), enabled = !state.isWorking && !isFull) { editedProfileId = NEW_PROFILE }
     if (isFull) PageExplanation(stringResource(R.string.profile_limit_reached, MAX_PROFILES))
-    // L'option de sortie et la voix ont leur message là où elles se choisissent.
-    state.failure?.takeIf { it != ProfileFailure.ExitLockNotSaved && it != ProfileFailure.VoiceNotSaved }?.let { failure -> FailureText(stringResource(failure.message)) }
+    // L'option de sortie, la voix et la vitesse ont leur message là où elles se choisissent.
+    state.failure?.takeIf { it !in OPTION_FAILURES }?.let { failure -> FailureText(stringResource(failure.message)) }
     if (editedProfileId == NEW_PROFILE) {
         ProfileDialog(
             initialName = null,
@@ -147,6 +147,8 @@ private fun ProfileRow(profile: Profile, isOpen: Boolean, isEnabled: Boolean, on
     }
 }
 
+private val OPTION_FAILURES = setOf(ProfileFailure.ExitLockNotSaved, ProfileFailure.VoiceNotSaved, ProfileFailure.SpeechRateNotSaved)
+
 internal val ProfileFailure.message: Int
     get() = when (this) {
         ProfileFailure.NotCreated -> R.string.profile_not_created
@@ -155,5 +157,6 @@ internal val ProfileFailure.message: Int
         ProfileFailure.NotSwitched -> R.string.profile_not_switched
         ProfileFailure.ExitLockNotSaved -> R.string.profile_exit_lock_not_saved
         ProfileFailure.VoiceNotSaved -> R.string.profile_voice_not_saved
+        ProfileFailure.SpeechRateNotSaved -> R.string.profile_speech_rate_not_saved
         ProfileFailure.TooMany -> R.string.profile_too_many
     }

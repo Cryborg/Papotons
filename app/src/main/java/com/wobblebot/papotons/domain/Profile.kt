@@ -11,6 +11,7 @@ data class Profile(
     val isExitLocked: Boolean,
     /** La voix du moteur qui lit ses mots, `null` pour la voix automatique. */
     val voiceName: String?,
+    val speechRate: SpeechRate,
 )
 
 /**

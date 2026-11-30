@@ -25,6 +25,7 @@ import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.isInside
 import com.wobblebot.papotons.domain.layoutGrid
@@ -50,9 +51,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
@@ -283,13 +284,14 @@ class BoardViewModel @Inject constructor(
         viewModelScope.launch {
             repository.profileSwitches.drop(1).collect { onProfileSwitched() }
         }
-        viewModelScope.launch {
-            // La voix suit l'utilisateur ouvert, et le choix fait dans les Réglages. Un utilisateur pas
-            // encore lu (ou tout juste supprimé) ne remet pas la voix automatique.
-            combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
-                profiles.firstOrNull { it.id == openProfileId }
-            }.filterNotNull().map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice)
-        }
+        // La voix et la vitesse suivent l'utilisateur ouvert, et le choix fait dans les Réglages. Un
+        // utilisateur pas encore lu (ou tout juste supprimé) ne remet pas les réglages par défaut. Deux
+        // collecteurs : changer l'une ne repose pas l'autre.
+        val openProfile = combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
+            profiles.firstOrNull { it.id == openProfileId }
+        }.filterNotNull()
+        viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
+        viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
             // La page vaut pour la grille d'où elle a été ouverte : toute pile changée la referme
@@ -622,9 +624,9 @@ class BoardViewModel @Inject constructor(
         mediaVolume.refresh()
     }
 
-    /** « Écouter » dans les Réglages : [text] dit avec la voix [voiceName], sans la choisir. */
-    fun onVoicePreview(text: String, voiceName: String?) {
-        speaker.preview(text, voiceName)
+    /** « Écouter » dans les Réglages : [text] dit avec la voix [voiceName] à la vitesse [rate], sans les choisir. */
+    fun onVoicePreview(text: String, voiceName: String?, rate: SpeechRate) {
+        speaker.preview(text, voiceName, rate)
     }
 
     /** Monte le son à un niveau audible ; s'il reste coupé, la modale pour l'adulte s'ouvre. */
