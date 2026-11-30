@@ -4,7 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteException
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
+import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.MAX_SCREENS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
@@ -111,6 +113,31 @@ class ScreensViewModelTest {
 
         assertEquals(ScreenFailure.NotDeleted, viewModel.uiState.value.failure)
         assertEquals(listOf(HOME_BOARD_ID), screenIds())
+    }
+
+    @Test
+    fun `deleting a screen a folder still opens says to remove that folder`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
+        dao.insertCell(CellEntity(boardId = HOME_BOARD_ID, row = 6, column = 7, label = "door", linkedBoardId = house, pictogramId = null, category = null))
+        val viewModel = viewModel()
+
+        viewModel.onDelete(house)
+
+        assertEquals(ScreenFailure.StillLinked, viewModel.uiState.value.failure)
+        assertEquals(listOf(HOME_BOARD_ID, house), screenIds())
+    }
+
+    @Test
+    fun `a screen beyond the limit is refused as one too many`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        repeat(MAX_SCREENS - 1) { repository.createScreen("Écran $it", BoardSize.LARGE_CELLS) }
+        val viewModel = viewModel()
+
+        viewModel.onCreate("De trop", BoardSize.LARGE_CELLS)
+
+        assertEquals(ScreenFailure.TooMany, viewModel.uiState.value.failure)
+        assertEquals(MAX_SCREENS, screenIds().size)
     }
 
     /** Deux appuis sur « Monter » pendant une écriture lente : un seul échange, le second ne défait pas le premier. */

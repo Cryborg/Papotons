@@ -154,4 +154,5 @@ internal val ProfileFailure.message: Int
         ProfileFailure.NotDeleted -> R.string.profile_not_deleted
         ProfileFailure.NotSwitched -> R.string.profile_not_switched
         ProfileFailure.ExitLockNotSaved -> R.string.profile_exit_lock_not_saved
+        ProfileFailure.TooMany -> R.string.profile_too_many
     }

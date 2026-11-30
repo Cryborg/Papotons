@@ -112,6 +112,8 @@ private const val LARGE_CELLS_COLUMNS = 4
 private const val NAVIGATION_BAR_HEIGHT_PX = 200
 private const val INSET_TOLERANCE_DP = 0.5f
 
+private val isScreenTabRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+
 /**
  * Invariant 3 à l'écran : ce qui change autour de la grille (alerte de voix, message,
  * boutons de navigation, police agrandie, langue écrite de droite à gauche) ne déplace aucune case.
@@ -391,7 +393,7 @@ class BoardScreenLayoutTest {
         val twoScreens = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
         composeRule.setContent { PapotonsTheme { BoardScreen(state = twoScreens, actions = noActions, profileName = "Marie-Charlotte Dupont-Lefèvre") } }
 
-        val rowBounds = composeRule.onNodeWithContentDescription(context.getString(R.string.screen_tabs_description)).getBoundsInRoot()
+        val rowBounds = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
         val rootBounds = composeRule.onRoot().getBoundsInRoot()
 
         assertEquals(((rootBounds.left + rootBounds.right) / 2).value, ((rowBounds.left + rowBounds.right) / 2).value, CENTER_TOLERANCE_DP)
@@ -403,7 +405,7 @@ class BoardScreenLayoutTest {
         val oneScreen = homeState.copy(board = checkNotNull(homeState.board).copy(screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD))))
         composeRule.setContent { PapotonsTheme { BoardScreen(state = oneScreen, actions = noActions) } }
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.screen_tabs_description)).assertDoesNotExist()
+        composeRule.onNode(isScreenTabRow).assertDoesNotExist()
     }
 
     /** Deux écrans : leurs onglets, l'ouvert marqué ; en toucher un l'ouvre. */
@@ -415,7 +417,7 @@ class BoardScreenLayoutTest {
         val inHouseFolder = homeState.copy(board = checkNotNull(homeState.board).copy(id = 2, canGoBack = true, rootId = 1000, screens = screens))
         composeRule.setContent { PapotonsTheme { BoardScreen(state = inHouseFolder, actions = noActions.copy(onScreenChosen = { chosen += it })) } }
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.screen_tabs_description)).assertExists()
+        composeRule.onNode(isScreenTabRow).assertExists()
         composeRule.onNodeWithText("Maison").assertIsSelected()
         composeRule.onNodeWithText("Accueil").assertIsNotSelected().performClick()
 
@@ -583,7 +585,7 @@ class BoardScreenLayoutTest {
             }
         }
 
-        val row = composeRule.onNodeWithContentDescription(context.getString(R.string.screen_tabs_description)).getBoundsInRoot()
+        val row = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
         val leaveLabels = listOf(R.string.adult_bar_leave, R.string.adult_bar_leave_gated).map { context.getString(it) }
         val leave = composeRule.onNode(hasContentDescription(leaveLabels[0]) or hasContentDescription(leaveLabels[1])).getBoundsInRoot()
 

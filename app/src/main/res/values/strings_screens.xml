@@ -28,6 +28,6 @@
     <string name="screen_not_renamed">Le nom n\'a pas pu être changé. Réessayez.</string>
     <string name="screen_not_deleted">L\'écran n\'a pas pu être supprimé. Réessayez.</string>
     <string name="screen_not_moved">L\'écran n\'a pas pu être déplacé. Réessayez.</string>
-    <!-- Onglets de l'enfant, lus par TalkBack sur la rangée. -->
-    <string name="screen_tabs_description">Écrans</string>
+    <string name="screen_still_linked">Un dossier ouvre encore cet écran : retirez d\'abord ce dossier.</string>
+    <string name="screen_too_many">Impossible d\'ajouter un écran : la limite de l\'appli est atteinte. Faites de la place en supprimant ce qui ne sert plus (dossiers, écrans ou utilisateurs).</string>
 </resources>

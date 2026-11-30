@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wobblebot.papotons.data.board.BoardRepository
+import com.wobblebot.papotons.data.board.TooManyProfilesException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
@@ -20,7 +21,7 @@ import javax.inject.Inject
 private const val TAG = "ProfilesViewModel"
 
 /** Une action sur les utilisateurs qui n'a rien changé. */
-enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved }
+enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, TooMany }
 
 @Immutable
 data class ProfilesUiState(
@@ -54,7 +55,7 @@ class ProfilesViewModel @Inject constructor(
         work.clearFailure()
     }
 
-    fun onCreate(name: String) = work.run(ProfileFailure.NotCreated, targetId = null) { repository.createProfile(name) }
+    fun onCreate(name: String) = work.run(::creationFailure, targetId = null) { repository.createProfile(name) }
 
     fun onRename(profileId: Long, name: String) = work.run(ProfileFailure.NotRenamed, profileId) { repository.renameProfile(profileId, name) }
 
@@ -72,4 +73,6 @@ class ProfilesViewModel @Inject constructor(
         work.run(ProfileFailure.NotSwitched, profileId) { repository.switchProfile(profileId) }
     }
 
+    private fun creationFailure(exception: Exception) =
+        if (exception is TooManyProfilesException) ProfileFailure.TooMany else ProfileFailure.NotCreated
 }

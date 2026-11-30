@@ -6,6 +6,8 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
+import com.wobblebot.papotons.data.profile.MAX_PROFILES
+import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.ui.board.FakePhotoStore
@@ -151,6 +153,18 @@ class ProfilesViewModelTest {
 
         assertEquals(ProfileFailure.NotCreated, viewModel.uiState.value.failure)
         assertEquals(1, viewModel.uiState.value.profiles.size)
+    }
+
+    @Test
+    fun `a profile beyond the limit is refused as one too many`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        dao.profiles.value += (1 until MAX_PROFILES).map { ProfileEntity(FIRST_PROFILE_ID + it, "Utilisateur $it", startBoardId = null) }
+        val viewModel = viewModel()
+
+        viewModel.onCreate("Anna")
+
+        assertEquals(ProfileFailure.TooMany, viewModel.uiState.value.failure)
+        assertEquals(MAX_PROFILES, viewModel.uiState.value.profiles.size)
     }
 
     @Test

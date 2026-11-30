@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wobblebot.papotons.data.board.BoardRepository
+import com.wobblebot.papotons.data.board.ScreenStillLinkedException
+import com.wobblebot.papotons.data.board.TooManyScreensException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
@@ -17,7 +19,7 @@ import javax.inject.Inject
 private const val TAG = "ScreensViewModel"
 
 /** Une action sur les écrans qui n'a rien changé. */
-enum class ScreenFailure { NotCreated, NotRenamed, NotDeleted, NotMoved }
+enum class ScreenFailure { NotCreated, NotRenamed, NotDeleted, NotMoved, StillLinked, TooMany }
 
 /** Les écrans eux-mêmes viennent de la grille affichée ([com.wobblebot.papotons.ui.board.DisplayedBoard.screens]). */
 @Immutable
@@ -43,16 +45,21 @@ class ScreensViewModel @Inject constructor(
         work.clearFailure()
     }
 
-    fun onCreate(name: String, size: BoardSize) = work.run(ScreenFailure.NotCreated, targetId = null) { repository.createScreen(name, size) }
+    fun onCreate(name: String, size: BoardSize) = work.run(::creationFailure, targetId = null) { repository.createScreen(name, size) }
 
     fun onRename(screenId: Long, name: String) = work.run(ScreenFailure.NotRenamed, screenId) { repository.renameScreen(screenId, name) }
 
     /** Les photos de ses cases sont effacées après la suppression en base : jamais avant. */
-    fun onDelete(screenId: Long) = work.run(ScreenFailure.NotDeleted, screenId) {
+    fun onDelete(screenId: Long) = work.run(::deletionFailure, screenId) {
         repository.deleteScreen(screenId).forEach { photos.delete(it) }
     }
 
     /** [offset] : 1 vers la fin des onglets, -1 vers le début. */
     fun onMove(screenId: Long, offset: Int) = work.run(ScreenFailure.NotMoved, screenId) { repository.moveScreen(screenId, offset) }
 
+    private fun creationFailure(exception: Exception) =
+        if (exception is TooManyScreensException) ScreenFailure.TooMany else ScreenFailure.NotCreated
+
+    private fun deletionFailure(exception: Exception) =
+        if (exception is ScreenStillLinkedException) ScreenFailure.StillLinked else ScreenFailure.NotDeleted
 }

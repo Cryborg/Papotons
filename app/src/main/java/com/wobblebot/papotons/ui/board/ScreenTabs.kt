@@ -22,13 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Screen
 import kotlinx.collections.immutable.ImmutableList
 
@@ -45,15 +41,13 @@ private val TAB_HORIZONTAL_PADDING = 16.dp
  */
 @Composable
 fun ScreenTabs(screens: ImmutableList<Screen>, selectedId: Long, onChosen: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val rowDescription = stringResource(R.string.screen_tabs_description)
     Row(
         horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxHeight()
             .horizontalScroll(rememberScrollState())
-            .selectableGroup()
-            .semantics { contentDescription = rowDescription },
+            .selectableGroup(),
     ) {
         for (screen in screens) {
             ScreenTab(screen.name, isSelected = screen.id == selectedId, onClick = { onChosen(screen.id) })

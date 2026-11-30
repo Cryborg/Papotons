@@ -165,4 +165,6 @@ internal val ScreenFailure.message: Int
         ScreenFailure.NotRenamed -> R.string.screen_not_renamed
         ScreenFailure.NotDeleted -> R.string.screen_not_deleted
         ScreenFailure.NotMoved -> R.string.screen_not_moved
+        ScreenFailure.StillLinked -> R.string.screen_still_linked
+        ScreenFailure.TooMany -> R.string.screen_too_many
     }
