@@ -376,6 +376,23 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `listening in the editor speaks the cell at once and leaves the sentence alone`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+        val refreshesBefore = volume.refreshCount
+
+        viewModel.onEditorListen("un verre d'eau")
+
+        assertEquals(listOf("un verre d'eau"), speaker.spoken)
+        // Un second appui remplace le premier au lieu d'attendre derrière lui.
+        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(refreshesBefore + 1, volume.refreshCount)
+        assertEquals(listOf("je"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `an empty sentence is never sent to the voice`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
