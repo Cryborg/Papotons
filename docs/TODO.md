@@ -62,5 +62,5 @@ Ce qui a été tranché, avec la raison et la date. Une revue ou une routine ne 
 - **IDEE-2** Grilles évolutives : cases masquées qu'on dévoile au fur et à mesure.
 - **IDEE-4** Statistiques d'usage locales pour l'orthophoniste (jamais envoyées nulle part).
 - **IDEE-5** Autres bibliothèques de pictos via Global Symbols.
-- **IDEE-6** Réglages de parole : anti-rebond des appuis répétés (les mots touchés se mettent en file : une rafale se dit en entier, seul « Tout effacer » la coupe), retour à l'accueil après un mot pris dans un dossier, prononciation mot par mot désactivable, choix du moteur et de la voix.
+- **IDEE-6** Réglages de parole : anti-rebond des appuis répétés (les mots touchés se mettent en file : une rafale se dit en entier, seul « Tout effacer » la coupe), retour à l'accueil après un mot pris dans un dossier, prononciation mot par mot désactivable, choix du moteur.
 - **IDEE-7** Importer un `.obz` ou un `.obf` d'une autre appli (Cboard, CoughDrop) **comme dossier** dans les grilles actuelles, sans rien remplacer : choix de l'emplacement, ids renumérotés, images en `path`, `data:` ou adresse ARASAAC (téléchargées seulement si le réseau est là), `action` des boutons, budget de 25 Mo de la sauvegarde Android. Aujourd'hui seule une sauvegarde de Papotons se restaure.

@@ -15,6 +15,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -142,6 +143,34 @@ class ProfilesViewModelTest {
         viewModel.onExitLockChanged(42, isLocked = true)
         assertEquals(ProfileFailure.ExitLockNotSaved, viewModel.uiState.value.failure)
         assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `the voice is saved for its profile only, and a refused write is reported`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
+        val viewModel = viewModel()
+
+        viewModel.onVoiceChosen(anna, "fr-fr-x-abc")
+        assertEquals(listOf(null, "fr-fr-x-abc"), viewModel.uiState.value.profiles.map { it.voiceName })
+
+        viewModel.onVoiceChosen(42, null)
+        assertEquals(ProfileFailure.VoiceNotSaved, viewModel.uiState.value.failure)
+        assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    /** Toucher la voix déjà cochée ne doit pas allumer « non sauvegardé ». */
+    @Test
+    fun `choosing the saved voice again writes nothing`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
+        val viewModel = viewModel()
+        viewModel.onVoiceChosen(anna, "fr-fr-x-abc")
+        val (_, count) = repository.snapshot()
+        repository.markSaved(count)
+
+        viewModel.onVoiceChosen(anna, "fr-fr-x-abc")
+        viewModel.onVoiceChosen(FIRST_PROFILE_ID, null)
+
+        assertFalse(repository.observeUnsavedChanges().first())
     }
 
     @Test

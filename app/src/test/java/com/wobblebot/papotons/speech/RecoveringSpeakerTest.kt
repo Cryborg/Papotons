@@ -4,6 +4,7 @@ import android.speech.tts.TextToSpeech
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 private const val MAX_ACCEPTABLE_INIT_WAIT_MS = 10_000L
 
@@ -17,6 +18,9 @@ class RecoveringSpeakerTest {
         val spoken = mutableListOf<String>()
         val interruptions = mutableListOf<Boolean>()
         var isShutDown = false
+        var voices = listOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.FRANCE, isOffline = true))
+        val usedVoices = mutableListOf<String?>()
+        val previews = mutableListOf<Pair<String, String?>>()
 
         override fun speak(text: String, interrupt: Boolean): Boolean {
             val accepts = acceptsSpeech && text != refusedText
@@ -31,9 +35,20 @@ class RecoveringSpeakerTest {
             stopCount++
         }
 
-        override fun configure(): Boolean {
+        override fun configure(): EngineSetup {
             configurationFailure?.let { throw it }
-            return hasLocalVoice
+            return EngineSetup(hasLocalVoice, if (hasLocalVoice) voices else emptyList())
+        }
+
+        override fun useVoice(name: String?) {
+            usedVoices += name
+        }
+
+        override fun refreshVoices(): List<VoiceOption> = voices
+
+        override fun preview(text: String, voiceName: String?): Boolean {
+            if (acceptsSpeech) previews += text to voiceName
+            return acceptsSpeech
         }
 
         override fun shutdown() {
@@ -460,5 +475,165 @@ class RecoveringSpeakerTest {
         speaker.recoverIfNeeded()
 
         assertEquals(1, factory.engines.size)
+    }
+
+    @Test
+    fun `the voice wanted before the init is set up by the engine, and by every engine recreated`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        engine(0).acceptsSpeech = false
+
+        speaker.speak("je", interrupt = false)
+        engine(1).callbacks.onInit(true)
+
+        assertEquals(listOf<String?>("fr-b"), engine(0).usedVoices)
+        assertEquals(listOf<String?>("fr-b"), engine(1).usedVoices)
+        assertEquals(listOf("je"), engine(1).spoken)
+    }
+
+    @Test
+    fun `a voice changed while the engine is ready goes to it at once, never while it starts`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        speaker.useVoice("fr-a")
+        assertEquals(emptyList<String?>(), engine(0).usedVoices)
+        engine(0).callbacks.onInit(true)
+
+        speaker.useVoice(null)
+
+        assertEquals(listOf("fr-a", null), engine(0).usedVoices)
+    }
+
+    @Test
+    fun `without a voice of the language, no voice is set`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-a")
+        engine(0).hasLocalVoice = false
+        engine(0).callbacks.onInit(true)
+
+        speaker.useVoice("fr-b")
+
+        assertEquals(emptyList<String?>(), engine(0).usedVoices)
+    }
+
+    /** Une voix choisie qui casse ne fait pas taire l'appli : la voix automatique la remplace. */
+    @Test
+    fun `an utterance failing with a chosen voice falls back to the automatic voice instead of going silent`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+
+        assertEquals(SpeechStatus.Ready, speaker.status.value)
+        assertEquals(listOf("fr-b", null), engine(0).usedVoices)
+        assertEquals(1, engine(0).stopCount)
+        assertEquals(listOf("fr-a", "fr-b"), speaker.voices.value.map { it.name })
+        speaker.speak("je", interrupt = false)
+        assertEquals(listOf("je"), engine(0).spoken)
+    }
+
+    /** Le repli ne vaut qu'une fois : avec la voix automatique, l'échec est une panne du moteur. */
+    @Test
+    fun `a second failure after the fallback makes speech unavailable`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+
+        assertEquals(SpeechStatus.Unavailable, speaker.status.value)
+    }
+
+    @Test
+    fun `a failed voice stays aside for this engine only, another voice is still used`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+
+        speaker.useVoice("fr-a")
+        speaker.useVoice("fr-b")
+        engine(0).acceptsSpeech = false
+        speaker.speak("je", interrupt = false)
+        engine(1).callbacks.onInit(true)
+
+        assertEquals(listOf("fr-b", null, "fr-a", null), engine(0).usedVoices)
+        assertEquals(listOf<String?>("fr-b"), engine(1).usedVoices)
+    }
+
+    @Test
+    fun `reading the voices again gives a failed voice another try`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+
+        speaker.refreshVoices()
+
+        assertEquals(listOf("fr-b", null, "fr-b"), engine(0).usedVoices)
+    }
+
+    @Test
+    fun `voices installed meanwhile are listed once read again, never while the engine starts`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.refreshVoices()
+        assertEquals(emptyList<VoiceOption>(), speaker.voices.value)
+        engine(0).callbacks.onInit(true)
+        engine(0).voices = listOf(VoiceOption("fr-c", Locale.CANADA_FRENCH, isOffline = true))
+
+        speaker.refreshVoices()
+
+        assertEquals(listOf("fr-c"), speaker.voices.value.map { it.name })
+    }
+
+    @Test
+    fun `the voices to choose from are those of the ready engine, and none once it fails`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        assertEquals(emptyList<VoiceOption>(), speaker.voices.value)
+
+        engine(0).callbacks.onInit(true)
+        assertEquals(listOf("fr-a", "fr-b"), speaker.voices.value.map { it.name })
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        assertEquals(emptyList<VoiceOption>(), speaker.voices.value)
+    }
+
+    @Test
+    fun `a missing voice of the language leaves nothing to choose`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        engine(0).hasLocalVoice = false
+        engine(0).callbacks.onInit(true)
+
+        assertEquals(emptyList<VoiceOption>(), speaker.voices.value)
+    }
+
+    @Test
+    fun `a voice is heard only once the engine is ready`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.preview("bonjour", "fr-b")
+        engine(0).callbacks.onInit(true)
+
+        speaker.preview("bonjour", "fr-b")
+
+        assertEquals(listOf("bonjour" to "fr-b"), engine(0).previews)
+        assertEquals(emptyList<String>(), engine(0).spoken)
+    }
+
+    @Test
+    fun `a refused voice preview recreates the engine without saying it later`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        engine(0).callbacks.onInit(true)
+        engine(0).acceptsSpeech = false
+
+        speaker.preview("bonjour", "fr-b")
+        engine(1).callbacks.onInit(true)
+
+        assertTrue(engine(0).isShutDown)
+        assertEquals(SpeechStatus.Ready, speaker.status.value)
+        assertEquals(emptyList<String>(), engine(1).spoken)
+        assertEquals(emptyList<Pair<String, String?>>(), engine(1).previews)
     }
 }

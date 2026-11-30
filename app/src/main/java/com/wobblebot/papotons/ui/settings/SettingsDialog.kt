@@ -60,6 +60,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.about.AboutDialog
 import com.wobblebot.papotons.ui.hideNavigationBar
 import com.wobblebot.papotons.update.UpdateReadyDialog
@@ -89,6 +90,8 @@ data class SettingsContent(
     /** La taille présélectionnée d'un nouvel écran : celle de l'écran affiché. */
     val newScreenSize: BoardSize,
     val profiles: ProfilesUiState,
+    /** Les voix au choix, dans l'ordre de leur numéro ; vide tant que la voix n'est pas prête. */
+    val voices: ImmutableList<VoiceOption>,
     val caregivers: CaregiversUiState,
     val hasUnsavedChanges: Boolean,
     /** L'appli est épinglée en ce moment (l'option cochée ne fait que le demander). */
@@ -111,6 +114,7 @@ fun SettingsDialog(
     profileActions: ProfileActions,
     caregiverActions: CaregiverActions,
     screenActions: ScreenActions,
+    voiceActions: VoiceActions,
     onPageChosen: (SettingsPage) -> Unit,
     onEditBoards: () -> Unit,
     onBackup: () -> Unit,
@@ -185,6 +189,7 @@ fun SettingsDialog(
                             SettingsPage.Profiles -> ProfilesPage(content.profiles, profileActions)
                             SettingsPage.Caregivers -> CaregiversPage(content.caregivers, caregiverActions)
                             SettingsPage.Screens -> ScreensPage(content.screens, content.screensState, content.newScreenSize, screenActions)
+                            SettingsPage.Voice -> VoicePage(content.profiles, content.voices, voiceActions)
                         }
                     }
                 }
@@ -208,6 +213,9 @@ private fun pageTitle(page: SettingsPage, content: SettingsContent): String = wh
     SettingsPage.Screens -> content.profiles.openProfileName()
         ?.let { stringResource(R.string.settings_screens_of, it) }
         ?: stringResource(R.string.settings_screens)
+    SettingsPage.Voice -> content.profiles.openProfileName()
+        ?.let { stringResource(R.string.settings_voice_of, it) }
+        ?: stringResource(R.string.settings_voice)
 }
 
 /** Fermer à l'accueil, revenir en sous-page ; le titre est le titre de la page. */
@@ -269,6 +277,14 @@ private fun ColumnScope.SettingsHome(
             onClick = { onPageChosen(SettingsPage.Screens) },
         )
         if (openProfile != null) {
+            SettingsDivider()
+            SettingsRow(
+                icon = R.drawable.ic_record_voice_over,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_voice),
+                summary = voiceTitle(openProfile.voiceName, content.voices),
+                onClick = { onPageChosen(SettingsPage.Voice) },
+            )
             SettingsDivider()
             SettingsSwitchRow(
                 icon = R.drawable.ic_exit_to_app,
@@ -427,7 +443,8 @@ private fun SettingsDialogPreview() {
             screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS)),
             screensState = ScreensUiState(),
             newScreenSize = BoardSize.STANDARD,
-            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true), Profile(2, "Anna", isExitLocked = false)), openProfileId = 1),
+            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null), Profile(2, "Anna", isExitLocked = false, voiceName = null)), openProfileId = 1),
+            voices = persistentListOf(),
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),
             hasUnsavedChanges = true,
             isAppPinned = false,
@@ -437,6 +454,7 @@ private fun SettingsDialogPreview() {
         profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
         screenActions = ScreenActions(onCreate = { _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
+        voiceActions = VoiceActions(onChosen = { _, _ -> }, onPreview = {}),
         onPageChosen = {},
         onEditBoards = {},
         onBackup = {},

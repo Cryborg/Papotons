@@ -23,6 +23,7 @@ import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.domain.storableVoiceName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -229,7 +230,7 @@ class BoardRepository @Inject constructor(
         null
     }
 
-    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked) } }
+    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName) } }
 
     /** Un nouvel utilisateur avec un vocabulaire de base neuf, en taille standard ; il ne devient pas l'utilisateur ouvert. */
     suspend fun createProfile(name: String): Long {
@@ -243,6 +244,13 @@ class BoardRepository @Inject constructor(
     /** Une écriture de grilles : l'option part dans la sauvegarde. */
     suspend fun setExitLocked(profileId: Long, isLocked: Boolean) {
         val count = write { boardDao.setExitLocked(profileId, isLocked) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : la voix part dans la sauvegarde. `null` : la voix automatique. */
+    suspend fun setVoice(profileId: Long, voiceName: String?) {
+        require(voiceName == storableVoiceName(voiceName)) { "Voice name not storable" }
+        val count = write { boardDao.setVoice(profileId, voiceName) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 

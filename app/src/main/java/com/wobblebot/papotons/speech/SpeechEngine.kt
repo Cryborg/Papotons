@@ -14,11 +14,21 @@ interface SpeechEngine {
     /** Coupe ce qui se dit et vide la file. */
     fun stop()
 
+    /** Règle sortie audio, langue et voix automatique après un `onInit` réussi. */
+    fun configure(): EngineSetup
+
+    /** Met la voix [name] pour les énoncés suivants, ou la voix automatique si elle n'est pas là (ou `null`). */
+    fun useVoice(name: String?)
+
+    /** Relit les voix au choix (une voix installée ou retirée depuis) et remet la voix de l'utilisateur. */
+    fun refreshVoices(): List<VoiceOption>
+
     /**
-     * Règle sortie audio, langue et voix après un `onInit` réussi. Vrai quand une voix locale
-     * de la langue est en place.
+     * Dit [text] avec la voix [voiceName] (automatique si `null` ou absente), en coupant tout, puis
+     * remet la voix de l'utilisateur. Rien si la voix n'a pas pu être mise ; faux quand le moteur
+     * refuse l'énoncé. Une erreur pendant l'essai ne compte pas comme une panne.
      */
-    fun configure(): Boolean
+    fun preview(text: String, voiceName: String?): Boolean
 
     fun shutdown()
 
@@ -30,6 +40,9 @@ interface SpeechEngine {
         fun onUtteranceError(errorCode: Int)
     }
 }
+
+/** Ce que [SpeechEngine.configure] a mis en place. [voices] : les voix au choix, vide sans voix locale. */
+data class EngineSetup(val hasLocalVoice: Boolean, val voices: List<VoiceOption>)
 
 fun interface SpeechEngineFactory {
     /** Peut appeler `onInit(false)`, jamais `onInit(true)`, avant de rendre la main (aucun moteur installé). */

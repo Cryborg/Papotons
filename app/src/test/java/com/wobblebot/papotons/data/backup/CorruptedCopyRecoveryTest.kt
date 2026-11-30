@@ -290,6 +290,19 @@ class CorruptedCopyRecoveryTest {
         assertEquals(listOf(false, true, true), profiles.map { it.isExitLocked })
     }
 
+    /** Copie d'avant les voix (colonne absente) ou voix brouillée : la voix automatique ; une voix lisible revient. */
+    @Test
+    fun `a readable voice comes back, a missing or damaged one is the automatic voice`() = runTest {
+        val profiles = recover(
+            tables(
+                profiles = listOf(profile(1) + ("voice_name" to "fr-fr-x-frb-local"), profile(2, "Marie"), profile(3, "Zoé") + ("voice_name" to "fr\uFFFDlocal")),
+                boards = listOf(board(1, screenPosition = 0), board(10, profileId = 2, screenPosition = 0), board(20, profileId = 3, screenPosition = 0)),
+            ),
+        )!!.content.profiles
+
+        assertEquals(listOf("fr-fr-x-frb-local", null, null), profiles.map { it.voiceName })
+    }
+
     @Test
     fun `a profile whose screens are all lost opens on a board that no folder opens`() = runTest {
         val recovered = recover(

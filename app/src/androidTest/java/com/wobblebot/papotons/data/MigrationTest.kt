@@ -163,4 +163,45 @@ class MigrationTest {
             database.close()
         }
     }
+
+    /**
+     * Une colonne ajoutée, rien de recréé : chaque utilisateur garde son nom et son option de sortie,
+     * prend la voix automatique, et aucune grille ni case ne bouge (la clé étrangère des grilles vers
+     * les utilisateurs tient).
+     */
+    @Test
+    fun version5ProfilesGainTheAutomaticVoiceWithoutLosingAnything() {
+        helper.createDatabase(DATABASE_NAME, 5).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked) VALUES (1, 'Léo', NULL, 1), (2, 'Anna', NULL, 0)")
+            execSQL(
+                "INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES " +
+                    "(1, 'home', 2, 2, 1, 1, 0), (2, 'food', 1, 1, 1, 2, NULL), (1000, 'home', 2, 3, 2, 1, 0)"
+            )
+            execSQL(
+                "INSERT INTO cells (id, board_id, grid_row, grid_column, label, linked_board_id) VALUES " +
+                    "(1, 1, 0, 1, 'manger', 2), (2, 1000, 1, 2, 'moi', NULL)"
+            )
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 6, true).apply {
+            query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+            close()
+        }
+
+        val database = buildDatabase(context, DATABASE_NAME)
+        try {
+            val (profiles, boards, cells) = runBlocking { database.boardDao().snapshot() }
+            assertEquals(listOf(Triple(1L, "Léo", true), Triple(2L, "Anna", false)), profiles.map { Triple(it.id, it.name, it.isExitLocked) })
+            assertEquals(listOf(null, null), profiles.map { it.voiceName })
+            assertEquals(listOf(1L to 1L, 2L to 1L, 1000L to 2L), boards.map { it.id to it.profileId })
+            assertEquals(
+                listOf(listOf<Any?>(1L, 1L, 0L, 1L, "manger", 2L), listOf<Any?>(2L, 1000L, 1L, 2L, "moi", null)),
+                cells.sortedBy { it.id }.map { listOf(it.id, it.boardId, it.row.toLong(), it.column.toLong(), it.label, it.linkedBoardId) },
+            )
+        } finally {
+            database.close()
+        }
+    }
 }

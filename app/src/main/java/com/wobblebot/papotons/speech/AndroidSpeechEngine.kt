@@ -9,6 +9,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.domain.storableVoiceName
 import com.wobblebot.papotons.domain.takeWhole
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
@@ -16,6 +17,13 @@ import javax.inject.Inject
 
 private const val TAG = "AndroidSpeechEngine"
 private const val UTTERANCE_ID_PREFIX = "papotons-"
+
+/** Distinct de [UTTERANCE_ID_PREFIX], qu'il ne prolonge pas : l'erreur d'un essai ne rend pas la voix indisponible. */
+private const val PREVIEW_ID_PREFIX = "preview-"
+
+/** Le moteur de Google liste aussi un alias de sa voix par défaut, pour l'ancien `setLanguage`. */
+private const val LEGACY_ALIAS_FEATURE = "legacySetLanguageVoice"
+private const val LEGACY_ALIAS_SUFFIX = "-language"
 
 /**
  * `TextToSpeech` sur le contexte d'application : le service du moteur reste lié tant que
@@ -36,16 +44,34 @@ class AndroidSpeechEngine(
     /** Une erreur sur un énoncé coupé par une interruption est ignorée : seuls comptent les suivants. */
     private var firstLiveUtterance = 0L
 
+    private var previewCount = 0L
+
+    /** La langue voulue, posée à `configure`. */
+    private var locale: Locale? = null
+
+    /** Les voix au choix (locales, de la langue), lues à `configure` et à [refreshVoices]. */
+    private var offlineVoices: List<VoiceOption> = emptyList()
+    private var voicesByName: Map<String, Voice> = emptyMap()
+
+    /** La voix posée par `ensureOfflineVoice` : celle de « Automatique ». */
+    private var automaticVoice: Voice? = null
+
+    /** La voix de l'utilisateur, remise après un essai et à chaque relecture des voix. */
+    private var wantedVoice: String? = null
+
     override fun speak(text: String, interrupt: Boolean): Boolean {
         val utteranceNumber = ++utteranceCount
         if (interrupt) firstLiveUtterance = utteranceNumber
+        val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+        return say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber)
+    }
+
+    private fun say(text: String, queueMode: Int, utteranceId: String): Boolean {
         // À partir de la longueur maximale (incluse) le moteur refuse tout, ce qui passerait pour
         // une panne. La coupe ne tombe jamais au milieu d'un emoji (paire de substitution).
         val maxLength = TextToSpeech.getMaxSpeechInputLength() - 1
         if (text.length > maxLength) Log.w(TAG, "Utterance of ${text.length} characters cut to $maxLength")
-        val utterance = text.takeWhole(maxLength)
-        val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        return textToSpeech.speak(utterance, queueMode, null, UTTERANCE_ID_PREFIX + utteranceNumber) != TextToSpeech.ERROR
+        return textToSpeech.speak(text.takeWhole(maxLength), queueMode, null, utteranceId) != TextToSpeech.ERROR
     }
 
     override fun stop() {
@@ -58,7 +84,7 @@ class AndroidSpeechEngine(
         }
     }
 
-    override fun configure(): Boolean {
+    override fun configure(): EngineSetup {
         textToSpeech.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -75,6 +101,10 @@ class AndroidSpeechEngine(
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
+                if (utteranceId?.startsWith(PREVIEW_ID_PREFIX) == true) {
+                    Log.w(TAG, "Voice preview failed with error $errorCode")
+                    return
+                }
                 // Certains moteurs ne donnent pas l'id : l'erreur compte alors.
                 val utteranceNumber = utteranceId?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull()
                 mainHandler.post {
@@ -87,21 +117,84 @@ class AndroidSpeechEngine(
         val languageResult = textToSpeech.setLanguage(locale)
         if (!isLanguageAvailable(languageResult)) {
             Log.w(TAG, "No $languageTag voice installed (setLanguage returned $languageResult)")
-            return false
+            return EngineSetup(hasLocalVoice = false, voices = emptyList())
         }
         // La langue est là : une erreur pendant le choix de la voix laisse le moteur parler
         // (`LanguageMissing`) au lieu de le déclarer muet.
         return try {
-            ensureOfflineVoice(locale, languageTag)
+            // Un ensemble vide vaut « aucune information » (certains moteurs le rendent en cas d'erreur).
+            val voices = textToSpeech.voices?.takeIf { it.isNotEmpty() }
+            if (!ensureOfflineVoice(voices, locale, languageTag)) return EngineSetup(hasLocalVoice = false, voices = emptyList())
+            this.locale = locale
+            automaticVoice = textToSpeech.voice
+            rememberVoices(voices.orEmpty(), locale)
+            EngineSetup(hasLocalVoice = true, voices = offlineVoices)
         } catch (exception: RuntimeException) {
             Log.w(TAG, "Could not inspect the engine voices", exception)
-            false
+            EngineSetup(hasLocalVoice = false, voices = emptyList())
         }
     }
 
-    private fun ensureOfflineVoice(locale: Locale, languageTag: String): Boolean {
-        // Un ensemble vide vaut « aucune information » (certains moteurs le rendent en cas d'erreur).
-        val voices = textToSpeech.voices?.takeIf { it.isNotEmpty() }
+    private fun rememberVoices(voices: Set<Voice>, locale: Locale) {
+        val choosable = voices.filter { storableVoiceName(it.name) == it.name }
+            .filterNot { LEGACY_ALIAS_FEATURE in it.features.orEmpty() || it.name.endsWith(LEGACY_ALIAS_SUFFIX) }
+        voicesByName = choosable.associateBy { it.name }
+        offlineVoices = offlineVoicesOf(choosable.map { it.toOption() }, locale)
+    }
+
+    override fun useVoice(name: String?) {
+        wantedVoice = name
+        applyVoice(name)
+    }
+
+    override fun refreshVoices(): List<VoiceOption> {
+        val wanted = locale ?: return offlineVoices
+        try {
+            val voices = textToSpeech.voices?.takeIf { it.isNotEmpty() } ?: return offlineVoices
+            rememberVoices(voices, wanted)
+        } catch (exception: RuntimeException) {
+            Log.w(TAG, "Could not read the engine voices again", exception)
+            return offlineVoices
+        }
+        // Une voix choisie revenue resert ; une voix partie laisse la place à l'automatique.
+        applyVoice(wantedVoice)
+        return offlineVoices
+    }
+
+    override fun preview(text: String, voiceName: String?): Boolean {
+        // Coupé d'abord : le moteur charge une voix dans la file de l'appli, qu'un QUEUE_FLUSH viderait.
+        stop()
+        if (!applyVoice(voiceName)) {
+            // Rien plutôt qu'un essai dans une autre voix que celle annoncée.
+            applyVoice(wantedVoice)
+            return true
+        }
+        // La voix d'un énoncé part avec lui (son nom est dans la requête) : remettre tout de suite
+        // celle de l'utilisateur ne change pas l'essai.
+        val isAccepted = say(text, TextToSpeech.QUEUE_ADD, PREVIEW_ID_PREFIX + ++previewCount)
+        if (!applyVoice(wantedVoice)) Log.w(TAG, "User voice not restored after a preview")
+        return isAccepted
+    }
+
+    /**
+     * Vrai quand la voix est en place, ou quand il n'y a rien à choisir. Une voix absente ou refusée
+     * laisse la voix d'avant : un moteur qui lève ici ne doit jamais couper la parole.
+     */
+    private fun applyVoice(name: String?): Boolean {
+        val target = resolveVoice(name, offlineVoices, automaticVoice?.name) ?: return true
+        if (name != null && target != name) Log.w(TAG, "Voice $name not installed, automatic voice used")
+        val voice = voicesByName[target] ?: automaticVoice?.takeIf { it.name == target } ?: return false
+        val result = try {
+            textToSpeech.setVoice(voice)
+        } catch (exception: RuntimeException) {
+            Log.w(TAG, "Could not switch to voice $target", exception)
+            return false
+        }
+        if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Could not switch to voice $target (result $result)")
+        return result == TextToSpeech.SUCCESS
+    }
+
+    private fun ensureOfflineVoice(voices: Set<Voice>?, locale: Locale, languageTag: String): Boolean {
         val choice = chooseOfflineVoice(textToSpeech.voice?.toOption(), voices?.map { it.toOption() }, locale)
         return when (choice) {
             VoiceChoice.KeepCurrent -> true
@@ -138,6 +231,7 @@ class AndroidSpeechEngine(
         name = name,
         locale = locale,
         isOffline = !isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features.orEmpty(),
+        gender = voiceGender(features),
     )
 
     class Factory @Inject constructor(@ApplicationContext private val context: Context) : SpeechEngineFactory {

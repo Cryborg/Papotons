@@ -27,6 +27,7 @@ import com.wobblebot.papotons.domain.sentenceText
 import com.wobblebot.papotons.domain.sentenceTokens
 import com.wobblebot.papotons.speech.MediaVolume
 import com.wobblebot.papotons.speech.Speaker
+import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.PersistentList
@@ -43,8 +44,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -210,6 +213,9 @@ class BoardViewModel @Inject constructor(
         }.combine(verbForms) { state, page -> state.copy(verbForms = page) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
 
+    /** Les voix au choix pour les Réglages, vide tant que la voix n'est pas prête. */
+    val voices: StateFlow<List<VoiceOption>> = speaker.voices
+
     /** L'ouverture du premier écran en cours, pour ne pas la lancer deux fois. */
     private var homeOpening: Job? = null
 
@@ -236,6 +242,13 @@ class BoardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             repository.profileSwitches.drop(1).collect { onProfileSwitched() }
+        }
+        viewModelScope.launch {
+            // La voix suit l'utilisateur ouvert, et le choix fait dans les Réglages. Un utilisateur pas
+            // encore lu (ou tout juste supprimé) ne remet pas la voix automatique.
+            combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
+                profiles.firstOrNull { it.id == openProfileId }
+            }.filterNotNull().map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice)
         }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
@@ -500,11 +513,17 @@ class BoardViewModel @Inject constructor(
     /**
      * À chaque `ON_START` (retour au premier plan, mais aussi rotation) et sur « Réessayer » :
      * une voix a pu être installée ou le moteur réactivé entre-temps, parfois sans que l'appli
-     * ne quitte le premier plan (écran partagé). Le volume a pu changer aussi : il est relu.
+     * ne quitte le premier plan (écran partagé). Les voix et le volume ont pu changer aussi : ils sont relus.
      */
     fun recoverSpeech() {
         speaker.recoverIfNeeded()
+        speaker.refreshVoices()
         mediaVolume.refresh()
+    }
+
+    /** « Écouter » dans les Réglages : [text] dit avec la voix [voiceName], sans la choisir. */
+    fun onVoicePreview(text: String, voiceName: String?) {
+        speaker.preview(text, voiceName)
     }
 
     /** Monte le son à un niveau audible ; s'il reste coupé, la modale pour l'adulte s'ouvre. */

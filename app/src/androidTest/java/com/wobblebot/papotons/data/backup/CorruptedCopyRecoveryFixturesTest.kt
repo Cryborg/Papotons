@@ -163,7 +163,7 @@ class CorruptedCopyRecoveryFixturesTest {
     /** Une base d'une version future de Papotons, ou d'autre chose : rien n'est proposé. */
     @Test
     fun aSchemaPapotonsNeverWroteIsNotRead() {
-        checkEdited("PRAGMA user_version = 6", null)
+        checkEdited("PRAGMA user_version = ${RECOVERABLE_SCHEMAS.last + 1}", null)
         checkEdited("PRAGMA user_version = 0", null)
     }
 

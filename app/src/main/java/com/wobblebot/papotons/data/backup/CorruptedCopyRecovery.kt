@@ -14,16 +14,22 @@ import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.domain.storableVoiceName
 
-/** Le premier schéma avec des utilisateurs, et le premier avec des écrans. */
+/** Le premier schéma avec des utilisateurs. */
 internal const val FIRST_SCHEMA_WITH_PROFILES = 4
+
+/** Le premier schéma avec des écrans. */
 private const val FIRST_SCHEMA_WITH_SCREENS = 5
+
+/** Le premier schéma avec une voix par utilisateur. */
+private const val FIRST_SCHEMA_WITH_VOICES = 6
 
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2
 
 /** Les schémas que Papotons a écrits. */
-val RECOVERABLE_SCHEMAS = 1..FIRST_SCHEMA_WITH_SCREENS
+val RECOVERABLE_SCHEMAS = 1..FIRST_SCHEMA_WITH_VOICES
 
 /** Un caractère de remplacement stocké tel quel : le texte a été abîmé avant d'être écrit (décodé ailleurs sans vérification). */
 private const val REPLACEMENT_CHARACTER = '\uFFFD'
@@ -117,7 +123,7 @@ private fun recoverProfiles(
         if (id in profiles) {
             // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
             // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
-            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true)
+            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true, voiceName = null)
             degrade("profile id repeated")
             continue
         }
@@ -126,7 +132,9 @@ private fun recoverProfiles(
         val name = row.readableText("name")?.takeIf(::isValidProfileName) ?: defaultProfileName.also { degrade("profile name") }
         // Brouillé : protégé, comme un nouvel utilisateur. Le pire est un adulte qui doit le déverrouiller.
         val isExitLocked = row.long("is_exit_locked") != 0L
-        profiles[id] = ProfileEntity(id = id, name = name, startBoardId = row.long("start_board_id"), isExitLocked = isExitLocked)
+        // Absente d'une copie d'avant les voix, ou brouillée : la voix automatique.
+        val voiceName = storableVoiceName(row.readableText("voice_name"))
+        profiles[id] = ProfileEntity(id = id, name = name, startBoardId = row.long("start_board_id"), isExitLocked = isExitLocked, voiceName = voiceName)
     }
     return profiles
 }

@@ -6,11 +6,23 @@ import kotlinx.coroutines.flow.StateFlow
 interface Speaker {
     val status: StateFlow<SpeechStatus>
 
+    /** Les voix au choix (locales, de la langue), dans l'ordre de leur numéro ; vide hors [SpeechStatus.Ready]. */
+    val voices: StateFlow<List<VoiceOption>>
+
     /**
      * Prononce [text] après ce qui se dit déjà (des mots touchés vite s'entendent tous), ou en
      * coupant tout si [interrupt] (la phrase entière remplace les mots en attente).
      */
     fun speak(text: String, interrupt: Boolean)
+
+    /** La voix des mots suivants, gardée pour tout moteur recréé ; `null` ou absente : la voix automatique. */
+    fun useVoice(name: String?)
+
+    /** Relit les voix installées (une voix ajoutée ou retirée pendant que l'appli dormait). */
+    fun refreshVoices()
+
+    /** Fait entendre [text] avec la voix [voiceName], en coupant tout ; rien tant que la voix n'est pas prête. */
+    fun preview(text: String, voiceName: String?)
 
     /** Coupe ce qui se dit et oublie les mots en attente. */
     fun stop()

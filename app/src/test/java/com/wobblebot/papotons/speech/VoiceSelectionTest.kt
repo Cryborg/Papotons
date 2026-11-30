@@ -128,4 +128,46 @@ class VoiceSelectionTest {
 
         assertEquals(VoiceChoice.SwitchTo("fr-local"), chooseOfflineVoice(null, available, french))
     }
+
+    @Test
+    fun `the voices to choose from are the offline ones of the language, exact country first then by name`() {
+        val available = setOf(
+            VoiceOption("fr-c-local", french, isOffline = true),
+            VoiceOption("ca-a-local", canadianFrench, isOffline = true),
+            VoiceOption("fr-network", french, isOffline = false),
+            VoiceOption("en-local", Locale.US, isOffline = true),
+            VoiceOption("fr-b-local", french, isOffline = true),
+        )
+
+        assertEquals(listOf("fr-b-local", "fr-c-local", "ca-a-local"), offlineVoicesOf(available, french).map { it.name })
+    }
+
+    @Test
+    fun `a wanted voice among the offline voices is used`() {
+        val offline = listOf(VoiceOption("fr-a", french, isOffline = true), VoiceOption("fr-b", french, isOffline = true))
+
+        assertEquals("fr-b", resolveVoice("fr-b", offline, automatic = "fr-a"))
+    }
+
+    @Test
+    fun `a wanted voice no longer installed falls back to the automatic voice`() {
+        val offline = listOf(VoiceOption("fr-a", french, isOffline = true))
+
+        assertEquals("fr-a", resolveVoice("fr-gone", offline, automatic = "fr-a"))
+    }
+
+    @Test
+    fun `no wanted voice means the automatic voice`() {
+        val offline = listOf(VoiceOption("fr-a", french, isOffline = true), VoiceOption("fr-b", french, isOffline = true))
+
+        assertEquals("fr-b", resolveVoice(null, offline, automatic = "fr-b"))
+    }
+
+    @Test
+    fun `the gender is read from the features when the engine gives it`() {
+        assertEquals(VoiceGender.Female, voiceGender(setOf("networkTimeoutMs", "female")))
+        assertEquals(VoiceGender.Male, voiceGender(setOf("MALE")))
+        assertEquals(null, voiceGender(setOf("networkTimeoutMs")))
+        assertEquals(null, voiceGender(null))
+    }
 }
