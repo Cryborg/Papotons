@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +39,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,19 +51,14 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.takeWhole
-import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.ui.board.CellEditorState
-import com.wobblebot.papotons.ui.board.CellPicture
 import com.wobblebot.papotons.ui.board.EditFailure
-import com.wobblebot.papotons.ui.board.PhotoFailure
 import com.wobblebot.papotons.ui.board.EditTarget
-import com.wobblebot.papotons.ui.board.Pictogram
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 
 private val EDITOR_PADDING = 16.dp
 private val SECTION_SPACING = 16.dp
-private val ITEM_SPACING = 8.dp
-private val PICTOGRAM_PREVIEW_SIZE = 96.dp
+internal val EDITOR_ITEM_SPACING = 8.dp
 private val CATEGORY_SWATCH_SIZE = 16.dp
 private const val MAX_SPOKEN_TEXT_LENGTH = 200
 
@@ -120,7 +113,6 @@ private fun CellEditor(
     var isDeleteConfirmOpen by rememberSaveable { mutableStateOf(false) }
     val isFolder = existing?.linkedBoardId != null || (existing == null && asFolder)
     val labelFocus = remember { FocusRequester() }
-    // Un picto choisi dans la recherche remplace celui du brouillon.
     val chosen = state.chosenPictogram
     LaunchedEffect(chosen) {
         if (chosen != null) {
@@ -128,13 +120,24 @@ private fun CellEditor(
             photoFile = null
         }
     }
-    // Une photo prise ou choisie remplace le picto.
     val chosenPhoto = state.chosenPhoto
     LaunchedEffect(chosenPhoto) {
         if (chosenPhoto != null) {
             photoFile = chosenPhoto
             pictogramId = null
         }
+    }
+    val pictureActions = remember(onTakePhoto, onChoosePhoto, onSearchPictogram, onRemovePictogram) {
+        PictureActions(
+            onTakePhoto = onTakePhoto,
+            onChoosePhoto = onChoosePhoto,
+            onSearchPictogram = { onSearchPictogram(label.trim()) },
+            onRemovePicture = {
+                pictogramId = null
+                photoFile = null
+                onRemovePictogram()
+            },
+        )
     }
 
     Dialog(
@@ -176,10 +179,10 @@ private fun CellEditor(
                         .focusRequester(labelFocus),
                 )
                 if (existing == null) {
-                    Section(R.string.editor_kind) {
+                    EditorSection(R.string.editor_kind) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                            verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+                            horizontalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
+                            verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
                         ) {
                             FilterChip(selected = !asFolder, onClick = { asFolder = false }, label = { Text(stringResource(R.string.editor_kind_word)) })
                             FilterChip(selected = asFolder, onClick = { asFolder = true }, label = { Text(stringResource(R.string.editor_kind_folder)) })
@@ -196,58 +199,7 @@ private fun CellEditor(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Section(R.string.editor_pictogram) {
-                    val currentPictogram = pictogramId
-                    val currentPhoto = photoFile
-                    // Nommé : TalkBack confirme qu'une photo ou un picto est en place, une fois l'import fini.
-                    val photoPreview = stringResource(R.string.editor_preview_photo)
-                    val pictogramPreview = stringResource(R.string.editor_preview_pictogram)
-                    if (currentPhoto != null) {
-                        CellPicture(Picture.Photo(currentPhoto), Modifier.size(PICTOGRAM_PREVIEW_SIZE).semantics { contentDescription = photoPreview })
-                    } else if (currentPictogram == null) {
-                        Text(stringResource(R.string.editor_no_pictogram))
-                    } else if (chosen != null && chosen.id == currentPictogram) {
-                        // Pas encore gardé sur l'appareil : l'image de la recherche.
-                        Image(bitmap = chosen.image, contentDescription = pictogramPreview, modifier = Modifier.size(PICTOGRAM_PREVIEW_SIZE))
-                    } else {
-                        Pictogram(currentPictogram, Modifier.size(PICTOGRAM_PREVIEW_SIZE).semantics { contentDescription = pictogramPreview })
-                    }
-                    if (state.isImportingPhoto) {
-                        // Annoncée : la préparation d'une photo peut durer, TalkBack ne doit pas rester muet.
-                        Text(stringResource(R.string.editor_photo_importing), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                    state.photoFailure?.let { failure ->
-                        Text(
-                            stringResource(if (failure == PhotoFailure.NoPhotoApp) R.string.editor_photo_no_app else R.string.editor_photo_failed),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                        verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                    ) {
-                        val canPick = !state.isWriting && !state.isImportingPhoto
-                        if (onTakePhoto != null) {
-                            OutlinedButton(onClick = onTakePhoto, enabled = canPick) { Text(stringResource(R.string.editor_take_photo)) }
-                        }
-                        OutlinedButton(onClick = onChoosePhoto, enabled = canPick) { Text(stringResource(R.string.editor_choose_photo)) }
-                        OutlinedButton(onClick = { onSearchPictogram(label.trim()) }, enabled = canPick) {
-                            Text(stringResource(R.string.editor_search_pictogram))
-                        }
-                        // Visible aussi pendant un import : c'est la sortie d'une image qui ne se charge pas.
-                        if (currentPictogram != null || currentPhoto != null || state.isImportingPhoto) {
-                            TextButton(
-                                onClick = {
-                                    pictogramId = null
-                                    photoFile = null
-                                    onRemovePictogram()
-                                },
-                                enabled = !state.isWriting,
-                            ) { Text(stringResource(R.string.editor_remove_pictogram)) }
-                        }
-                    }
-                }
+                PictureSection(state, pictogramId, photoFile, pictureActions)
                 CategoryPicker(categoryName, onCategoryChange = { categoryName = it })
                 state.failure?.let { failure ->
                     Text(
@@ -258,8 +210,8 @@ private fun CellEditor(
                 }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                    verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+                    horizontalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
+                    verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
                 ) {
                     if (existing != null) {
                         TextButton(onClick = { isDeleteConfirmOpen = true }, enabled = !state.isWriting && !state.isImportingPhoto) {
@@ -332,10 +284,10 @@ private fun DeleteConfirmDialog(label: String, isFolder: Boolean, onConfirm: () 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryPicker(categoryName: String?, onCategoryChange: (String?) -> Unit) {
-    Section(R.string.editor_category) {
+    EditorSection(R.string.editor_category) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-            verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+            horizontalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
+            verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING),
         ) {
             FilterChip(
                 selected = categoryName == null,
@@ -361,8 +313,8 @@ private fun CategoryPicker(categoryName: String?, onCategoryChange: (String?) ->
 }
 
 @Composable
-private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(ITEM_SPACING)) {
+internal fun EditorSection(@StringRes title: Int, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         content()
     }
