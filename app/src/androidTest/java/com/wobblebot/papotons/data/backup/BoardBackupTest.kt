@@ -403,8 +403,29 @@ class BoardBackupTest {
         assertTrue("papotons/unreferenced-images/photos/$UNREFERENCED_PHOTO" in names)
         assertTrue("papotons/unreferenced-images/photos/$PHOTO" !in names)
         assertTrue("papotons/unreferenced-images/pictograms/${orphanPictogram.name}" in names)
+        assertTrue("papotons/unreferenced-images/pictograms/LICENCE.txt" in names)
         assertTrue("papotons/unreferenced-images/pictograms/$DOWNLOADED_PICTOGRAM.png" !in names)
         // Le secours n'est ni une grille ni une image pour la restauration.
+        val before = content()
+        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(before.boards.toSet(), content().boards.toSet())
+    }
+
+    @Test
+    fun recoveryFilesUpToTheEntryLimitLeaveRoomForTheCreditAndTheBoards() = runBlocking {
+        // Assez de petits fichiers de secours pour remplir la borne d'entrées : ni le crédit ni le picto non
+        // visé ne tiennent, et les grilles et le manifeste gardent leur place.
+        val copy = File(copies, "000001-x").apply { mkdirs() }
+        repeat(MAX_ENTRIES) { index -> File(copy, "f$index").writeText("x") }
+        orphanPictogram.writeBytes(image(Color.BLACK, 64))
+
+        backup.export(Uri.fromFile(archive))
+
+        val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toList() }
+        assertTrue("papotons/unreferenced-images/pictograms/LICENCE.txt" !in names)
+        assertTrue("papotons/unreferenced-images/pictograms/${orphanPictogram.name}" !in names)
+        assertEquals(MANIFEST_PATH, names.last())
+        assertTrue(names.size <= MAX_ENTRIES)
         val before = content()
         backup.restore(backup.analyze(Uri.fromFile(archive)))
         assertEquals(before.boards.toSet(), content().boards.toSet())

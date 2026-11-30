@@ -85,11 +85,20 @@ private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
 
-/** Licence des pictos ARASAAC (invariant 5), sans adresse : aucune URL dans le code (invariant 1, `InvariantsTest`). */
+/**
+ * Crédit des pictos ARASAAC (invariant 5), seule source de l'export : licence de chaque image du manifeste
+ * et `LICENCE.txt`. Chaque partie figure aussi dans `about_arasaac_credit` et la fiche Play (`CreditStringsTest`).
+ * Sans adresse : aucune URL dans le code (invariant 1, `InvariantsTest`).
+ */
+internal const val ARASAAC_AUTHOR = "Sergio Palao"
+internal const val ARASAAC_ORIGIN = "ARASAAC"
+internal const val ARASAAC_LICENSE_TYPE = "CC BY-NC-SA 4.0"
+internal const val ARASAAC_OWNER = "Gouvernement d'Aragon (Espagne)"
+
 private val ARASAAC_LICENSE = mapOf(
-    "type" to "CC BY-NC-SA",
-    "author_name" to "Sergio Palao",
-    "copyright_notice" to "Pictogrammes ARASAAC, propriété du gouvernement d'Aragon",
+    "type" to ARASAAC_LICENSE_TYPE,
+    "author_name" to ARASAAC_AUTHOR,
+    "copyright_notice" to "Pictogrammes $ARASAAC_ORIGIN. Propriété : $ARASAAC_OWNER",
 )
 
 /** Tous les utilisateurs, toutes les grilles et toutes les cases : ce qu'une sauvegarde porte et ce qu'une restauration remet. */

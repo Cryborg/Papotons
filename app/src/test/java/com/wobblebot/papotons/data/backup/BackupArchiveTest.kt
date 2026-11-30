@@ -102,8 +102,8 @@ class BackupArchiveTest {
     fun `a pictogram carries the ARASAAC credit`() {
         val image = JSONObject(checkNotNull(entries()[boardPath(1)])).getJSONArray("images").getJSONObject(0)
 
-        assertEquals("Sergio Palao", image.getJSONObject("license").getString("author_name"))
-        assertEquals("CC BY-NC-SA", image.getJSONObject("license").getString("type"))
+        assertEquals(ARASAAC_AUTHOR, image.getJSONObject("license").getString("author_name"))
+        assertEquals(ARASAAC_LICENSE_TYPE, image.getJSONObject("license").getString("type"))
     }
 
     @Test
@@ -282,7 +282,7 @@ class BackupArchiveTest {
         val images = board.getJSONArray("images")
         val pictogram31 = (0 until images.length()).map { images.getJSONObject(it) }.single { it.optLong("ext_papotons_arasaac_id") == 31L }
 
-        assertEquals("Sergio Palao", pictogram31.getJSONObject("license").getString("author_name"))
+        assertEquals(ARASAAC_AUTHOR, pictogram31.getJSONObject("license").getString("author_name"))
     }
 
     @Test

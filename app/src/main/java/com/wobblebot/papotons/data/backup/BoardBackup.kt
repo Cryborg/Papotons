@@ -65,6 +65,7 @@ private const val WRITABLE_ARCHIVE_BYTES = MAX_ARCHIVE_BYTES - MAX_ENTRIES * ENT
 /** Hors du manifeste : les autres lecteurs, et la restauration, les ignorent. Pour un expert. */
 private const val CORRUPTED_COPIES_PREFIX = "papotons/corrupted-databases"
 private const val UNREFERENCED_IMAGES_PREFIX = "papotons/unreferenced-images"
+private const val UNREFERENCED_PICTOGRAMS_PREFIX = "$UNREFERENCED_IMAGES_PREFIX/pictograms"
 
 /**
  * Le bilan d'une récupération, de la copie [copyName] : [copiedAtMs] quand la copie a été faite (date de sa base,
@@ -384,10 +385,23 @@ class BoardBackup @Inject constructor(
         val referencedPictogramFiles = pictogramIds.map { "$it$PICTOGRAM_FILE_EXTENSION" }.toSet()
         val material = copies.copyDirectories().flatMap { copy ->
             copy.listFiles().orEmpty().filter { it.isFile }.map { "$CORRUPTED_COPIES_PREFIX/${copy.name}/${it.name}" to it }
-        } + downloadedDirectory.listFiles().orEmpty().filter { it.isFile && it.name !in referencedPictogramFiles }.map { "$UNREFERENCED_IMAGES_PREFIX/pictograms/${it.name}" to it } +
+        } + downloadedDirectory.listFiles().orEmpty().filter { it.isFile && it.name !in referencedPictogramFiles }.map { "$UNREFERENCED_PICTOGRAMS_PREFIX/${it.name}" to it } +
             photosDirectory.listFiles().orEmpty().filter { it.isFile && it.name !in photoFiles }.map { "$UNREFERENCED_IMAGES_PREFIX/photos/${it.name}" to it }
         var skipped = 0
+        // Les pictos non visés voyagent hors du manifeste, donc sans déclaration : aucun sans leur crédit
+        // (invariant 5), qui passe dans le budget comme eux, sinon il prendrait la place des grilles et ferait
+        // refuser l'export sur un document déjà tronqué. Posé au premier d'entre eux : les copies passent avant.
+        val isCreditWritten by lazy {
+            val credit = ARASAAC_CREDIT.toByteArray(Charsets.UTF_8)
+            budget.canAdd(credit.size.toLong()).also { fits ->
+                if (fits) zip.putEntry("$UNREFERENCED_PICTOGRAMS_PREFIX/LICENCE.txt", budget, credit.inputStream())
+            }
+        }
         for ((path, file) in material) {
+            if (path.startsWith(UNREFERENCED_PICTOGRAMS_PREFIX) && !isCreditWritten) {
+                skipped++
+                continue
+            }
             // Le secours ne doit jamais rendre la sauvegarde impossible : au-delà des bornes, ou
             // illisible (le stockage qui a abîmé la base peut abîmer sa copie), il reste sur l'appareil.
             // Lu avant d'ouvrir l'entrée : une entrée commencée ne se retire pas.
@@ -410,10 +424,6 @@ class BoardBackup @Inject constructor(
             zip.putEntry(path, budget, bytes.inputStream())
         }
         if (skipped > 0) Log.w(TAG, "$skipped recovery files left out of the backup (archive limits or unreadable)")
-        // Les pictos non visés voyagent hors du manifeste, donc sans déclaration : leur crédit (invariant 5).
-        if (material.any { (path, _) -> path.startsWith("$UNREFERENCED_IMAGES_PREFIX/pictograms/") }) {
-            zip.putEntry("$UNREFERENCED_IMAGES_PREFIX/pictograms/LICENCE.txt", budget, ARASAAC_CREDIT.byteInputStream(Charsets.UTF_8))
-        }
     }
 
     override suspend fun analyze(source: Uri): PendingRestore = withContext(Dispatchers.IO) {
@@ -667,8 +677,9 @@ class BoardBackup @Inject constructor(
     }
 }
 
-/** Crédit des pictos ARASAAC sans adresse (aucune URL dans le code, invariant 1). */
-private const val ARASAAC_CREDIT = "Pictogrammes : Sergio Palao. Origine : ARASAAC. Licence : CC BY-NC-SA 4.0. Propriété : Gouvernement d'Aragon (Espagne).\n"
+/** Le `LICENCE.txt` des pictos de secours, tiré des mêmes constantes que le manifeste. */
+private const val ARASAAC_CREDIT =
+    "Pictogrammes : $ARASAAC_AUTHOR. Origine : $ARASAAC_ORIGIN. Licence : $ARASAAC_LICENSE_TYPE. Propriété : $ARASAAC_OWNER.\n"
 
 /**
  * Les bornes de la restauration, tenues à l'écriture : une sauvegarde que Papotons refuserait de
