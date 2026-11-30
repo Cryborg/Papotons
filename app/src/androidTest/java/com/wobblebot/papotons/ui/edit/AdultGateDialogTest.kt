@@ -6,7 +6,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -135,8 +137,14 @@ class AdultGateDialogTest {
         composeRule.onNodeWithContentDescription(string(R.string.caregiver_code_show)).performClick()
 
         composeRule.onAllNodes(passwordFields, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithText("Lune 7!").assertExists()
-        composeRule.onNodeWithContentDescription(string(R.string.caregiver_code_hide)).assertExists()
+        // Recréé par l'œil, le champ garde le focus et le curseur au bout : la suite du code s'ajoute à la fin.
+        composeRule.onNode(hasSetTextAction()).assertIsFocused().performTextInput("x")
+        composeRule.onNodeWithText("Lune 7!x").assertExists()
+
+        composeRule.onNodeWithContentDescription(string(R.string.caregiver_code_hide)).performClick()
+
+        composeRule.onAllNodes(passwordFields, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
     }
 
     /** Un code enregistré par l'autoremplissage d'Android serait suggéré à l'enfant. */
