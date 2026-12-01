@@ -17,13 +17,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditTarget
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +49,6 @@ class EditorListenTest {
                 onTakePhoto = null,
                 onChoosePhoto = {},
                 onClose = {},
-                apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                 speech = EditorSpeech(status, isMuted, onListen = { heard += it }),
             )
         }
@@ -109,14 +106,6 @@ class EditorListenTest {
 
         composeRule.onNodeWithText(context.getString(R.string.editor_kind_folder)).performScrollTo().performClick()
 
-        listenButton().assertDoesNotExist()
-    }
-
-    @Test
-    fun anAppCellHasNothingToListenTo() {
-        val app = Cell(id = 5, row = 0, column = 2, label = "Dessin", linkedBoardId = null, app = AppLink("org.example.drawing", minutes = 15))
-        show(CellEditorState(EditTarget.ExistingCell(boardId = 1, cell = app)))
-        composeRule.onNodeWithText(context.getString(R.string.editor_edit_title)).assertExists()
         listenButton().assertDoesNotExist()
     }
 

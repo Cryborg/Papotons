@@ -1,5 +1,7 @@
 # APPLIS : cases qui lancent une appli, avec un temps d'utilisation
 
+> Révisé le 2026-12-01 par `docs/designs/TODO-68.md` : plus de case Appli, l'enfant lance ses applis depuis l'entrée Applis du menu Plus de la barre du bas, et l'adulte les choisit dans Réglages > Applis. Le décompte, la bulle, le retour et l'épinglage décrits ici restent.
+
 Demande de Franck (2026-11-30) : des boutons personnalisables qui lancent une appli validée par un adulte, idéalement avec un temps d'utilisation ; à la fin du temps, on revient sur Papotons.
 
 Choix déjà faits par Franck (2026-11-30) :

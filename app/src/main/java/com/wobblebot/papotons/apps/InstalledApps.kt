@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 
 private const val TAG = "InstalledApps"
 
-/** Assez pour une grande case sur tablette, sans garder l'icône en pleine définition. */
+/** Enough for a large tile on a tablet, without keeping the icon at full resolution. */
 private const val ICON_SIZE_DP = 96
 
 @Immutable
@@ -37,7 +37,7 @@ data class InstalledApp(val packageName: String, val label: String)
 
 /** Ce qu'Android laisse lancer, relu à chaque reprise de Papotons (une appli s'installe ou part entre-temps). */
 @Immutable
-private data class LaunchConditions(val installedPackages: Set<String>?, val canDrawOverlays: Boolean, val isKioskLocked: Boolean)
+private data class LaunchConditions(val installedLabels: Map<String, String>?, val canDrawOverlays: Boolean, val isKioskLocked: Boolean)
 
 /**
  * Les applis du lanceur (visibles par la requête `<queries>` du manifeste, sans
@@ -45,7 +45,7 @@ private data class LaunchConditions(val installedPackages: Set<String>?, val can
  */
 @Singleton
 class InstalledApps @Inject constructor(@ApplicationContext private val context: Context) {
-    private var conditions by mutableStateOf(LaunchConditions(installedPackages = null, canDrawOverlays = false, isKioskLocked = false))
+    private var conditions by mutableStateOf(LaunchConditions(installedLabels = null, canDrawOverlays = false, isKioskLocked = false))
     private var icons by mutableStateOf<Map<String, ImageBitmap>>(emptyMap())
     private val iconMutex = Mutex()
 
@@ -62,9 +62,9 @@ class InstalledApps @Inject constructor(@ApplicationContext private val context:
     }
 
     suspend fun refresh() {
-        val installed = launchable().mapTo(HashSet()) { it.packageName }
+        val installed = launchable().associate { it.packageName to it.label }
         conditions = LaunchConditions(
-            installedPackages = installed,
+            installedLabels = installed,
             canDrawOverlays = Settings.canDrawOverlays(context),
             isKioskLocked = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED,
         )
@@ -72,8 +72,11 @@ class InstalledApps @Inject constructor(@ApplicationContext private val context:
 
     /** Avant la première lecture, une appli est supposée installée : la marque « indisponible » ne clignote pas au démarrage. */
     fun availability(app: AppLink): AppAvailability = conditions.let {
-        appAvailability(isInstalled = it.installedPackages?.contains(app.packageName) ?: true, it.canDrawOverlays, it.isKioskLocked)
+        appAvailability(isInstalled = it.installedLabels?.containsKey(app.packageName) ?: true, it.canDrawOverlays, it.isKioskLocked)
     }
+
+    /** Le nom affiché par le lanceur ; `null` avant la première lecture, ou si l'appli n'est plus installée. */
+    fun label(packageName: String): String? = conditions.installedLabels?.get(packageName)
 
     fun canDrawOverlays(): Boolean = conditions.canDrawOverlays
 

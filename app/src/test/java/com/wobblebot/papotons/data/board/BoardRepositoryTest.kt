@@ -6,6 +6,7 @@ import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.database.SQLException
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
@@ -23,6 +24,7 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.PENDING_COPY_PREFIX
 import com.wobblebot.papotons.data.PREFERENCES_RESET
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.createPreferences
 import com.wobblebot.papotons.domain.BoardSize
@@ -52,6 +54,8 @@ import java.io.IOException
 
 /** Nom persisté du marqueur : le changer ferait passer toute installation existante pour neuve. */
 private val CORE_VOCABULARY_SEEDED = booleanPreferencesKey("core_vocabulary_seeded")
+
+private const val GAME_PACKAGE = "com.example.game"
 
 /** Nom persisté de l'alerte : le changer ferait oublier une perte pas encore acquittée. */
 private val BOARDS_LOST_AT = longPreferencesKey("boards_lost_at")
@@ -289,7 +293,7 @@ class BoardRepositoryTest {
         val dao = mockk<BoardDao> {
             coEvery { snapshot() } answers {
                 failure?.let { throw it }
-                DatabaseSnapshot(emptyList(), emptyList(), emptyList())
+                DatabaseSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
             }
         }
         val test = TestDatabases(dao)
@@ -795,7 +799,7 @@ class BoardRepositoryTest {
         dao.insertFailure = IllegalStateException("disk full")
 
         try {
-            repository.replaceAll(BackupContent(dao.profiles.value, dao.boards.value, emptyList()), isSaved = true)
+            repository.replaceAll(BackupContent(dao.profiles.value, dao.boards.value, emptyList(), emptyList()), isSaved = true)
             fail("The insert should fail")
         } catch (exception: IllegalStateException) {
             // Échec après le drapeau : un faux « non sauvegardé » ne coûte rien.
@@ -809,7 +813,7 @@ class BoardRepositoryTest {
         val preferences = FakePreferences().apply { writeFailure = IOException("disk full") }
         val dao = homeOnly()
 
-        BoardRepository(dao, preferences, context).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
+        BoardRepository(dao, preferences, context).addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
 
         assertEquals(listOf("eau"), dao.cells.value.map { it.label })
     }
@@ -818,7 +822,7 @@ class BoardRepositoryTest {
     fun `a backup marks the boards saved, unless an edit came after its snapshot`() = runTest {
         val repository = BoardRepository(homeOnly(), FakePreferences(), context)
         val (_, before) = repository.snapshot()
-        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
+        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
 
         repository.markSaved(before)
         assertTrue(repository.observeUnsavedChanges().first())
@@ -841,12 +845,15 @@ class BoardRepositoryTest {
                 BoardEntity(id = 9, name = "nine", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID, coreBoardId = null),
             ),
             listOf(CellEntity(id = 77, boardId = 9, row = 0, column = 0, label = "x", linkedBoardId = null, pictogramId = null, category = null)),
+            listOf(ProfileAppEntity(id = 40, profileId = FIRST_PROFILE_ID, packageName = "com.example.restored", minutes = 30, position = 0)),
         )
+        dao.apps.value = listOf(ProfileAppEntity(id = 1, profileId = FIRST_PROFILE_ID, packageName = "com.example.before", minutes = 15, position = 0))
 
         repository.replaceAll(restored, isSaved = true)
 
         assertEquals(listOf("restored", "nine"), dao.boards.value.map { it.name })
         assertEquals(listOf("x"), dao.cells.value.map { it.label })
+        assertEquals(listOf("com.example.restored" to 30), dao.apps.value.map { it.packageName to it.minutes })
         assertFalse(repository.observeLostBoards().first())
         assertFalse(repository.observeUnsavedChanges().first())
         assertEquals(1, repository.replacements.value)
@@ -862,6 +869,7 @@ class BoardRepositoryTest {
         val recovered = BackupContent(
             listOf(ProfileEntity(FIRST_PROFILE_ID, "Léo", startBoardId = null)),
             listOf(BoardEntity(id = 9, name = "nine", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID, screenPosition = 0)),
+            emptyList(),
             emptyList(),
         )
 
@@ -883,7 +891,7 @@ class BoardRepositoryTest {
         val repository = BoardRepository(dao, FakePreferences(), context)
 
         try {
-            repository.replaceAll(BackupContent(dao.profiles.value, listOf(BoardEntity(id = HOME_BOARD_ID, name = "restored", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID)), emptyList()), isSaved = true)
+            repository.replaceAll(BackupContent(dao.profiles.value, listOf(BoardEntity(id = HOME_BOARD_ID, name = "restored", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID)), emptyList(), emptyList()), isSaved = true)
             fail("The restore should fail")
         } catch (exception: IOException) {
             // Le marqueur d'abord : rien n'est écrit sans lui.
@@ -925,7 +933,7 @@ class BoardRepositoryTest {
 
     @Test
     fun `every kind of edit marks the boards unsaved`() = runTest {
-        val word = CellContent("eau", null, null, null, null, app = null)
+        val word = CellContent("eau", null, null, null, null)
         val edits: List<suspend (BoardRepository, FakeBoardDao) -> Unit> = listOf(
             { repository, _ -> repository.addWord(HOME_BOARD_ID, 0, 0, word) },
             { repository, _ -> repository.addFolder(HOME_BOARD_ID, 0, 0, word, BoardSize.STANDARD) },
@@ -937,6 +945,9 @@ class BoardRepositoryTest {
                 val cell = dao.cells.value.single().let { Cell(it.id, it.row, it.column, it.label, it.linkedBoardId) }
                 repository.deleteCell(cell, HOME_BOARD_ID, HOME_BOARD_ID)
             },
+            { repository, _ -> repository.addApp(FIRST_PROFILE_ID, AppLink("com.example.other", 20)) },
+            { repository, _ -> repository.setAppMinutes(FIRST_PROFILE_ID, AppLink(GAME_PACKAGE, 30)) },
+            { repository, _ -> repository.removeApp(FIRST_PROFILE_ID, GAME_PACKAGE) },
         )
         for ((index, edit) in edits.withIndex()) {
             val preferences = FakePreferences()
@@ -944,6 +955,7 @@ class BoardRepositoryTest {
             val dao = FakeBoardDao(
                 boards = listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 2)),
                 cells = if (index < 2) emptyList() else listOf(CellEntity(id = 1, boardId = HOME_BOARD_ID, row = 1, column = 1, label = "x", linkedBoardId = null, pictogramId = null, category = null)),
+                apps = listOf(ProfileAppEntity(profileId = FIRST_PROFILE_ID, packageName = GAME_PACKAGE, minutes = 15, position = 0)),
             )
             val repository = BoardRepository(dao, preferences, context)
 
@@ -960,7 +972,7 @@ class BoardRepositoryTest {
         val repository = BoardRepository(homeOnly(), preferences, context)
         preferences.writeFailure = IOException("disk full")
 
-        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null))
+        repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null))
 
         assertTrue(repository.observeUnsavedChanges().first())
     }
@@ -970,7 +982,7 @@ class BoardRepositoryTest {
         val dao = homeOnly()
         val repository = BoardRepository(dao, FakePreferences(), context)
         dao.insertGate = kotlinx.coroutines.CompletableDeferred()
-        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null)) }
+        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null)) }
         // L'écriture a commencé (drapeau, compte) mais la base ne l'a pas encore.
         runCurrent()
         val (content, count) = repository.snapshot()
@@ -989,7 +1001,7 @@ class BoardRepositoryTest {
         val repository = BoardRepository(dao, FakePreferences(), context)
         val (_, count) = repository.snapshot()
         dao.insertGate = kotlinx.coroutines.CompletableDeferred()
-        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null, app = null)) }
+        val edit = launch { repository.addWord(HOME_BOARD_ID, 0, 0, CellContent("eau", null, null, null, null)) }
         runCurrent()
 
         repository.markSaved(count)

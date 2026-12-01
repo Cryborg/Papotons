@@ -54,7 +54,9 @@ import com.wobblebot.papotons.caregiver.CaregiversPage
 import com.wobblebot.papotons.caregiver.CaregiversUiState
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.PreferencesReset
+import com.wobblebot.papotons.ui.board.AppsUiState
 import com.wobblebot.papotons.ui.board.CaregiverSession
+import com.wobblebot.papotons.ui.board.appName
 import com.wobblebot.papotons.ui.board.singleLine
 import com.wobblebot.papotons.ui.theme.CaregiverModeBackground
 import com.wobblebot.papotons.ui.theme.CaregiverModeContent
@@ -104,6 +106,10 @@ data class SettingsContent(
     val isAppPinned: Boolean,
     val updateStatus: UpdateStatus,
     val preferencesReset: PreferencesReset,
+    /** Les applis de l'utilisateur ouvert. */
+    val apps: AppsUiState = AppsUiState(),
+    /** Papotons peut s'afficher par-dessus les autres applis (sinon, aucune appli ne s'ouvre). */
+    val canDrawOverlays: Boolean = true,
 )
 
 /**
@@ -121,6 +127,7 @@ fun SettingsDialog(
     caregiverActions: CaregiverActions,
     screenActions: ScreenActions,
     voiceActions: VoiceActions,
+    appsActions: AppsSettingsActions,
     onPageChosen: (SettingsPage) -> Unit,
     onEditBoards: () -> Unit,
     onBackup: () -> Unit,
@@ -187,6 +194,9 @@ fun SettingsDialog(
                             SettingsPage.Screens -> ScreensPage(content.screens, content.screensState, content.newScreenSize, screenActions)
                             SettingsPage.Voice -> VoicePage(content.profiles, content.voices, content.onlineQuestions, voiceActions)
                             SettingsPage.Theme -> ThemePage(content.profiles, profileActions.onThemeChosen)
+                            SettingsPage.Apps -> content.profiles.openProfileName()?.let { name ->
+                                AppsSettingsPage(name, content.apps, content.canDrawOverlays, appsActions)
+                            }
                         }
                     }
                 }
@@ -216,6 +226,9 @@ private fun pageTitle(page: SettingsPage, content: SettingsContent): String = wh
     SettingsPage.Theme -> content.profiles.openProfileName()
         ?.let { stringResource(R.string.settings_theme_of, it) }
         ?: stringResource(R.string.settings_theme)
+    SettingsPage.Apps -> content.profiles.openProfileName()
+        ?.let { stringResource(R.string.settings_apps_of, it) }
+        ?: stringResource(R.string.settings_apps)
 }
 
 /** Fermer à l'accueil, revenir en sous-page ; le titre est le titre de la page. */
@@ -295,6 +308,18 @@ private fun ColumnScope.SettingsHome(
                 title = stringResource(R.string.settings_voice),
                 summary = voiceSummary(openProfile.voiceName, openProfile.speechRate, content.voices),
                 onClick = { onPageChosen(SettingsPage.Voice) },
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = R.drawable.ic_apps,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_apps),
+                summary = content.apps.apps.takeIf { it.isNotEmpty() }
+                    ?.map { appName(it.packageName) }
+                    ?.joinToString(separator = stringResource(R.string.names_separator))
+                    ?: stringResource(R.string.settings_apps_none),
+                summaryMaxLines = NAMES_SUMMARY_MAX_LINES,
+                onClick = { onPageChosen(SettingsPage.Apps) },
             )
             SettingsDivider()
             SettingsRow(
@@ -511,6 +536,7 @@ private fun SettingsDialogPreview() {
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
         screenActions = ScreenActions(onCreate = { _, _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
         voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }, onOnlineQuestionsChanged = {}),
+        appsActions = AppsSettingsActions(loadApps = { persistentListOf() }, onAdd = {}, onMinutesChosen = { _, _ -> }, onRemove = {}, onAllowOverlay = {}),
         onPageChosen = {},
         onEditBoards = {},
         onBackup = {},

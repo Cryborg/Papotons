@@ -101,6 +101,7 @@ private fun RecoveryChoiceDialogPreview() {
             listOf(ProfileEntity(1, "Léo", startBoardId = null)),
             listOf(BoardEntity(1, "Accueil", 6, 8, profileId = 1, screenPosition = 0)),
             emptyList(),
+            emptyList(),
         ),
         recovery = RecoveryReport(copyName = "000001-preview", copiedAtMs = copiedAtMs, announcedCellCount = cells, leftOutRowCount = 0),
     )

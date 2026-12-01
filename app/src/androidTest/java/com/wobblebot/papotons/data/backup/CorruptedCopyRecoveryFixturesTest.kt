@@ -208,7 +208,7 @@ class CorruptedCopyRecoveryFixturesTest {
     fun aCopyTakenInUseBringsBackWhatOnlyTheWalHeld(): Unit = runBlocking {
         val target = context.getDatabasePath(IN_USE_DATABASE)
         target.parentFile?.mkdirs()
-        fixtures.open("$FIXTURES/cells-page-half-zeroed.db").use { input -> target.outputStream().use(input::copyTo) }
+        fixtures.open("$FIXTURES/cells-page-half-zeroed-schema-10.db").use { input -> target.outputStream().use(input::copyTo) }
         val opened = ClosableDatabases(context, IN_USE_DATABASE)
         try {
             opened.databases.boardDao.countBoards()

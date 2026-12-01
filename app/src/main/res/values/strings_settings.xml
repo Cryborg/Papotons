@@ -27,6 +27,7 @@
     <string name="adult_bar_leave_gated_state">Réservé aux adultes</string>
     <!-- The bottom bar's More button, read by TalkBack, then its state; also the title of its menu. -->
     <string name="adult_bar_more">Plus : réglages, bureau</string>
+    <string name="adult_bar_more_with_apps">Plus : applis, réglages, bureau</string>
     <string name="adult_bar_more_collapsed">Réduit</string>
     <string name="adult_bar_more_expanded">Développé</string>
     <string name="settings_exit_lock">Protéger la sortie de l\'appli</string>

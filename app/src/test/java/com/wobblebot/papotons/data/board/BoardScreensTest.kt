@@ -236,7 +236,7 @@ class BoardScreensTest {
         val freeRow = BoardSize.MEDIUM.homeRowCount - 1
         val freeColumn = (0 until BoardSize.MEDIUM.homeColumnCount).first { column -> dao.cells.value.none { it.boardId == medium && it.row == freeRow && it.column == column } }
 
-        repository.addFolder(medium, freeRow, freeColumn, CellContent("Animaux", null, null, null, null, app = null), BoardSize.MEDIUM)
+        repository.addFolder(medium, freeRow, freeColumn, CellContent("Animaux", null, null, null, null), BoardSize.MEDIUM)
 
         val board = dao.boards.value.single { it.name == "Animaux" }
         assertEquals(BoardSize.MEDIUM.folderRowCount to BoardSize.MEDIUM.folderColumnCount, board.rowCount to board.columnCount)
@@ -248,13 +248,13 @@ class BoardScreensTest {
     fun `folders of the adult take successive ids from the reserved start, or after a larger one`() = runTest {
         val dao = FakeBoardDao(listOf(BoardEntity(HOME_BOARD_ID, "home", 2, 3)))
         val repository = BoardRepository(dao, FakePreferences(), context)
-        for (column in 0 until 3) repository.addFolder(HOME_BOARD_ID, 0, column, CellContent("d$column", null, null, null, null, app = null), BoardSize.STANDARD)
+        for (column in 0 until 3) repository.addFolder(HOME_BOARD_ID, 0, column, CellContent("d$column", null, null, null, null), BoardSize.STANDARD)
 
         assertEquals(listOf(1000L, 1001L, 1002L), dao.cells.value.sortedBy { it.column }.map { it.linkedBoardId })
 
         // Une base restaurée peut déjà dépasser la réserve.
         dao.boards.value += BoardEntity(1500, "restored", 1, 1, profileId = FIRST_PROFILE_ID)
-        repository.addFolder(HOME_BOARD_ID, 1, 0, CellContent("next", null, null, null, null, app = null), BoardSize.STANDARD)
+        repository.addFolder(HOME_BOARD_ID, 1, 0, CellContent("next", null, null, null, null), BoardSize.STANDARD)
         assertEquals(1501L, dao.cells.value.single { it.label == "next" }.linkedBoardId)
     }
 

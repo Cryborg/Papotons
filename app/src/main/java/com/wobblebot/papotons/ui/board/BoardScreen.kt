@@ -70,8 +70,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.apps.AppTap
+import com.wobblebot.papotons.apps.isAppsEntryShown
 import com.wobblebot.papotons.data.backup.PendingRestore
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.SentenceToken
@@ -83,9 +84,9 @@ import com.wobblebot.papotons.ui.backup.BackupViewModel
 import com.wobblebot.papotons.ui.backup.RecoveryChoiceDialog
 import com.wobblebot.papotons.ui.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
-import com.wobblebot.papotons.ui.edit.EditorApps
 import com.wobblebot.papotons.ui.edit.EditorSpeech
 import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
+import com.wobblebot.papotons.ui.settings.AppsSettingsActions
 import com.wobblebot.papotons.ui.settings.OnlineQuestionsSetting
 import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
 import com.wobblebot.papotons.ui.settings.ProfileFailure
@@ -101,6 +102,7 @@ import com.wobblebot.papotons.ui.settings.SettingsPage
 import com.wobblebot.papotons.ui.settings.openProfile
 import com.wobblebot.papotons.ui.settings.openProfileName
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
@@ -142,6 +144,8 @@ data class BoardActions(
     /** With the layout the switch key showed. */
     val onSwitchKeyboardLayout: (shown: KeyboardLayout) -> Unit = {},
     val onAskQuestion: () -> Unit = {},
+    val onAppsClick: () -> Unit = {},
+    val onAppClick: (AppLink) -> Unit = {},
 )
 
 /** Branche [BoardScreen] sur son ViewModel : retour arrière, premier plan, modale de la voix. */
@@ -171,6 +175,7 @@ fun BoardRoute(
     val profilesState by profilesViewModel.uiState.collectAsStateWithLifecycle()
     // Collecté dès l'écran affiché : le contrôle ne doit pas attendre la lecture au moment de l'appui.
     val caregiversState by caregiversViewModel.uiState.collectAsStateWithLifecycle()
+    val appsState by appsViewModel.uiState.collectAsStateWithLifecycle()
     val backupFileNamePattern = stringResource(R.string.backup_file_name)
     var isSpeechDialogOpen by rememberSaveable { mutableStateOf(false) }
     var areSettingsUnreachable by rememberSaveable { mutableStateOf(false) }
@@ -214,16 +219,7 @@ fun BoardRoute(
     }
     val actions = remember(viewModel) {
         BoardActions(
-            onCellClick = { cell ->
-                val app = cell.app
-                if (app == null) {
-                    viewModel.onCellClick(cell)
-                } else if (viewModel.onAppCellClick(cell, appsViewModel.availability(app), appsViewModel.session.isRunning) == AppTap.Launch) {
-                    val launchIntent = appsViewModel.launchIntent(app)
-                    if (launchIntent == null) Log.w(TAG, "App of cell ${cell.id} is no longer installed")
-                    if (activity != null && launchIntent != null) launchApp(activity, launchIntent, app.minutes, appsViewModel.session)
-                }
-            },
+            onCellClick = viewModel::onCellClick,
             onBack = viewModel::onBack,
             onHome = viewModel::onHome,
             onSpeakMessage = viewModel::onSpeakMessage,
@@ -249,6 +245,14 @@ fun BoardRoute(
             onProfileClick = { isPeopleDialogOpen = true },
             onKeyboardClick = viewModel::onKeyboardClick,
             onKeyboardInput = viewModel::onKeyboardInput,
+            onAppsClick = viewModel::onAppsClick,
+            onAppClick = { app ->
+                val launchIntent = appsViewModel.launchIntent(app)
+                // Back from the app, the child finds the grid; a failed launch leaves the apps page open.
+                if (activity != null && launchIntent != null && launchApp(activity, launchIntent, app.minutes, appsViewModel.session)) {
+                    viewModel.onAppLaunching()
+                }
+            },
             onTypedWord = viewModel::onTypedWord,
             onSwitchKeyboardLayout = keyboardViewModel::onSwitchLayout,
         )
@@ -265,6 +269,9 @@ fun BoardRoute(
         viewModel.onReturnToForeground()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
+    LaunchedEffect(appsState.apps.isEmpty()) {
+        if (appsState.apps.isEmpty()) viewModel.onNoApps()
+    }
     // Only the Users page of the Settings shows this failure: switched from the people list, it is elsewhere.
     val notSwitched = stringResource(R.string.profile_not_switched)
     LaunchedEffect(profilesState.failure) {
@@ -279,7 +286,8 @@ fun BoardRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         // L'appli photo, le sélecteur de document, le réglage de superposition, le dialogue d'impression
         // et le sélecteur de partage font passer par ON_STOP sans que l'adulte soit parti.
-        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || viewModel.isAwaitingOverlayPermission ||
+        val isAwaitingOverlayPermission = viewModel.onStopped()
+        val isAwaitingOtherApp = viewModel.isAwaitingPhoto || isAwaitingOverlayPermission ||
             backupViewModel.isAwaitingDocument || viewModel.isOtherAppOpen
         val isLeaving = activity?.isChangingConfigurations != true
         if (isLeaving && !isAwaitingOtherApp) viewModel.onAdultLeft()
@@ -305,6 +313,7 @@ fun BoardRoute(
         isLeaveGated = isLeaveGated,
         isInMultiWindow = isInMultiWindow,
         keyboardLayout = keyboardLayout,
+        apps = appsState.apps,
     )
     val shareBoard = rememberBoardShare(
         writeSharedPdf = onWriteSharedBoard,
@@ -325,6 +334,8 @@ fun BoardRoute(
         caregiversState = caregiversState,
         screensViewModel = screensViewModel,
         preferencesResetViewModel = preferencesResetViewModel,
+        appsViewModel = appsViewModel,
+        appsState = appsState,
         updateStatus = updateStatus,
         onStartUpdate = onStartUpdate,
         onInstallUpdate = onInstallUpdate,
@@ -372,7 +383,7 @@ fun BoardRoute(
             onClose = { isPeopleDialogOpen = false },
         )
     }
-    CellEditorDialogs(state, viewModel, appsViewModel)
+    CellEditorDialogs(state, viewModel)
     if (state.isVolumeLockedDialogOpen) {
         VolumeLockedDialog(
             onOpenSettings = {
@@ -473,6 +484,8 @@ private fun BoardSettingsDialog(
     caregiversState: CaregiversUiState,
     screensViewModel: ScreensViewModel,
     preferencesResetViewModel: PreferencesResetViewModel,
+    appsViewModel: AppsViewModel,
+    appsState: AppsUiState,
     updateStatus: UpdateStatus,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -512,12 +525,36 @@ private fun BoardSettingsDialog(
             onMove = screensViewModel::onMove,
         )
     }
+    val context = LocalContext.current
+    val appsActions = remember(appsViewModel, viewModel, context) {
+        AppsSettingsActions(
+            loadApps = appsViewModel::launchableApps,
+            onAdd = appsViewModel::onAdd,
+            onMinutesChosen = appsViewModel::onMinutesChosen,
+            onRemove = appsViewModel::onRemove,
+            onAllowOverlay = {
+                viewModel.onOverlayPermissionRequested()
+                // Before Android 11, the package address opens Papotons' own page directly.
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts(PACKAGE_SCHEME, context.packageName, null))
+                try {
+                    context.startActivity(intent)
+                } catch (exception: ActivityNotFoundException) {
+                    Log.w(TAG, "No overlay permission page", exception)
+                    viewModel.onOverlayPermissionRequestFailed()
+                } catch (exception: SecurityException) {
+                    Log.w(TAG, "Overlay permission page refused", exception)
+                    viewModel.onOverlayPermissionRequestFailed()
+                }
+            },
+        )
+    }
     // Un échec d'une ouverture précédente ne s'affiche plus.
     LaunchedEffect(state.isSettingsOpen) {
         if (state.isSettingsOpen) {
             profilesViewModel.onShown()
             caregiversViewModel.onShown()
             screensViewModel.onShown()
+            appsViewModel.onShown()
         }
     }
     if (state.isSettingsOpen) {
@@ -538,11 +575,15 @@ private fun BoardSettingsDialog(
                 isAppPinned = rememberIsPinned(),
                 updateStatus = updateStatus,
                 preferencesReset = preferencesReset,
+                apps = appsState,
+                // Snapshot state refreshed by AppsViewModel.onResume: back from Android's page, the Settings recompose.
+                canDrawOverlays = appsViewModel.canDrawOverlays,
             ),
             profileActions = profileActions,
             caregiverActions = caregiverActions,
             screenActions = screenActions,
             voiceActions = voiceActions,
+            appsActions = appsActions,
             onPageChosen = viewModel::onSettingsPageChosen,
             onEditBoards = viewModel::onStartEditing,
             onBackup = { startEditingWithBackup(viewModel, backupViewModel) },
@@ -560,26 +601,8 @@ private fun BoardSettingsDialog(
 
 /** Éditeur de case et recherche de picto, avec l'appareil photo et la galerie qu'ils ouvrent. */
 @Composable
-private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, appsViewModel: AppsViewModel) {
+private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
     val context = LocalContext.current
-    val canDrawOverlays = appsViewModel.canDrawOverlays
-    val editorApps = remember(appsViewModel, canDrawOverlays) {
-        EditorApps(
-            loadApps = appsViewModel::launchableApps,
-            canDrawOverlays = canDrawOverlays,
-            onAllowOverlay = {
-                viewModel.onOverlayPermissionRequested()
-                // Avant Android 11, l'adresse du paquet ouvre directement la page de Papotons.
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts(PACKAGE_SCHEME, context.packageName, null))
-                try {
-                    context.startActivity(intent)
-                } catch (exception: ActivityNotFoundException) {
-                    Log.w(TAG, "No overlay permission page", exception)
-                    viewModel.onOverlayPermissionRequestFailed()
-                }
-            },
-        )
-    }
     val editorSpeech = remember(viewModel, state.speechStatus, state.isMuted) {
         EditorSpeech(status = state.speechStatus, isMuted = state.isMuted, onListen = viewModel::onEditorListen)
     }
@@ -616,7 +639,6 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, ap
                 }
             },
             onClose = viewModel::onEditorClose,
-            apps = editorApps,
             speech = editorSpeech,
         )
     }
@@ -675,7 +697,10 @@ fun BoardScreen(
     /** Écran partagé ou fenêtre : Android n'y masque pas la barre de navigation. */
     isInMultiWindow: Boolean = false,
     keyboardLayout: KeyboardLayout = KeyboardLayout.DEFAULT,
+    /** Les applis de l'utilisateur ouvert, dans l'ordre de leur page. */
+    apps: ImmutableList<AppLink> = persistentListOf(),
 ) {
+    val hasAppsEntry = isAppsEntryShown(state.isEditing, isBoardLoaded = state.board != null, hasApps = apps.isNotEmpty())
     var isAdultMenuOpen by rememberSaveable { mutableStateOf(false) }
     // Composed after the route's handlers, so it goes first: back closes the menu before leaving a folder.
     BackHandler(enabled = isAdultMenuOpen) { isAdultMenuOpen = false }
@@ -726,12 +751,20 @@ fun BoardScreen(
                             )
                         }
                     }
-                    BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
+                    BoardContent(state, actions, keyboardLayout, apps, Modifier.weight(1f).fillMaxWidth())
                 }
                 if (isAdultMenuOpen) {
                     AdultMenuScrim(Modifier.matchParentSize())
                     AdultMenu(
                         isLeaveGated = isLeaveGated,
+                        onAppsClick = if (hasAppsEntry) {
+                            {
+                                isAdultMenuOpen = false
+                                actions.onAppsClick()
+                            }
+                        } else {
+                            null
+                        },
                         onSettingsClick = {
                             isAdultMenuOpen = false
                             actions.onSettingsClick()
@@ -757,6 +790,7 @@ fun BoardScreen(
                 boardPath = board?.path ?: persistentListOf(),
                 isAdultMenuOpen = isAdultMenuOpen,
                 onMoreClick = { isAdultMenuOpen = !isAdultMenuOpen },
+                hasAppsEntry = hasAppsEntry,
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
                 onScreenChosen = { screenId ->
@@ -778,9 +812,9 @@ fun BoardScreen(
     }
 }
 
-/** Ce qui occupe la place sous la barre du haut : chargement, clavier, page des formes d'un verbe, ou grille. */
+/** Ce qui occupe la place sous la barre du haut : chargement, clavier, page des formes d'un verbe, applis, ou grille. */
 @Composable
-private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLayout: KeyboardLayout, modifier: Modifier) {
+private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLayout: KeyboardLayout, apps: ImmutableList<AppLink>, modifier: Modifier) {
     val board = state.board
     val verbForms = state.verbForms
     val keyboard = state.keyboard
@@ -808,6 +842,15 @@ private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLay
             onFormClick = actions.onVerbFormClick,
             modifier = modifier
                 .testTag(VERB_FORMS_TEST_TAG)
+                .semantics { paneTitle = pageTitle },
+        )
+    } else if (state.isAppsPageOpen) {
+        val pageTitle = stringResource(R.string.apps_page_title)
+        AppsPage(
+            apps = apps,
+            onAppClick = actions.onAppClick,
+            modifier = modifier
+                .testTag(APPS_PAGE_TEST_TAG)
                 .semantics { paneTitle = pageTitle },
         )
     } else {

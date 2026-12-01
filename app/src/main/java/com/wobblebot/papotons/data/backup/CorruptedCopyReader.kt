@@ -95,11 +95,12 @@ private fun readTables(database: SQLiteDatabase, copyName: String, checkCancelle
     val profiles = if (schemaVersion >= FIRST_SCHEMA_WITH_PROFILES) readTable(database, "profiles", copyName, checkCancelled) else emptyList()
     val boards = readTable(database, "boards", copyName, checkCancelled)
     val cells = readTable(database, "cells", copyName, checkCancelled)
+    val apps = if (schemaVersion >= FIRST_SCHEMA_WITH_PROFILE_APPS) readTable(database, "profile_apps", copyName, checkCancelled) else emptyList()
     // Par l'index : il survit parfois à la table, et dit combien de cases on n'a pas relues.
     val announced = readOrNull { database.rawQuery("SELECT count(*) FROM cells", null).use { if (it.moveToFirst()) it.getLong(0) else null } }
-    Log.i(TAG, "Copy $copyName: schema $schemaVersion, ${profiles.size} profiles, ${boards.size} boards, ${cells.size} cells read, $announced cells announced")
+    Log.i(TAG, "Copy $copyName: schema $schemaVersion, ${profiles.size} profiles, ${boards.size} boards, ${cells.size} cells, ${apps.size} apps read, $announced cells announced")
     // Plus petit que ce qu'on a relu, ou au-delà de ce que la base peut porter : un index qui compte faux.
-    return CopyTables(schemaVersion, profiles, boards, cells, announced?.takeIf { it in cells.size..MAX_CELLS }?.toInt())
+    return CopyTables(schemaVersion, profiles, boards, cells, apps, announced?.takeIf { it in cells.size..MAX_CELLS }?.toInt())
 }
 
 /**

@@ -1,6 +1,10 @@
 package com.wobblebot.papotons.data
 
 import android.content.Context
+import android.database.SQLException
+import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatatypeMismatchException
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -68,8 +72,39 @@ class CorruptionCopyingOpenHelperFactory(
 
         override fun onCreate(db: SupportSQLiteDatabase) = roomCallback.onCreate(db)
 
-        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
-            roomCallback.onUpgrade(db, oldVersion, newVersion)
+        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            try {
+                roomCallback.onUpgrade(db, oldVersion, newVersion)
+            } catch (exception: SQLException) {
+                if (!isBrokenByData(exception)) throw exception
+                startOver(db, oldVersion, newVersion, exception)
+            }
+        }
+
+        /**
+         * A damaged row breaking a constraint or a type while Room copies a table, or Room's foreign key
+         * check (a bare SQLException): it would fail every opening. A full disk, a lock or an I/O error
+         * may pass, the database stays. A corrupted page already went through onCorruption.
+         */
+        private fun isBrokenByData(exception: SQLException) = exception !is SQLiteException ||
+            exception is SQLiteConstraintException || exception is SQLiteDatatypeMismatchException
+
+        /**
+         * Keeps a copy, offered for recovery like a corrupted database, then rebuilds an empty schema
+         * in the upgrade's own transaction. Never empties a database it could not copy in full.
+         */
+        private fun startOver(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int, failure: SQLException) {
+            val path = db.path
+            if (!db.inTransaction() || path == null || !keepCopy(path)) throw failure
+            Log.e(TAG, "Migration $oldVersion -> $newVersion failed, database copied and started over", failure)
+            // Foreign keys checked at commit, when no table is left: the tables drop in any order.
+            db.execSQL("PRAGMA defer_foreign_keys = ON")
+            val tables = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name != 'android_metadata'").use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            tables.forEach { table -> db.execSQL("DROP TABLE `$table`") }
+            roomCallback.onCreate(db)
+        }
 
         override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
             roomCallback.onDowngrade(db, oldVersion, newVersion)
@@ -127,9 +162,9 @@ class CorruptionCopyingOpenHelperFactory(
      * Copie au mieux, fichier par fichier : un échec est journalisé et la suppression a lieu quand
      * même. Sans son `-wal`, une base principale garde ce qui y avait déjà été reporté, pas les
      * dernières écritures : c'est toujours mieux que rien. Une corruption détectée en cours d'usage
-     * copie des fichiers ouverts, donc peut-être incohérents.
+     * copie des fichiers ouverts, donc peut-être incohérents. Vrai quand chaque fichier est copié.
      */
-    private fun keepCopy(databasePath: String) {
+    private fun keepCopy(databasePath: String): Boolean {
         val copies = CorruptedDatabaseCopies(context.filesDir)
         // Le numéro, pas l'heure : une horloge qui recule (batterie vidée) ne doit pas faire passer
         // une copie neuve pour la première. Le suffixe départage deux corruptions simultanées.
@@ -141,17 +176,18 @@ class CorruptionCopyingOpenHelperFactory(
         val sources = COMPANION_SUFFIXES.map { File(databasePath + it) }.filter { it.isFile }
         if (sources.isEmpty()) {
             Log.e(TAG, "Corrupted database $databasePath: no file found to copy")
-            return
+            return false
         }
         val copied = sources.filter { source -> copyOrDropPartial(source, File(pending, source.name)) }
         // Sans la base, un journal seul ne se relit pas : gardé, il évincerait une vraie copie à l'élagage.
         if (File(databasePath) !in copied || !pending.renameTo(target)) {
             Log.e(TAG, "Corrupted database $databasePath: no copy kept (${copied.size} of ${sources.size} files copied)")
             if (pending.exists() && !pending.deleteRecursively()) Log.w(TAG, "Pending copy $pending could not be deleted")
-            return
+            return false
         }
         Log.e(TAG, "Corrupted database $databasePath: ${copied.size} of ${sources.size} files kept in $target")
         copies.prune()
+        return copied.size == sources.size
     }
 
     /** Vrai quand [destination] est une copie complète ; un fichier tronqué est supprimé. */

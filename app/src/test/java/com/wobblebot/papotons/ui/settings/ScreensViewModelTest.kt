@@ -70,7 +70,7 @@ class ScreensViewModelTest {
         val board = dao.boards.value.single { it.id == boardId }
         val taken = dao.cells.value.filter { it.boardId == boardId }.map { it.row to it.column }.toSet()
         val (row, column) = (0 until board.rowCount).flatMap { row -> (0 until board.columnCount).map { row to it } }.first { it !in taken }
-        repository.addWord(boardId, row, column, CellContent("Mamie", null, null, photo, null, app = null))
+        repository.addWord(boardId, row, column, CellContent("Mamie", null, null, photo, null))
     }
 
     @Test

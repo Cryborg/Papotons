@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Fabrique les bases Papotons abîmées que lit DatabaseCorruptionFixturesTest (TODO-8).
 
-Une base saine au schéma Room courant (le JSON le plus récent de app/schemas/, identity hash
-compris : Room l'ouvre comme une base de l'appli), puis une copie par panne, chacune abîmée d'une
-seule façon. Tout est déterministe (graine fixe) : relancer le script redonne les mêmes octets.
+Une base saine au schéma 5, celui des versions publiées (identity hash compris : Room l'ouvre comme
+une base de l'appli, et la migre comme une mise à jour), puis une copie par panne, chacune abîmée
+d'une seule façon. Plus une base au schéma 10, à la feuille des cases à moitié à zéro, pour les
+tests d'une corruption vue en cours d'usage : aucune migration ne la lit avant eux. Tout est déterministe (graine fixe) : relancer le script redonne les mêmes octets.
 Les fichiers produits sont versionnés tels quels et jamais édités à la main.
 
 Usage : python3 -I tools/corruption/make_corrupted_fixtures.py
@@ -24,6 +25,9 @@ SCHEMAS = ROOT / "app/schemas/com.wobblebot.papotons.data.PapotonsDatabase"
 OUTPUT = ROOT / "app/src/androidTest/assets/corrupted-databases"
 PAGE_SIZE = 4096
 SEED = 20261107
+# Épinglés : un schéma de plus changerait les octets, donc tous les constats des tests.
+FIXTURE_SCHEMA = 5
+IN_USE_SCHEMA = 10
 FILE_MODE = 0o644
 
 # Deux utilisateurs, comme une famille avec deux enfants ; ids de grilles comme l'appli les donne
@@ -45,13 +49,12 @@ WORDS = ["je", "tu", "vouloir", "manger", "boire", "jouer", "encore", "fini", "p
 CATEGORIES = ["PEOPLE", "VERB", "DESCRIPTOR", "NOUN", "SOCIAL", "QUESTION", "NEGATION", "LITTLE_WORD", None]
 
 
-def latest_schema() -> dict:
-    path = max(SCHEMAS.glob("*.json"), key=lambda p: int(p.stem))
-    return json.loads(path.read_text(encoding="utf-8"))["database"]
+def room_schema(version: int) -> dict:
+    return json.loads((SCHEMAS / f"{version}.json").read_text(encoding="utf-8"))["database"]
 
 
-def create_healthy(path: pathlib.Path) -> None:
-    schema = latest_schema()
+def create_healthy(path: pathlib.Path, version: int) -> None:
+    schema = room_schema(version)
     path.unlink(missing_ok=True)
     connection = sqlite3.connect(path)
     connection.execute(f"PRAGMA page_size = {PAGE_SIZE}")
@@ -135,7 +138,7 @@ def overwrite_page(data: bytearray, page: int, start: int, content: bytes) -> No
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     healthy_path = OUTPUT / "healthy.db"
-    create_healthy(healthy_path)
+    create_healthy(healthy_path, FIXTURE_SCHEMA)
     healthy = healthy_path.read_bytes()
     pages = root_pages(healthy_path)
     cell_leaves = table_leaves(healthy, pages["cells"])
@@ -192,11 +195,25 @@ def main() -> None:
     broken[first_cell + payload_size_length] = 0x7F
     variants["cells-first-key-garbled"] = broken
 
+    variants[f"cells-page-half-zeroed-schema-{IN_USE_SCHEMA}"] = half_zeroed_cells_page_in_use()
+
     for name, content in variants.items():
         path = OUTPUT / f"{name}.db"
         path.write_bytes(bytes(content))
         path.chmod(FILE_MODE)
     print(f"{len(healthy) // PAGE_SIZE} pages, roots {pages}, cells leaves {cell_leaves}")
+
+
+def half_zeroed_cells_page_in_use() -> bytearray:
+    """La panne de `cells-page-half-zeroed`, sur une base au schéma de l'appli."""
+    path = OUTPUT / "in-use-healthy.db"
+    create_healthy(path, IN_USE_SCHEMA)
+    healthy = path.read_bytes()
+    cell_leaves = table_leaves(healthy, root_pages(path)["cells"])
+    path.unlink()
+    broken = bytearray(healthy)
+    overwrite_page(broken, cell_leaves[1], PAGE_SIZE // 2, bytes(PAGE_SIZE // 2))
+    return broken
 
 
 if __name__ == "__main__":
