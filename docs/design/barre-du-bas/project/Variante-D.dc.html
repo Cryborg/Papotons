@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre du bas, variante D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F5FAD}a:hover{color:#14427A}
+</style>
+</helmet>
+<div style="width: 1840px; height: 1600px; box-sizing: border-box; padding: 56px; background: #F4F5F7; color: #1A1A1A; font-family: Roboto, sans-serif; display: flex; flex-direction: column; gap: 40px">
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700">Variante D : écrans repliés et bouton Plus</h1>
+<p style="margin: 0; font-size: 18px; color: #4A4A4A; max-width: 1500px">B et C ensemble, sous 516 dp : Clavier reste seul à sa place ; Applis et Partager se replient derrière Plus ; les écrans derrière un bouton qui porte le nom de l'écran ouvert dès qu'il a la place (≈ 400 dp). Au-delà de 516 dp, tout se déplie comme en A. Échelle 1 dp = 1 px.</p>
+</header>
+
+<div style="display: flex; gap: 48px; align-items: flex-start">
+
+<figure style="margin: 0; width: 380px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Tenu droit, 360 dp</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Clavier, Plus, prénom : il reste 56 dp. Le bouton des écrans tient à 48 dp, icône seule. Rien n'est retiré.</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Plus : applis, partager" aria-expanded="false" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+<button aria-label="Écran Maison, 2 écrans" aria-haspopup="listbox" aria-expanded="false" style="position: absolute; left: 184px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center; gap: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v10"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Cotes (dp) : 16 | Clavier 48 | 8 | Plus 48 | 8 | prénom 48 | 8 | écrans 48 | 16 | Bureau 48 | 8 | Réglages 48 | 8</p>
+</figure>
+
+<figure style="margin: 0; width: 432px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Tenu droit, 412 dp</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">108 dp : le bouton des écrans porte le nom de l'écran ouvert et sa flèche (96 dp). Même place qu'à 360, il s'élargit vers la droite.</span>
+</figcaption>
+<div style="width: 432px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 412px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 412px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 0; top: 200px; width: 412px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Plus : applis, partager" aria-expanded="false" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+<button aria-label="Écran Maison, 2 écrans" aria-haspopup="listbox" aria-expanded="false" style="position: absolute; left: 184px; top: 0; width: 96px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 10px 0 16px; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif; display: flex; align-items: center; justify-content: space-between; gap: 4px">Maison<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 15l6-6 6 6"/></svg></button>
+<button aria-label="Bureau" style="position: absolute; left: 300px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 356px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Cotes (dp) : 16 | Clavier 48 | 8 | Plus 48 | 8 | prénom 48 | 8 | écrans 96 | 20 | Bureau 48 | 8 | Réglages 48 | 8</p>
+</figure>
+
+<figure style="margin: 0; width: 380px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Liste des écrans ouverte, 360 dp</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Comme en B : au-dessus du bouton, calée sur son bord droit, ordre fixe, écran ouvert plein. Grille voilée.</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; background: rgba(26, 26, 26, 0.32)"></div>
+<ul aria-label="Écrans" style="position: absolute; left: 56px; top: 72px; width: 176px; height: 120px; box-sizing: border-box; margin: 0; padding: 8px; list-style: none; background: #FFFFFF; border: 1px solid #5F6875; border-radius: 16px; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex"><button aria-current="true" style="flex: 1; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 0; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; font: 500 14px Roboto, sans-serif; display: flex; align-items: center; justify-content: space-between">Maison<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button></li>
+<li style="display: flex"><button style="flex: 1; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif; text-align: left">École</button></li>
+</ul>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Plus : applis, partager" aria-expanded="false" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+<button aria-label="Écran Maison, 2 écrans" aria-haspopup="listbox" aria-expanded="true" style="position: absolute; left: 184px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v10"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Liste : 176 × 120 dp, marge 8, entrées de 48 dp à 8 dp d'écart, coins 16 dp.</p>
+</figure>
+
+<figure style="margin: 0; width: 380px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Plateau Plus ouvert, 360 dp</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Applis et Partager, au-dessus de Plus, dans l'ordre de la barre couchée. Grille voilée.</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; background: rgba(26, 26, 26, 0.32)"></div>
+<div style="position: absolute; left: 64px; top: 128px; width: 232px; height: 64px; box-sizing: border-box; padding: 8px; background: #FFFFFF; border: 1px solid #5F6875; border-radius: 16px; display: flex; gap: 8px">
+<button style="width: 96px; height: 48px; flex: none; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z"/></svg>Applis</button>
+<button style="width: 112px; height: 48px; flex: none; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Partager</button>
+</div>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Plus : applis, partager" aria-expanded="true" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+<button aria-label="Écran Maison, 2 écrans" aria-haspopup="listbox" aria-expanded="false" style="position: absolute; left: 184px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center; gap: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v10"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Plateau : 232 × 64 dp, marge 8, cartes de 48 dp à 8 dp d'écart (96, 112 dp), coins 16 dp.</p>
+</figure>
+
+</div>
+
+<div style="display: flex; gap: 48px; align-items: flex-start">
+
+<figure style="margin: 0; width: 380px; flex: none; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Mode accompagnant, 360 dp</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">La barre passe à l'ambre, la personne devient une clé. Chaque cible garde sa place.</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #FFC94D">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Plus : applis, partager" aria-expanded="false" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+<button aria-label="Léo, mode accompagnant, changer de personne" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #2E2100; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg></button>
+<button aria-label="Écran Maison, 2 écrans" aria-haspopup="listbox" aria-expanded="false" style="position: absolute; left: 184px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center; gap: 1px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v10"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #2E2100; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #2E2100; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Fond #FFC94D, icônes #2E2100. Cotes identiques à 360 dp.</p>
+</figure>
+
+<figure style="margin: 0; width: 800px; flex: none; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Couché, 780 × 360 dp, trois écrans</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Barre du haut resserrée à 64 dp (esquisse). Au-delà de 516 dp, tout se déplie : Clavier ne bouge pas, Applis prend la place de Plus. Même barre qu'en A.</span>
+</figcaption>
+<div style="width: 800px; height: 380px; box-sizing: border-box; padding: 10px; background: #1A1A1A; border-radius: 30px">
+<div style="position: relative; width: 780px; height: 360px; background: #FFFFFF; border-radius: 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 780px; height: 64px; background: #FFFFFF">
+<div style="position: absolute; left: 16px; top: 4px; width: 588px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; display: flex; gap: 8px; align-items: center; padding: 0 8px">
+<div style="width: 40px; height: 36px; border-radius: 8px; background: #DDE2E8"></div><div style="width: 40px; height: 36px; border-radius: 8px; background: #DDE2E8"></div><div style="width: 40px; height: 36px; border-radius: 8px; background: #DDE2E8"></div>
+</div>
+<div style="position: absolute; left: 612px; top: 4px; width: 48px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; background: #EEF2F7"></div>
+<div style="position: absolute; left: 668px; top: 4px; width: 48px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; background: #EEF2F7"></div>
+<div style="position: absolute; left: 724px; top: 4px; width: 48px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; background: #EEF2F7"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 64px; width: 780px; height: 248px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 0; top: 312px; width: 780px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Applis" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z"/></svg></button>
+<button aria-label="Partager la phrase" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 184px; top: 0; width: 72px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; font: 400 14px Roboto, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Léo</span></button>
+<button aria-label="Maison, écran ouvert" style="position: absolute; left: 271px; top: 0; width: 78px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 0; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; font: 500 14px Roboto, sans-serif">Maison</button>
+<button aria-label="École" style="position: absolute; left: 357px; top: 0; width: 70px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif">École</button>
+<button aria-label="Mamie" style="position: absolute; left: 435px; top: 0; width: 74px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif">Mamie</button>
+<button aria-label="Bureau" style="position: absolute; left: 668px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 724px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Cotes (dp) : 16 | Clavier 48 | 8 | Applis 48 | 8 | Partager 48 | 8 | prénom 72 | 15 | Maison 78, 8, École 70, 8, Mamie 74 (centrés) | 159 | Bureau 48 | 8 | Réglages 48 | 8</p>
+</figure>
+
+</div>
+
+<section style="box-sizing: border-box; padding: 24px 28px; background: #FFFFFF; border: 1px solid #5F6875; border-radius: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; row-gap: 12px; font-size: 15px; line-height: 22px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700; grid-column: 1 / -1">Note</h2>
+<p style="margin: 0"><strong>Appuis.</strong> Changer d'écran : 2 tenu droit (le bouton des écrans, puis l'écran), 1 couché. Ouvrir le clavier : 1, partout. Partager : 2 tenu droit (Plus, puis Partager), 1 couché. Applis : 2 tenu droit, 1 couché.</p>
+<p style="margin: 0"><strong>Chiffres.</strong> Clavier + Plus + prénom : il reste 56 dp à 360 (bouton des écrans à 48 dp, icône seule) et 108 dp à 412 (bouton avec « Maison » et sa flèche, ≈ 96 dp ; le nom tient dès ≈ 400 dp). Rien ne défile, aucun nom coupé, rien n'est retiré.</p>
+<p style="margin: 0"><strong>Cibles qui bougent ou apparaissent.</strong> Deux panneaux, chacun à sa place fixe au-dessus de son bouton, entrées dans un ordre fixe : la liste des écrans et le plateau Plus. Ouvrir l'un ferme l'autre. Chacun se ferme aussi par une entrée, un second appui sur son bouton ou le retour. Entre 360 et 412, le bouton des écrans garde sa place et s'élargit vers la droite.</p>
+<p style="margin: 0"><strong>TalkBack.</strong> « Écran Maison, 2 écrans, bouton, réduit » ; « Plus : applis, partager, bouton, réduit » ; ouverts, « développé ». En ambre : « Léo, mode accompagnant, changer de personne, bouton ».</p>
+<p style="margin: 0"><strong>Ce qui manque.</strong> Fil d'Ariane tenu droit. Le nom de l'écran ouvert sous ≈ 400 dp. Deux menus à apprendre, là où A n'en a aucun.</p>
+<p style="margin: 0"><strong>Seuil.</strong> Tout se déplie dès 516 dp (Clavier, Applis, Partager et deux onglets entiers), calculé sur le nombre de boutons prévus, jamais sur la largeur mesurée du prénom ou du fil d'Ariane. Clavier est la seule cible de l'enfant à la même place partout.</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1840,"height":1600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
