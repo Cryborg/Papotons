@@ -1,6 +1,8 @@
-package com.wobblebot.papotons.domain
+package com.wobblebot.papotons.grammar
 
 import androidx.compose.runtime.Immutable
+import com.wobblebot.papotons.domain.Picture
+import com.wobblebot.papotons.domain.WordCategory
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 

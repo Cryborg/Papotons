@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.grammar.VERB_FORMS_TEST_TAG
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

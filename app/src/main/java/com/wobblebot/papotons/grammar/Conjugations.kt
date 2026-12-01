@@ -1,8 +1,7 @@
-package com.wobblebot.papotons.data.conjugation
+package com.wobblebot.papotons.grammar
 
 import android.content.Context
 import android.util.Log
-import com.wobblebot.papotons.domain.ConjugationTable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

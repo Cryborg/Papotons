@@ -4,22 +4,19 @@
 
 ## Ce qui existe
 
-- `domain/Elision.kt` : « je » devient « j' » devant un verbe conjugué à voyelle (ou en h pour une forme de la page des formes). Rien d'autre ne s'élide. `VOWELS` compte `y` comme une voyelle.
-- `domain/Conjugation.kt` et `assets/conjugations.tsv` (122 verbes, générés par verbecc) : cinq temps, six personnes, passé composé au masculin. Ni pronominaux ni impersonnels : le générateur refuse un infinitif à espace, et `parse` écarte une ligne à forme vide.
+- `grammar/Elision.kt` : modèle de la phrase (`SentenceWord`, `SentenceToken`, `sentenceTokens`, `sentenceText`), détection des questions (`isQuestion`, lue aussi par la voix). « je » devient « j' » devant un verbe conjugué à voyelle (ou en h pour une forme de la page des formes). Rien d'autre ne s'élide. `VOWELS` compte `y` comme une voyelle.
+- `grammar/Conjugation.kt` (table), `grammar/Conjugations.kt` (chargement) et `assets/conjugations.tsv` (122 verbes, générés par verbecc) : cinq temps, six personnes, passé composé au masculin. Ni pronominaux ni impersonnels : le générateur refuse un infinitif à espace, et `parse` écarte une ligne à forme vide.
 - `SentenceWord.isConjugated` : posé pour une forme de la page, pas pour l'infinitif du coin (`BoardViewModel.onVerbFormClick`).
 - Principe tenu depuis MVP-2 : **la voix dit ce que la barre affiche** ; une transformation n'invente jamais un mot, elle ne change que la forme d'un mot touché.
 
 ## Où vit le code
 
-Toute la grammaire dans le paquet `grammar/`, à plat (comme `speech/`) : règles pures (élision, conjugaison, accords, formes des mots, la fonction qui calcule la phrase), chargement des tables et son module Hilt, page des formes. Le reste de l'appli n'y entre que par cette fonction, la table et la page. Tests dans le paquet `grammar/` de `test/`. Outils dans `tools/grammaire/` (générateurs, listes d'entrée, oracle). Les assets restent dans `assets/`, Android l'impose.
-
-**Tranche G0, avant G1** : déplacer l'existant sans rien changer d'autre : `domain/Elision.kt`, `domain/Conjugation.kt`, `data/conjugation/`, `ui/board/VerbFormsGrid.kt` et leurs tests ; `tools/conjugaison/` vers `tools/grammaire/` (chemins de CLAUDE.md et de `generate_conjugations.py` à suivre). À faire une fois fusionnées les branches qui touchent `BoardViewModel`, `BoardScreen` et `CommunicationGrid`, dont les imports changent.
+Toute la grammaire dans le paquet `grammar/`, à plat (comme `speech/`) : règles pures (élision, conjugaison, accords, formes des mots, la fonction qui calcule la phrase), chargement des tables et son module Hilt, page des formes. Le reste de l'appli n'y entre que par le modèle de la phrase et sa fonction de calcul, la table et la page. Tests dans le paquet `grammar/` de `test/`. Outils dans `tools/grammar/` (générateurs, listes d'entrée, oracle). Les assets restent dans `assets/`, Android l'impose.
 
 ## Ordre recommandé
 
 | Tranche | Quoi | Quand |
 |---|---|---|
-| G0 | Regrouper le code existant dans `grammar/` | avant G1, branches voisines fusionnées |
 | G1 | Élisions, contractions et formes de liaison dans la phrase | avec le lot 1 de MVP-12 |
 | G6a | Verbes impersonnels (falloir, pleuvoir) | avant le lot 1 (« faut » y entre) |
 | G4a | Pas de page des formes sur une locution négative | n'importe quand, avant G3 |
@@ -69,7 +66,7 @@ Tranché le 2026-11-07 : une option, désactivée par défaut ; la page des form
 ## G2 : formes des noms et des qualificatifs
 
 - **Appui long** sur un nom, un qualificatif ou une personne hors pronoms (copain, copine…) : une page à quatre cases fixes, masculin et féminin, singulier et pluriel (« petit, petite, petits, petites » ; « pomme » : cases féminines « pomme, pommes », cases masculines vides). Une forme absente laisse sa case vide et inerte, à sa place. Un mot invariable (« en colère ») n'ouvre rien. Recherche par le libellé entier (« petit pois » ne prend pas « petit »).
-- **Table générée** : `tools/grammaire/generate_word_forms.py` lit Lexique 3.83 au poste (version et empreinte du fichier fixées dans le script ; Lexique lui-même n'est pas commité) et écrit `assets/word_forms.tsv` (lemme, catégorie, quatre formes), pour les mots du vocabulaire de base et les plus fréquents (seuil à régler pour rester sous 1 Mo). Un mot épicène (genre vide dans Lexique : triste, enfant) remplit les deux genres. Le script ne s'arrête que sur un mot du vocabulaire absent de Lexique. Un fichier d'exclusions relu à la main écarte les formes malvenues (« chatte ») ; tu relis la table générée, comme les planches de pictos.
+- **Table générée** : `tools/grammar/generate_word_forms.py` lit Lexique 3.83 au poste (version et empreinte du fichier fixées dans le script ; Lexique lui-même n'est pas commité) et écrit `assets/word_forms.tsv` (lemme, catégorie, quatre formes), pour les mots du vocabulaire de base et les plus fréquents (seuil à régler pour rester sous 1 Mo). Un mot épicène (genre vide dans Lexique : triste, enfant) remplit les deux genres. Le script ne s'arrête que sur un mot du vocabulaire absent de Lexique. Un fichier d'exclusions relu à la main écarte les formes malvenues (« chatte ») ; tu relis la table générée, comme les planches de pictos.
 - **Licence** : Lexique est annoncé sous CC BY-SA 4.0 sur lexique.org (lu par la relecture du 2026-11-30), licence déclarée compatible dans un seul sens avec la GPL v3 : crédit dans À propos, avec la mention « table modifiée ».
 - **Fichiers touchés** : la grille (`CommunicationGrid` : appui long réservé aux verbes, annonce « voir les formes du verbe »), `BoardViewModel` (appui long, marque des formes), `VerbFormsGrid` (couleur fixée à celle des verbes) qui devient une page de formes générique, `SavedWord`, et `VerbFormsScreenTest` qui affirme aujourd'hui qu'un nom n'a pas d'appui long.
 
@@ -137,6 +134,6 @@ Nos tests disent ce qu'on a pensé à vérifier ; LanguageTool (LGPL) cherche ce
 
 - **Sens unique** : on lui soumet **notre sortie**, jamais l'entrée. Une phrase qu'il signale est un défaut possible de nos règles, relu à la main.
 - **Production des phrases** : un test JVM, ignoré par défaut et lancé à la main, combine les mots du vocabulaire de base (sujet, verbe, mots-outils, noms, qualificatifs) et écrit dans `build/` un TSV « mots touchés → phrase calculée » par la fonction du domaine.
-- **Vérification** : `tools/grammaire/languagetool_oracle.py` envoie chaque phrase à un serveur LanguageTool **local** (version fixée dans le script, installé hors du dépôt), jamais à l'API publique (quota, et rien ne sort du poste). Il écarte les règles hors sujet (majuscule en début de phrase, point final) et les faux positifs relus, listés dans un fichier d'exclusions versionné, puis imprime le reste.
+- **Vérification** : `tools/grammar/languagetool_oracle.py` envoie chaque phrase à un serveur LanguageTool **local** (version fixée dans le script, installé hors du dépôt), jamais à l'API publique (quota, et rien ne sort du poste). Il écarte les règles hors sujet (majuscule en début de phrase, point final) et les faux positifs relus, listés dans un fichier d'exclusions versionné, puis imprime le reste.
 - **Quand** : avant de livrer G1, G3 et G5, puis à chaque ajout au vocabulaire. Ni gate ni CI : une aide à la relecture.
 - **Invariants 1 et 2** : l'appli n'embarque rien et n'ouvre aucune connexion.

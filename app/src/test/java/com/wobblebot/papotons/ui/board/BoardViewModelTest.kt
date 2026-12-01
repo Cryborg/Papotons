@@ -19,13 +19,14 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
-import com.wobblebot.papotons.domain.ConjugationTable
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Screen
-import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.ConjugationTable
+import com.wobblebot.papotons.grammar.FakeConjugations
+import com.wobblebot.papotons.grammar.SentenceWord
 import com.wobblebot.papotons.keyboard.KeyboardInput
 import com.wobblebot.papotons.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.speech.SpeechStatus

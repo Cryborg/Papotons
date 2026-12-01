@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.board
+package com.wobblebot.papotons.grammar
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -31,10 +31,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
-import com.wobblebot.papotons.domain.GrammaticalPerson
-import com.wobblebot.papotons.domain.Tense
-import com.wobblebot.papotons.domain.VerbForms
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.ui.board.BOARD_CARD_BORDER_WIDTH
+import com.wobblebot.papotons.ui.board.BoardCardShape
+import com.wobblebot.papotons.ui.board.CELL_SPACING
+import com.wobblebot.papotons.ui.board.CellFace
+import com.wobblebot.papotons.ui.board.CellGridBox
+import com.wobblebot.papotons.ui.board.CellLabel
+import com.wobblebot.papotons.ui.board.GRID_PADDING
+import com.wobblebot.papotons.ui.board.LABEL_MAX_FONT_SIZE
 import com.wobblebot.papotons.ui.theme.LightCellColors
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 
