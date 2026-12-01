@@ -55,7 +55,7 @@ class SharedFolderTest {
 
     private fun repository(dao: FakeBoardDao) = BoardRepository(dao, FakePreferences(), context)
 
-    private fun content(label: String) = CellContent(label, null, WordCategory.NOUN, null, null, null)
+    private fun content(label: String) = CellContent(label, null, WordCategory.NOUN, null, null)
 
     private fun places(dao: FakeBoardDao) = dao.cells.value.associate { it.id to Triple(it.boardId, it.row, it.column) }
 
@@ -158,7 +158,7 @@ class SharedFolderTest {
 
         val homeCell = checkNotNull(repository.observeBoard(home.id).first()).cells.single { it.id == 1L }
         val before = places(dao)
-        repository.updateCell(homeCell, CellContent("Manger", homeCell.pictogramId, homeCell.category, homeCell.photoFile, null, null))
+        repository.updateCell(homeCell, CellContent("Manger", homeCell.pictogramId, homeCell.category, homeCell.photoFile, null))
 
         assertEquals(before, places(dao))
 

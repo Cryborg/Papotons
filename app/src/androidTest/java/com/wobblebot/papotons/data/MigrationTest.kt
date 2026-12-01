@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.data
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -207,7 +209,7 @@ class MigrationTest {
         }
     }
 
-    /** Les cases Appli arrivent en colonnes vides : aucune case ne change ni ne bouge (invariants 3 et 4). */
+    /** Les colonnes d'une appli arrivent vides : aucune case ne change ni ne bouge (invariants 3 et 4). */
     @Test
     fun version6CellsGainNoAppAndKeepEverything() {
         helper.createDatabase(DATABASE_NAME, 6).apply {
@@ -229,7 +231,6 @@ class MigrationTest {
                 listOf(listOf<Any?>(1L, 1L, 1, 0, "manger", 2L, null), listOf<Any?>(2L, 1L, 0, 1, "eau", null, "de l'eau")),
                 cells.map { listOf(it.id, it.boardId, it.row, it.column, it.label, it.linkedBoardId, it.spokenText) },
             )
-            assertTrue(cells.all { it.appPackage == null && it.appMinutes == null })
         } finally {
             database.close()
         }
@@ -288,6 +289,50 @@ class MigrationTest {
             )
             assertEquals(listOf(ThemeChoice.LIGHT.storedValue, ThemeChoice.LIGHT.storedValue), profiles.map { it.theme })
             assertEquals(listOf(1L to 1L, 1000L to 2L), boards.map { it.id to it.profileId })
+        } finally {
+            database.close()
+        }
+    }
+
+    /**
+     * Première recréation de `cells` : Room la recopie sans les colonnes d'appli. Ids, places, dossiers,
+     * photos et textes dits restent (invariants 3 et 4) ; une case qui ouvrait une appli redevient un mot.
+     */
+    @Test
+    fun version9CellsLoseTheirAppAndKeepEverythingElse() {
+        helper.createDatabase(DATABASE_NAME, 9).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked, voice_name, speech_rate_percent, theme) VALUES (1, 'Léo', NULL, 1, NULL, 100, 'light')")
+            execSQL("INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES (1, 'home', 2, 2, 1, 1, 0), (2, 'food', 1, 1, 1, 2, NULL)")
+            execSQL(
+                "INSERT INTO cells (id, board_id, grid_row, grid_column, label, linked_board_id, pictogram_id, word_category, photo_file, spoken_text, app_package, app_minutes) VALUES " +
+                    "(7, 1, 1, 0, 'manger', 2, 4610, 'VERB', NULL, NULL, NULL, NULL), " +
+                    "(3, 1, 0, 1, 'eau', NULL, NULL, 'NOUN', 'cell-3.jpg', 'de l''eau', NULL, NULL), " +
+                    "(5, 1, 1, 1, 'Dessin', NULL, NULL, NULL, NULL, NULL, 'org.example.drawing', 15)"
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 10, true).apply {
+            query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+            close()
+        }
+
+        val database = buildDatabase(InstrumentationRegistry.getInstrumentation().targetContext, DATABASE_NAME)
+        try {
+            val snapshot = runBlocking { database.boardDao().snapshot() }
+            assertEquals(
+                listOf(
+                    listOf<Any?>(3L, 1L, 0, 1, "eau", null, null, "cell-3.jpg", "de l'eau"),
+                    listOf<Any?>(5L, 1L, 1, 1, "Dessin", null, null, null, null),
+                    listOf<Any?>(7L, 1L, 1, 0, "manger", 2L, 4610L, null, null),
+                ),
+                snapshot.cells.sortedBy { it.id }.map { listOf(it.id, it.boardId, it.row, it.column, it.label, it.linkedBoardId, it.pictogramId, it.photoFile, it.spokenText) },
+            )
+            assertTrue(snapshot.apps.isEmpty())
+            // The unique index came back with the table: two cells still cannot share a place.
+            assertThrows(SQLiteConstraintException::class.java) {
+                database.openHelper.writableDatabase.execSQL("INSERT INTO cells (board_id, grid_row, grid_column, label) VALUES (1, 1, 1, 'double')")
+            }
         } finally {
             database.close()
         }

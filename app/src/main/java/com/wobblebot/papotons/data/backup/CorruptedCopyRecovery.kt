@@ -11,8 +11,10 @@ import com.wobblebot.papotons.data.board.legacyFirstScreenOf
 import com.wobblebot.papotons.data.photo.CELL_PHOTO_NAME
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.NO_PROFILE
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.domain.WordCategory
@@ -25,8 +27,11 @@ internal const val FIRST_SCHEMA_WITH_PROFILES = 4
 /** Le premier schéma avec des écrans. */
 private const val FIRST_SCHEMA_WITH_SCREENS = 5
 
+/** Le premier schéma avec les applis des utilisateurs (`profile_apps`). */
+internal const val FIRST_SCHEMA_WITH_PROFILE_APPS = 10
+
 /** Le schéma de la version actuelle de la base (`InvariantsTest` tient l'égalité). */
-private const val LATEST_SCHEMA = 9
+private const val LATEST_SCHEMA = 10
 
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2
@@ -52,6 +57,7 @@ class CopyTables(
     val profiles: List<CopyRow>,
     val boards: List<CopyRow>,
     val cells: List<CopyRow>,
+    val apps: List<CopyRow>,
     val announcedCellCount: Int?,
 )
 
@@ -99,6 +105,7 @@ suspend fun recoverContent(
         },
         boardPaths = emptyList(),
         profiles = if (tables.hasProfiles) profiles.values.toList() else null,
+        apps = emptyList(),
     )
     val read = backupContent(manifest, boards.byId.values.toList(), cells, defaultProfileName)
     val placed = withScreensForEveryone(read.boards, boards.unplacedScreens, read.cells, ::leaveOut)
@@ -107,7 +114,8 @@ suspend fun recoverContent(
     val keptProfiles = read.profiles.filter { it.id in withBoards }
     if (keptProfiles.isEmpty()) return null
     if (keptProfiles.size < read.profiles.size) leftOut["profile without boards"] = read.profiles.size - keptProfiles.size
-    return RecoveredCopy(BackupContent(keptProfiles, placed, read.cells), leftOut, degraded)
+    val apps = recoverApps(tables.apps, keptProfiles.mapTo(HashSet()) { it.id }, ::leaveOut)
+    return RecoveredCopy(BackupContent(keptProfiles, placed, read.cells, apps), leftOut, degraded)
 }
 
 private val CopyTables.hasProfiles get() = schemaVersion >= FIRST_SCHEMA_WITH_PROFILES
@@ -234,11 +242,6 @@ private suspend fun recoverCells(
         } else {
             row.long("linked_board_id")?.takeIf { boards[it]?.profileId == board.profileId } ?: run { leaveOut("cell folder"); continue }
         }
-        // Comme un dossier brouillé : une case Appli abîmée n'est pas gardée en mot qui parle.
-        val appPackage = row.text("app_package")
-        val appMinutes = row.int("app_minutes")
-        val isAppReadable = (row["app_package"] == null || appPackage != null) && (row["app_minutes"] == null || appMinutes != null)
-        if (!isAppReadable || !isValidApp(appPackage, appMinutes, linkedBoardId)) run { leaveOut("cell app"); continue }
         // Après toutes les règles qui écartent : une case écartée ne doit pas garder la place d'une autre.
         if (!places.add(Triple(board.id, gridRow, gridColumn))) run { leaveOut("cell place taken"); continue }
         // Au-delà du plafond d'images de la sauvegarde, la case revient sans la nouvelle image. Le picto
@@ -261,11 +264,34 @@ private suspend fun recoverCells(
             category = row.text("word_category")?.takeIf { WordCategory.fromStoredName(it) != null }.also { if (it == null && row["word_category"] != null) degrade("category") },
             photoFile = photoFile,
             spokenText = row.readableText("spoken_text").also { if (it == null && row["spoken_text"] != null) degrade("phrase") },
-            appPackage = appPackage,
-            appMinutes = appMinutes,
         )
     }
     return cells
+}
+
+/**
+ * The apps of the kept users ([profileIds]), in their position order; the first one wins a duplicate
+ * package, and beyond [MAX_APPS_PER_PROFILE] the rest is left out. Positions are renumbered in a row:
+ * the page keeps the order.
+ */
+private fun recoverApps(rows: List<CopyRow>, profileIds: Set<Long>, leaveOut: (String) -> Unit): List<ProfileAppEntity> {
+    val readable = rows.mapNotNull { row ->
+        val profileId = row.long("profile_id")
+        val packageName = row.text("package_name")
+        val minutes = row.int("minutes")
+        val position = row.int("position")
+        when {
+            packageName == null || minutes == null || position == null || !isValidApp(packageName, minutes) -> null.also { leaveOut("app") }
+            profileId == null || profileId !in profileIds -> null.also { leaveOut("app profile") }
+            else -> ProfileAppEntity(profileId = profileId, packageName = packageName, minutes = minutes, position = position)
+        }
+    }
+    return readable.groupBy { it.profileId }.values.flatMap { apps ->
+        val distinct = apps.sortedBy { it.position }.distinctBy { it.packageName }
+        repeat(apps.size - distinct.size) { leaveOut("app repeated") }
+        repeat(distinct.size - MAX_APPS_PER_PROFILE) { leaveOut("over the app limit") }
+        distinct.take(MAX_APPS_PER_PROFILE).mapIndexed { index, app -> app.copy(position = index) }
+    }
 }
 
 /**

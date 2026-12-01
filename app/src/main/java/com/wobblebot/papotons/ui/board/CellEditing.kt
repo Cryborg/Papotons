@@ -82,33 +82,6 @@ internal class CellEditing(
 
     val isAwaitingPhoto: Boolean get() = photoRequestedAtMs != null
 
-    /** Depuis quand la page d'Android « afficher par-dessus les autres applis » est ouverte ; `null` sinon. */
-    private var overlayPermissionRequestedAtMs: Long? = null
-
-    val isAwaitingOverlayPermission: Boolean get() = overlayPermissionRequestedAtMs != null
-
-    fun onOverlayPermissionRequested() {
-        overlayPermissionRequestedAtMs = elapsedRealtimeMs()
-    }
-
-    fun onOverlayPermissionRequestFailed() {
-        overlayPermissionRequestedAtMs = null
-    }
-
-    /**
-     * Papotons revient au premier plan. Attendu au retour plutôt qu'au résultat : la page d'Android
-     * peut s'ouvrir dans sa propre tâche et rendre un résultat avant même que Papotons ne passe par
-     * `ON_STOP`. Revenu trop tard, comme une photo : le mode accompagnant se termine.
-     */
-    fun onReturnToForeground() {
-        val requestedAt = overlayPermissionRequestedAtMs ?: return
-        overlayPermissionRequestedAtMs = null
-        if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Came back too late from the overlay permission page, caregiver mode ended")
-            onPhotoTooLate()
-        }
-    }
-
     fun open(target: EditTarget) {
         val opened = CellEditorState(target)
         mutableEditor.value = opened

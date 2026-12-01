@@ -487,7 +487,7 @@ class BoardBackup @Inject constructor(
             imageBytes += checkImage(zip, path, isPictogram)
             if (imageBytes > MAX_IMAGE_BYTES) refuse(RefusalReason.TooLarge, "More than $MAX_IMAGE_BYTES bytes of images")
         }
-        Log.i(TAG, "Backup read: ${content.profiles.size} profiles, ${content.boards.size} boards, ${content.cells.size} cells")
+        Log.i(TAG, "Backup read: ${content.profiles.size} profiles, ${content.boards.size} boards, ${content.cells.size} cells, ${content.apps.size} apps")
         content
     }
 

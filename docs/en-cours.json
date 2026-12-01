@@ -7,8 +7,13 @@
       "depuis": "2026-12-01"
     },
     {
+      "chemin": "docs/designs/TODO-68.md",
+      "reste": "Applis lancées depuis le menu Plus et choisies dans Réglages > Applis : intégré dans main, essayé sur l'émulateur ; reste la migration 9 vers 10 qui échoue sur une base abîmée (recopie de cells, DatabaseCorruptionFixturesTest rouge), le rôle bouton des tuiles pour TalkBack, les tests Compose d'AppsPage et d'AppsSettingsPage, et l'essai sur la tablette.",
+      "depuis": "2026-12-01"
+    },
+    {
       "chemin": "docs/designs/TODO-70.md",
-      "reste": "Barre du bas avec un menu Plus (Réglages, Bureau, puis Applis de TODO-68) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
+      "reste": "Barre du bas avec un menu Plus (Applis de TODO-68, Réglages, Bureau) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
       "depuis": "2026-12-01"
     },
     {
@@ -23,7 +28,7 @@
     },
     {
       "chemin": "docs/designs/APPLIS.md",
-      "reste": "Les cases Appli sont livrées ; TODO-68 revient dessus : lancer une appli depuis la barre du bas, et plus depuis une case de la grille.",
+      "reste": "Révisé par TODO-68 (plus de case Appli, entrée Applis du menu Plus) : reste l'essai sur l'émulateur du lancement, de la bulle et du retour depuis le menu Plus.",
       "depuis": "2026-11-30"
     },
     {

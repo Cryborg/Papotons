@@ -92,6 +92,8 @@ fun BoardAdultBar(
     isAdultMenuOpen: Boolean,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The menu starts with Apps: More says so to TalkBack. */
+    hasAppsEntry: Boolean = false,
     /** Les écrans de l'utilisateur ; affichés à partir de deux. */
     screens: ImmutableList<Screen>,
     /** L'écran ouvert (le bas de la pile), marqué au centre. */
@@ -132,7 +134,7 @@ fun BoardAdultBar(
                 } else {
                     Box {}
                 }
-                MoreButton(isAdultMenuOpen, contentColor, onMoreClick)
+                MoreButton(isAdultMenuOpen, hasAppsEntry, contentColor, onMoreClick)
             }
         },
     ) { measurables, constraints ->
@@ -264,10 +266,10 @@ private fun BoardPath(path: ImmutableList<String>, isAfterProfileName: Boolean, 
 internal fun singleLine(name: String): String = name.lines().joinToString(" ")
 
 @Composable
-private fun MoreButton(isMenuOpen: Boolean, contentColor: Color, onClick: () -> Unit) {
+private fun MoreButton(isMenuOpen: Boolean, hasAppsEntry: Boolean, contentColor: Color, onClick: () -> Unit) {
     val state = stringResource(if (isMenuOpen) R.string.adult_bar_more_expanded else R.string.adult_bar_more_collapsed)
     IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
-        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.adult_bar_more), tint = contentColor)
+        Icon(painterResource(R.drawable.ic_more_vert), stringResource(adultMenuTitle(hasAppsEntry)), tint = contentColor)
     }
 }
 

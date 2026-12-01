@@ -8,10 +8,13 @@ import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import io.mockk.every
@@ -119,7 +122,7 @@ class BoardProfilesTest {
         val annaHome = dao.homeOf(anna)
 
         // L'utilisateur 1 est ouvert ; la grille parente est à Anna. Ligne 6 de l'accueil : libre.
-        repository.addFolder(annaHome, 6, 7, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD)
+        repository.addFolder(annaHome, 6, 7, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD)
 
         assertEquals(anna, dao.boards.value.single { it.name == "Animaux" }.profileId)
     }
@@ -131,8 +134,8 @@ class BoardProfilesTest {
         val firstBoards = dao.boards.value.toSet()
         val anna = repository.createProfile("Anna")
         val annaHome = dao.homeOf(anna)
-        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, "0a1b2c3d-0000-4000-8000-00000000000a.jpg", null, app = null))
-        repository.addFolder(annaHome, 6, 6, CellContent("Animaux", null, null, null, null, app = null), BoardSize.STANDARD)
+        repository.addWord(annaHome, 6, 7, CellContent("Mamie", null, null, "0a1b2c3d-0000-4000-8000-00000000000a.jpg", null))
+        repository.addFolder(annaHome, 6, 6, CellContent("Animaux", null, null, null, null), BoardSize.STANDARD)
 
         val photos = repository.deleteProfile(anna)
 
@@ -247,7 +250,7 @@ class BoardProfilesTest {
         repository.switchProfile(anna)
         val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val annaHome = dao.homeOf(anna)
-        repository.addWord(annaHome, 6, 7, CellContent("porte", null, null, null, null, app = null))
+        repository.addWord(annaHome, 6, 7, CellContent("porte", null, null, null, null))
         val door = dao.cells.value.single { it.label == "porte" }
         dao.cells.value = dao.cells.value.map { if (it.id == door.id) it.copy(linkedBoardId = annaLarge) else it }
         val doorCell = checkNotNull(repository.observeBoard(annaHome).first()).cells.single { it.label == "porte" }
@@ -410,5 +413,108 @@ class BoardProfilesTest {
 
         assertEquals(dao.homeOf(anna), repository.ensureHomeBoard())
         assertEquals(anna, repository.openProfileId.value)
+    }
+
+    private val paint = AppLink("org.zebra.paint", 5)
+    private val game = AppLink("com.example.game", 20)
+    private val music = AppLink("net.music.box", 45)
+
+    private fun FakeBoardDao.appLinksOf(profileId: Long) =
+        apps.value.filter { it.profileId == profileId }.sortedBy { it.position }.map { AppLink(it.packageName, it.minutes) }
+
+    /** Après des retraits, les rangs ont des trous : la suivante va après la dernière, pas au rang du compte. */
+    @Test
+    fun `an added app goes after the last one of its profile, a repeated one is ignored`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        dao.apps.value = listOf(
+            ProfileAppEntity(profileId = FIRST_PROFILE_ID, packageName = paint.packageName, minutes = paint.minutes, position = 7),
+            ProfileAppEntity(profileId = FIRST_PROFILE_ID, packageName = game.packageName, minutes = game.minutes, position = 3),
+        )
+
+        repository.addApp(FIRST_PROFILE_ID, music)
+        repository.addApp(FIRST_PROFILE_ID, paint.copy(minutes = 60))
+        repository.addApp(anna, paint)
+
+        assertEquals(listOf(game, paint, music), repository.observeApps(FIRST_PROFILE_ID).first())
+        assertEquals(listOf(paint), repository.observeApps(anna).first())
+    }
+
+    @Test
+    fun `a thirteenth app is refused, and so is an invalid one`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val full = (0 until MAX_APPS_PER_PROFILE).map { AppLink("com.example.app$it", 15) }
+        full.forEach { repository.addApp(FIRST_PROFILE_ID, it) }
+
+        assertThrows(TooManyAppsException::class.java) { runBlocking { repository.addApp(FIRST_PROFILE_ID, paint) } }
+        repository.addApp(FIRST_PROFILE_ID, full.first())
+        assertEquals(full, dao.appLinksOf(FIRST_PROFILE_ID))
+
+        repository.removeApp(FIRST_PROFILE_ID, full.first().packageName)
+        for (invalid in listOf(AppLink("pas un paquet", 15), paint.copy(minutes = 0), paint.copy(minutes = 61))) {
+            assertThrows(InvalidAppException::class.java) { runBlocking { repository.addApp(FIRST_PROFILE_ID, invalid) } }
+        }
+        assertEquals(full.drop(1), dao.appLinksOf(FIRST_PROFILE_ID))
+    }
+
+    @Test
+    fun `removing an app keeps the others in their order, and touches no other profile`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        listOf(paint, game, music).forEach { repository.addApp(FIRST_PROFILE_ID, it) }
+        repository.addApp(anna, game)
+
+        repository.removeApp(FIRST_PROFILE_ID, game.packageName)
+
+        assertEquals(listOf(paint, music), dao.appLinksOf(FIRST_PROFILE_ID))
+        assertEquals(listOf(game), dao.appLinksOf(anna))
+    }
+
+    @Test
+    fun `a new time changes only that app of that profile, never out of bounds`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        listOf(paint, game).forEach { repository.addApp(FIRST_PROFILE_ID, it) }
+        repository.addApp(anna, game)
+
+        repository.setAppMinutes(FIRST_PROFILE_ID, game.copy(minutes = 60))
+        assertThrows(InvalidAppException::class.java) { runBlocking { repository.setAppMinutes(FIRST_PROFILE_ID, paint.copy(minutes = 61)) } }
+
+        assertEquals(listOf(paint, game.copy(minutes = 60)), dao.appLinksOf(FIRST_PROFILE_ID))
+        assertEquals(listOf(game), dao.appLinksOf(anna))
+    }
+
+    @Test
+    fun `deleting a profile takes its apps, never another profile's`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        repository.addApp(FIRST_PROFILE_ID, paint)
+        listOf(game, music).forEach { repository.addApp(anna, it) }
+
+        repository.deleteProfile(anna)
+
+        assertEquals(listOf(FIRST_PROFILE_ID), dao.apps.value.map { it.profileId })
+        assertEquals(listOf(paint), repository.observeApps(FIRST_PROFILE_ID).first())
+    }
+
+    /** Invariant 4 : la liste de chaque utilisateur part dans l'export. */
+    @Test
+    fun `the exported content carries the apps of every profile, in their order`() = runTest {
+        val repository = freshRepository()
+        val anna = repository.createProfile("Anna")
+        listOf(paint, game, music).forEach { repository.addApp(FIRST_PROFILE_ID, it) }
+        listOf(music.copy(minutes = 10), paint).forEach { repository.addApp(anna, it) }
+
+        val (content, _) = repository.snapshot()
+
+        assertEquals(
+            mapOf(FIRST_PROFILE_ID to listOf(paint, game, music), anna to listOf(music.copy(minutes = 10), paint)),
+            content.apps.sortedBy { it.position }.groupBy({ it.profileId }, { AppLink(it.packageName, it.minutes) }),
+        )
     }
 }

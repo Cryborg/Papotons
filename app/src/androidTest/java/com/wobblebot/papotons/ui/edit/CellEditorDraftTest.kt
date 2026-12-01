@@ -12,7 +12,6 @@ import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditTarget
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,7 +42,6 @@ class CellEditorDraftTest {
                 onTakePhoto = null,
                 onChoosePhoto = {},
                 onClose = {},
-                apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                 speech = EditorSpeech(SpeechStatus.Ready, isMuted = false, onListen = {}),
             )
         }

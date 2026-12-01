@@ -5,7 +5,9 @@ import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.MAX_SCREEN_POSITION
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.MAX_VOICE_NAME_LENGTH
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
@@ -43,10 +45,26 @@ class BackupArchiveTest {
         // Image absente de l'appareil : la référence revient quand même.
         cell(5, 7, 0, 1, "pomme").copy(pictogramId = 999, photoFile = MISSING_PHOTO),
         cell(6, 12, 0, 0, "vieux"),
-        cell(7, 1, 1, 2, "Jeu").copy(appPackage = GAME_PACKAGE, appMinutes = 20, pictogramId = 31),
     )
 
-    private val content = BackupContent(listOf(leo), listOf(home, food, unreachable), cells)
+    private val content = BackupContent(listOf(leo), listOf(home, food, unreachable), cells, emptyList())
+
+    private fun app(profileId: Long, packageName: String, minutes: Int, position: Int) =
+        ProfileAppEntity(profileId = profileId, packageName = packageName, minutes = minutes, position = position)
+
+    private val anna = ProfileEntity(id = 4, name = "Anna", startBoardId = null)
+    private val annaHome = BoardEntity(id = 1001, name = "Accueil", rowCount = 1, columnCount = 1, profileId = 4, coreBoardId = 1, screenPosition = 0)
+
+    /** Léo a trois applis dans un ordre qui n'est pas l'alphabétique ; Anna n'en a aucune. */
+    private val leoApps = listOf(
+        app(1, "org.zebra.paint", 5, 0),
+        app(1, GAME_PACKAGE, 20, 1),
+        app(1, "net.music.box", 45, 2),
+    )
+    private val withApps = content.copy(profiles = listOf(leo, anna), boards = content.boards + annaHome, apps = leoApps)
+
+    /** Anna, en tête des utilisateurs, a elle aussi le jeu de Léo, pour un autre temps. */
+    private val annaApps = listOf(app(4, "net.music.box", 10, 0), app(4, GAME_PACKAGE, 50, 1))
 
     private fun entries(value: BackupContent = content) =
         backupEntries(value, pictogramsInArchive = setOf(6632, 31, 4610), photosInArchive = setOf(PHOTO))
@@ -158,9 +176,9 @@ class BackupArchiveTest {
 
     @Test
     fun `a backup without boards is refused, it would look like lost boards`() {
-        assertRefused(RefusalReason.Invalid) { validate(BackupContent(listOf(leo), emptyList(), emptyList())) }
+        assertRefused(RefusalReason.Invalid) { validate(BackupContent(listOf(leo), emptyList(), emptyList(), emptyList())) }
         // Toutes les cases supprimées : un accueil vide existe en base, il se sauvegarde.
-        validate(BackupContent(listOf(leo), listOf(home), emptyList()))
+        validate(BackupContent(listOf(leo), listOf(home), emptyList(), emptyList()))
     }
 
     @Test
@@ -192,26 +210,51 @@ class BackupArchiveTest {
     }
 
     @Test
-    fun `an app cell keeps its app and its time through export and restore`() {
-        val restored = restore(entries()).cells.single { it.label == "Jeu" }
+    fun `apps come back in their order with their time, for their profile only`() {
+        val restored = restore(entries(withApps.copy(profiles = listOf(anna, leo), apps = annaApps + leoApps)))
 
-        assertEquals(GAME_PACKAGE, restored.appPackage)
-        assertEquals(20, restored.appMinutes)
+        assertEquals(mapOf(1L to leoApps, 4L to annaApps), restored.apps.groupBy { it.profileId })
+        assertEquals(listOf(anna, leo), restored.profiles)
     }
 
     @Test
-    fun `a broken app is refused at export and at restore`() {
+    fun `a broken app list is refused at export and at restore`() {
         val broken = listOf(
-            cell(9, 7, 0, 0).copy(appPackage = "not a package", appMinutes = 15),
-            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = 61),
-            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = null),
-            cell(9, 7, 0, 0).copy(appPackage = null, appMinutes = 15),
-            cell(9, 7, 0, 0).copy(appPackage = GAME_PACKAGE, appMinutes = 15, linkedBoardId = 12),
+            leoApps + app(1, "not a package", 15, 3),
+            leoApps + app(1, "com.example.zero", 0, 3),
+            leoApps + app(1, "com.example.long", 61, 3),
+            leoApps + app(1, GAME_PACKAGE, 30, 3),
+            leoApps + app(9, "com.example.orphan", 15, 0),
         )
-        for (cell in broken) {
-            assertRefused(RefusalReason.Invalid) { validate(content.copy(cells = cells + cell)) }
-            assertRefused(RefusalReason.Invalid) { entries(content.copy(cells = cells + cell)) }
+        for (apps in broken) {
+            assertRefused(RefusalReason.Invalid) { validate(withApps.copy(apps = apps)) }
+            assertRefused(RefusalReason.Invalid) { entries(withApps.copy(apps = apps)) }
         }
+    }
+
+    @Test
+    fun `a full app page per profile passes, one more app is too large`() {
+        fun withAppCount(count: Int) = withApps.copy(apps = (0 until count).map { app(4, "com.example.app$it", 15, it) })
+
+        validate(withAppCount(MAX_APPS_PER_PROFILE))
+        validate(withAppCount(MAX_APPS_PER_PROFILE).let { full -> full.copy(apps = full.apps + full.apps.map { it.copy(profileId = 1) }) })
+        assertRefused(RefusalReason.TooLarge) { validate(withAppCount(MAX_APPS_PER_PROFILE + 1)) }
+        assertRefused(RefusalReason.TooLarge) { entries(withAppCount(MAX_APPS_PER_PROFILE + 1)) }
+    }
+
+    /** Une case Appli d'une version de test : ses clés sont ignorées, la case revient en mot. */
+    @Test
+    fun `an app cell of an older backup comes back as a word`() {
+        val archive = entries().toMutableMap()
+        val board = JSONObject(checkNotNull(archive[boardPath(1)]))
+        val button = board.getJSONArray("buttons").getJSONObject(0)
+        button.put("ext_papotons_app_package", GAME_PACKAGE).put("ext_papotons_app_minutes", 20)
+        archive[boardPath(1)] = board.toString()
+
+        val restored = restore(archive)
+
+        assertEquals(content.cells.map { it.copy(id = 0) }.toSet(), restored.cells.toSet())
+        assertEquals(emptyList<ProfileAppEntity>(), restored.apps)
     }
 
     @Test
@@ -322,7 +365,7 @@ class BackupArchiveTest {
     @Test
     fun `too many boards or cells are refused`() {
         val boards = (1L..MAX_BOARDS + 1).map { BoardEntity(id = it, name = "b$it", rowCount = 1, columnCount = 1, profileId = 1) }
-        assertRefused(RefusalReason.TooLarge) { validate(BackupContent(listOf(leo), boards, boards.map { cell(it.id, it.id, 0, 0) })) }
+        assertRefused(RefusalReason.TooLarge) { validate(BackupContent(listOf(leo), boards, boards.map { cell(it.id, it.id, 0, 0) }, emptyList())) }
         val manifest = JSONObject(checkNotNull(entries()[MANIFEST_PATH]))
         val paths = manifest.getJSONObject("paths").getJSONObject("boards")
         for (id in 100L..100L + MAX_BOARDS) paths.put(id.toString(), boardPath(id))
@@ -597,7 +640,7 @@ class BackupArchiveTest {
         fun withProfiles(count: Int): BackupContent {
             val profiles = (1L..count).map { ProfileEntity(it, "p$it", startBoardId = null) }
             val boards = profiles.map { BoardEntity(id = it.id, name = "b", rowCount = 1, columnCount = 1, profileId = it.id, screenPosition = 0) }
-            return BackupContent(profiles, boards, emptyList())
+            return BackupContent(profiles, boards, emptyList(), emptyList())
         }
 
         validate(withProfiles(MAX_PROFILES))
@@ -614,7 +657,7 @@ class BackupArchiveTest {
             BoardEntity(id = 1001, name = "Accueil", rowCount = 1, columnCount = 1, profileId = 1, coreBoardId = 1, screenPosition = 0),
         )
 
-        val manifest = JSONObject(checkNotNull(entries(BackupContent(listOf(second, first), boards, emptyList()))[MANIFEST_PATH]))
+        val manifest = JSONObject(checkNotNull(entries(BackupContent(listOf(second, first), boards, emptyList(), emptyList()))[MANIFEST_PATH]))
 
         assertEquals("boards/1001.obf", manifest.getString("root"))
     }
