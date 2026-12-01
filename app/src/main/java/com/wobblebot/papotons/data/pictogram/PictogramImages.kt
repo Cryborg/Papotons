@@ -22,6 +22,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -80,12 +81,19 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
      */
     private val bundledIds = CompletableDeferred<Set<Long>>()
 
+    /**
+     * Asked for by a cell and not shown yet. The cell's effect never asks again, so a later write
+     * (a restore) publishes it. Added before the file is read: a write landing meanwhile still sees it.
+     */
+    private val awaitedIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
     /** `null` tant que les pictos ne sont pas décodés, ou pour un picto absent ou illisible. */
     fun image(pictogramId: Long): ImageBitmap? = bundledImages[pictogramId] ?: downloadedImages[pictogramId]
 
     /** Décode un picto téléchargé s'il ne l'est pas encore. Rien tant que les embarqués ne sont pas listés. */
     suspend fun ensureLoaded(pictogramId: Long) {
         if (pictogramId in bundledIds.await() || downloadedImages.containsKey(pictogramId)) return
+        awaitedIds.add(pictogramId)
         val image = withContext(Dispatchers.IO) {
             val file = downloadedFile(pictogramId)
             if (file.isFile) {
@@ -103,6 +111,7 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
             }
         } ?: return
         publishDownloaded(pictogramId, image)
+        awaitedIds.remove(pictogramId)
     }
 
     /**
@@ -144,8 +153,8 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
     override suspend fun store(pictogramId: Long, bytes: ByteArray): Boolean = write(pictogramId, bytes, publish = true)
 
     /**
-     * Un picto d'une sauvegarde : écrit comme [store], mais pas gardé décodé (une restauration en
-     * écrit des centaines ; chacun se décode quand une case l'affiche).
+     * A pictogram from a backup: written like [store] but not kept decoded (a restore writes hundreds;
+     * each is decoded when a cell shows it), unless a cell already shown waits for it.
      */
     suspend fun restore(pictogramId: Long, bytes: ByteArray): Boolean = write(pictogramId, bytes, publish = false)
 
@@ -170,7 +179,7 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
                 if (pending.exists()) pending.delete()
             }
         }
-        if (isWritten && publish) publishDownloaded(pictogramId, image)
+        if (isWritten && (awaitedIds.remove(pictogramId) || publish)) publishDownloaded(pictogramId, image)
         return isWritten
     }
 

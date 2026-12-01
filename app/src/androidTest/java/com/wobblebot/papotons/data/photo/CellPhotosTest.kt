@@ -14,12 +14,14 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 private const val SOURCE_WIDTH = 300
 private const val SOURCE_HEIGHT = 400
@@ -171,6 +173,49 @@ class CellPhotosTest {
         val pixel = BitmapFactory.decodeFile(File(context.filesDir, "photos/$name").path).getPixel(EDGE, EDGE)
 
         assertTrue(Color.red(pixel) > 240 && Color.green(pixel) > 240 && Color.blue(pixel) > 240)
+    }
+
+    private fun restoredName() = "${UUID.randomUUID()}.jpg".also { created += it }
+
+    private suspend fun restoreReadablePhoto(name: String): Boolean {
+        portraitWithRedCorner(ExifInterface.ORIENTATION_NORMAL)
+        return photos.restore(name) { source.inputStream() }
+    }
+
+    @Test
+    fun aMissingPhotoACellAskedForIsShownOnceRestored() = runBlocking {
+        val name = restoredName()
+        photos.ensureLoaded(name)
+        assertNull(photos.image(name))
+
+        assertTrue(restoreReadablePhoto(name))
+
+        assertNotNull(photos.image(name))
+    }
+
+    @Test
+    fun anUnreadablePhotoACellAskedForIsShownOnceRestored() = runBlocking {
+        val name = restoredName()
+        File(context.filesDir, "photos/$name").apply {
+            parentFile?.mkdirs()
+            writeText("pas une image")
+        }
+        photos.ensureLoaded(name)
+        assertNull(photos.image(name))
+
+        assertTrue(restoreReadablePhoto(name))
+
+        assertNotNull(photos.image(name))
+    }
+
+    @Test
+    fun aRestoredPhotoNoCellAskedForStaysUndecoded() = runBlocking {
+        val name = restoredName()
+
+        assertTrue(restoreReadablePhoto(name))
+
+        assertTrue(File(context.filesDir, "photos/$name").isFile)
+        assertNull(photos.image(name))
     }
 
     /** Chaque orientation EXIF, miroirs compris : le coin rouge (en haut à gauche à l'origine) arrive où il doit. */
