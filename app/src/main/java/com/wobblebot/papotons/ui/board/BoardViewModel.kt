@@ -9,7 +9,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wobblebot.papotons.data.DATABASE_REPLACEMENT_TIMEOUT_MS
 import com.wobblebot.papotons.data.board.BoardRepository
-import com.wobblebot.papotons.data.conjugation.Conjugations
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
@@ -17,18 +16,20 @@ import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
-import com.wobblebot.papotons.domain.ConjugationTable
 import com.wobblebot.papotons.domain.FolderChoice
-import com.wobblebot.papotons.domain.QUESTION_MARK
 import com.wobblebot.papotons.domain.Screen
-import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.WordCategory
-import com.wobblebot.papotons.domain.endsWithQuestion
 import com.wobblebot.papotons.domain.isInside
 import com.wobblebot.papotons.domain.layoutGrid
-import com.wobblebot.papotons.domain.sentenceText
-import com.wobblebot.papotons.domain.sentenceTokens
+import com.wobblebot.papotons.grammar.ConjugationTable
+import com.wobblebot.papotons.grammar.Conjugations
+import com.wobblebot.papotons.grammar.QUESTION_MARK
+import com.wobblebot.papotons.grammar.SentenceWord
+import com.wobblebot.papotons.grammar.VerbFormsPage
+import com.wobblebot.papotons.grammar.endsWithQuestion
+import com.wobblebot.papotons.grammar.sentenceText
+import com.wobblebot.papotons.grammar.sentenceTokens
 import com.wobblebot.papotons.keyboard.KeyboardInput
 import com.wobblebot.papotons.speech.MediaVolume
 import com.wobblebot.papotons.speech.OnlineQuestionsStore
@@ -343,15 +344,20 @@ class BoardViewModel @Inject constructor(
     private var homeOpening: Job? = null
 
     init {
+        viewModelScope.launch {
+            // Avant l'ouverture de l'accueil, qui lance le ménage des images : la phrase restaurée est
+            // publiée d'abord, ses images survivent à leurs cases.
+            message.collect { words ->
+                savedState[MESSAGE_KEY] = ArrayList(words.map(SavedWord::from))
+                repository.keepSentencePictures(words.mapNotNullTo(HashSet()) { it.picture })
+            }
+        }
         // On n'observe rien avant la fin de l'insertion : sinon l'accueil serait lu absent
         // au premier lancement. Une erreur ici remonte en plantage (Android vitals).
         reopenHome(savedStack = savedState.get<LongArray>(NAVIGATION_KEY)?.toList())
         viewModelScope.launch {
             // La pile vide de l'attente de l'accueil n'écrase pas la pile sauvée.
             navigation.collect { stack -> if (stack.isNotEmpty()) savedState[NAVIGATION_KEY] = stack.toLongArray() }
-        }
-        viewModelScope.launch {
-            message.collect { words -> savedState[MESSAGE_KEY] = ArrayList(words.map(SavedWord::from)) }
         }
         viewModelScope.launch {
             // Un compteur, pas un événement : une restauration faite quand l'écran n'écoutait pas compte aussi.

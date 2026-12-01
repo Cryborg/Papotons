@@ -10,6 +10,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.Picture
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -145,6 +146,18 @@ class BoardScreensTest {
     }
 
     @Test
+    fun `deleting a screen never gives to delete a photo a word of the sentence still shows`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = false)
+        repository.addWord(house, 0, 0, CellContent("Mamie", null, null, "mamie.jpg", null))
+        repository.addWord(house, 0, 1, CellContent("Papi", null, null, "papi.jpg", null))
+        repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg")))
+
+        assertEquals(listOf("papi.jpg"), repository.deleteScreen(house))
+    }
+
+    @Test
     fun `deleting a screen takes its folders but not those of another screen`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
@@ -220,12 +233,24 @@ class BoardScreensTest {
         repository.moveScreen(house, -1)
         assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
 
-        repository.moveScreen(HOME_BOARD_ID, -1)
-        assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
-
         repository.moveScreen(HOME_BOARD_ID, 1)
         assertEquals(listOf(house, HOME_BOARD_ID, school), dao.screenIds())
         assertEquals(house, repository.ensureHomeBoard())
+    }
+
+    /** La page des écrans attend « déplacé ou échec » pour rendre ses flèches : un bord ne finit pas en silence. */
+    @Test
+    fun `a move past either end, or by nothing, fails and changes nothing`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val boards = dao.boards.value
+
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(HOME_BOARD_ID, -1) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 1) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 0) } }
+
+        assertEquals(boards, dao.boards.value)
     }
 
     @Test
@@ -293,7 +318,7 @@ class BoardScreensTest {
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.deleteScreen(leoHouse) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.moveScreen(leoHouse, -1) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.renameScreen(leoHouse, "Volé") } }
-        repository.moveScreen(annaHome, -1)
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(annaHome, -1) } }
 
         assertEquals(boards, dao.boards.value)
     }

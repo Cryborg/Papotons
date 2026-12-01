@@ -1,17 +1,18 @@
-package com.wobblebot.papotons.domain
+package com.wobblebot.papotons.grammar
 
 import com.wobblebot.papotons.data.board.CoreVocabulary
-import com.wobblebot.papotons.domain.GrammaticalPerson.FIRST_PLURAL
-import com.wobblebot.papotons.domain.GrammaticalPerson.FIRST_SINGULAR
-import com.wobblebot.papotons.domain.GrammaticalPerson.SECOND_PLURAL
-import com.wobblebot.papotons.domain.GrammaticalPerson.THIRD_PLURAL
-import com.wobblebot.papotons.domain.GrammaticalPerson.THIRD_SINGULAR
+import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.GrammaticalPerson.FIRST_PLURAL
+import com.wobblebot.papotons.grammar.GrammaticalPerson.FIRST_SINGULAR
+import com.wobblebot.papotons.grammar.GrammaticalPerson.SECOND_PLURAL
+import com.wobblebot.papotons.grammar.GrammaticalPerson.THIRD_PLURAL
+import com.wobblebot.papotons.grammar.GrammaticalPerson.THIRD_SINGULAR
 import com.wobblebot.papotons.resourceStrings
 import com.wobblebot.papotons.stringNamesById
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.io.File
 
@@ -138,7 +139,7 @@ class ConjugationTableTest {
     @Test
     fun `the table follows the order of verbs txt`() {
         // L'ordre décide d'une forme partagée (« suis ») : une liste modifiée sans régénérer la table rougit ici.
-        val listed = File("../tools/conjugaison/verbs.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val listed = File("../tools/grammar/verbs.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val generated = File("src/main/assets/conjugations.tsv").readLines().filter { it.isNotEmpty() }.map { it.substringBefore('\t') }
 
         assertEquals(listed, generated)

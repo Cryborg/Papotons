@@ -5,8 +5,8 @@ import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.domain.Picture
-import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.SentenceWord
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

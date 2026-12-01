@@ -38,6 +38,12 @@ const val CELL_PHOTOS_DIRECTORY = "photos"
 /** Le seul nom qu'une photo validée peut porter (`<uuid>.jpg`, comme [CellPhotos.prepare] l'écrit). */
 val CELL_PHOTO_NAME = Regex("""[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""" + Regex.escape(EXTENSION))
 private const val PENDING_DIRECTORY = "photos-pending"
+
+/**
+ * A restore's temporary file, never under a name [CellPhotos.ensureLoaded] reads: a cell asking
+ * meanwhile would show a photo that the restore then drops without decoding it again.
+ */
+private const val RESTORING_PREFIX = ".restoring-"
 private const val CAMERA_DIRECTORY = "camera"
 private const val CAMERA_FILE = "capture.jpg"
 private const val EXTENSION = ".jpg"
@@ -88,6 +94,12 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
     /** Illisibles pour de bon : on ne les redécode pas à chaque affichage. */
     private val unreadable: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /**
+     * Asked for by a cell and not shown yet. The cell's effect never asks again, so a restore that
+     * writes it decodes it. Added before the file is read: a restore landing meanwhile still sees it.
+     */
+    private val awaited: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** `null` tant que la photo n'est pas décodée, ou si elle est absente. */
     fun image(name: String): ImageBitmap? = images[name]
 
@@ -95,6 +107,7 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
     suspend fun ensureLoaded(name: String) {
         if (name in unreadable) return
         if (images.containsKey(name)) return
+        awaited.add(name)
         val image = withContext(Dispatchers.IO) {
             // La préparée d'abord : `commit` la renomme vers les validées, et lue dans l'autre ordre, un
             // renommage entre les deux tests la ferait passer pour absente, sans nouvel essai.
@@ -103,21 +116,25 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
                 if (missingReported.add(name)) Log.w(TAG, "A cell photo is missing")
                 null
             } else {
-                // Illisible : signalé une fois, pas redécodé à chaque affichage. Une absence, elle, peut
-                // n'être que passagère (renommage en cours) : on réessaiera.
-                // Un fichier parti pendant le décodage (validé, donc renommé) n'est pas illisible.
-                // Sans mémoire, la case reste sans photo pour cette fois, sans être marquée illisible.
+                // Unreadable: reported once, not decoded again on every display. A missing file may only
+                // be passing (rename in progress): it is tried again.
+                // A file renamed away (committed) or replaced (a restore writes the good photo over it)
+                // during the decode is not unreadable.
+                // Without memory, the cell goes without its photo this time, not marked unreadable.
+                val modifiedAt = file.lastModified()
                 val decoded = try {
                     decodeForDisplay(file)
                 } catch (error: OutOfMemoryError) {
                     Log.w(TAG, "No memory to decode a cell photo")
                     return@withContext null
                 }
-                decoded.also { if (it == null && file.isFile && unreadable.add(name)) Log.w(TAG, "A cell photo is unreadable") }
+                val isSameFile = file.isFile && file.lastModified() == modifiedAt
+                decoded.also { if (it == null && isSameFile && unreadable.add(name)) Log.w(TAG, "A cell photo is unreadable") }
             }
         } ?: return
         // Environ 115 Ko par photo décodée : le cache est borné.
         mutex.withLock { images = images.plusEvictingOldest(name, image) }
+        awaited.remove(name)
     }
 
     /** Au démarrage : les photos préparées et jamais validées, et la prise de vue, ne servent plus. */
@@ -152,13 +169,18 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
     }
 
     /**
-     * Une photo d'une sauvegarde, réencodée comme une photo choisie (480 px, JPEG : ni métadonnées
-     * géantes ni image hostile) et validée sous son nom [name] (déjà contrôlé). [open] rend un flux
-     * neuf à chaque appel. Faux si l'image est illisible ; une écriture impossible (disque plein)
-     * lève une [IOException] : ce n'est pas la photo qui est en cause.
+     * A photo from a backup, re-encoded like a chosen photo (480 px, JPEG: no giant metadata, no
+     * hostile image) and committed under its [name] (already checked). [open] returns a fresh stream
+     * on each call. False if the image is unreadable; a failed write (disk full) throws an
+     * [IOException]: the photo is not at fault. Not decoded, unless a cell already shown waits for it.
      */
-    suspend fun restore(name: String, open: () -> InputStream?): Boolean = withContext(Dispatchers.IO) {
-        val pending = File(pendingDirectory, name)
+    suspend fun restore(name: String, open: () -> InputStream?): Boolean = writeRestored(name, open).also { isRestored ->
+        // After the write is settled: a display decode never changes the restore's outcome.
+        if (isRestored && awaited.remove(name)) ensureLoaded(name)
+    }
+
+    private suspend fun writeRestored(name: String, open: () -> InputStream?): Boolean = withContext(Dispatchers.IO) {
+        val pending = File(pendingDirectory, "$RESTORING_PREFIX$name")
         try {
             val square = try {
                 readSquare(open)
@@ -169,12 +191,15 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
             }
             if (square == null) return@withContext false
             photosDirectory.mkdirs()
-            if (!writeJpeg(square, pending) || !pending.renameTo(File(photosDirectory, name))) throw IOException("Restored photo not written")
+            if (!writeJpeg(square, pending)) throw IOException("Restored photo not written")
+            // An earlier version must not hide this one. The decoded one goes before the new file takes
+            // the name (a cell decoding it from then on keeps what it shows); the unreadable mark after
+            // (a cell still decoding the old file would mark it again).
+            mutex.withLock { images = images - name }
+            if (!pending.renameTo(File(photosDirectory, name))) throw IOException("Restored photo not renamed into place")
             syncDirectory(photosDirectory, TAG)
-            // Une version d'avant, décodée ou jugée illisible, ne doit pas masquer celle-ci.
             unreadable.remove(name)
             missingReported.remove(name)
-            mutex.withLock { images = images - name }
             true
         } catch (exception: IOException) {
             reportImportFailure(exception, pending)

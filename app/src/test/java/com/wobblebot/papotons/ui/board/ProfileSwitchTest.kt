@@ -10,6 +10,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.grammar.FakeConjugations
 import com.wobblebot.papotons.speech.OnlineQuestionsStore
 import io.mockk.every
 import io.mockk.mockk

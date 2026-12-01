@@ -1,8 +1,8 @@
 package com.wobblebot.papotons.ui.board
 
 import com.wobblebot.papotons.domain.Picture
-import com.wobblebot.papotons.domain.SentenceWord
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.SentenceWord
 import java.io.Serializable
 
 /**

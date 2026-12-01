@@ -24,6 +24,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.FolderChoice
+import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SpeechRate
@@ -148,6 +149,14 @@ class BoardRepository @Inject constructor(
     private var wasFoundEmpty = false
 
     private val hasSweptImages = AtomicBoolean(false)
+
+    /**
+     * Les images des mots de la phrase en cours, publiées par l'écran de la grille : jamais effacées,
+     * ni par une modification ni par le ménage, tant qu'un mot les montre (la phrase survit à la mort
+     * du processus ; ses cases ont pu changer ou disparaître).
+     */
+    @Volatile
+    private var sentencePictures: Set<Picture> = emptySet()
 
     /** [ensureHomeBoard] a fait sa détection de perte dans ce processus (et réinséré le vocabulaire si besoin). */
     @Volatile
@@ -307,20 +316,29 @@ class BoardRepository @Inject constructor(
         profileSwitchCount.update { it + 1 }
     }
 
+    /** Publie les images de la phrase en cours ; [pictures] : une copie, jamais une collection modifiée ensuite. */
+    fun keepSentencePictures(pictures: Set<Picture>) {
+        sentencePictures = pictures
+    }
+
+    /** Une photo épargnée ici n'est plus dans aucune case : le ménage d'un lancement suivant la reprendra. */
+    private fun isInSentence(photo: String): Boolean = Picture.Photo(photo) in sentencePictures
+
     /**
      * Supprime [profileId] et toutes ses grilles ; jamais le dernier qui a des grilles
      * ([LastProfileException]). L'utilisateur ouvert passe d'abord au plus ancien des autres qui en a,
      * puis est supprimé : si la suppression échoue ensuite, l'autre reste ouvert. Rend les photos de
-     * ses cases, à effacer : une photo n'appartient qu'à une case.
+     * ses cases à effacer, même celles de la phrase s'il était ouvert (la bascule vide la phrase).
      */
     suspend fun deleteProfile(profileId: Long): List<String> {
-        if (profileId == openProfile.value) {
+        val wasOpen = profileId == openProfile.value
+        if (wasOpen) {
             val other = boardDao.smallestOtherProfileWithBoards(profileId) ?: throw LastProfileException(profileId)
             switchProfile(other)
         }
         val deleted = write { boardDao.deleteProfile(profileId) }
         Log.i(TAG, "Profile $profileId deleted with ${deleted.boardCount} boards")
-        return deleted.photoFiles
+        return if (wasOpen) deleted.photoFiles else deleted.photoFiles.filterNot(::isInSentence)
     }
 
     /** Les écrans de l'utilisateur à qui appartient [boardId], dans l'ordre des onglets. */
@@ -356,20 +374,24 @@ class BoardRepository @Inject constructor(
     /**
      * Supprime l'écran [boardId] de l'utilisateur ouvert et ses dossiers, sauf ceux qu'une autre grille
      * ouvre encore ; jamais son dernier écran
-     * ([LastScreenException]). Rend les photos de leurs cases, à effacer.
+     * ([LastScreenException]). Rend les photos de leurs cases à effacer.
      */
     suspend fun deleteScreen(boardId: Long): List<String> {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
         val deleted = write { boardDao.deleteScreen(profileId, boardId) }
         Log.i(TAG, "Screen $boardId of profile $profileId deleted with ${deleted.boardCount} boards")
-        return deleted.photoFiles
+        return deleted.photoFiles.filterNot(::isInSentence)
     }
 
-    /** Un cran vers la fin des onglets ([offset] positif) ou vers le début ; sans voisin, rien. */
+    /**
+     * Un cran vers la fin des onglets ([offset] positif) ou vers le début. Sans voisin de ce côté, rien ne
+     * bouge et [ScreenNotMovedException] le dit : la page des écrans attend « déplacé ou échec » pour rendre ses flèches.
+     */
     suspend fun moveScreen(boardId: Long, offset: Int) {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
         val isMoved = write { boardDao.moveScreen(profileId, boardId, offset) }
-        if (isMoved) Log.i(TAG, "Screen $boardId of profile $profileId moved by $offset")
+        if (!isMoved) throw ScreenNotMovedException(boardId, offset)
+        Log.i(TAG, "Screen $boardId of profile $profileId moved by $offset")
     }
 
     /** `null` pour une grille de l'adulte : c'est par lui que l'écran connaît la taille de ses cases. */
@@ -430,31 +452,35 @@ class BoardRepository @Inject constructor(
 
     /**
      * Le contenu seulement ; un dossier renommé renomme sa grille (titre lu par TalkBack) et toutes les
-     * cases qui l'ouvrent. Rend la photo d'avant.
+     * cases qui l'ouvrent. Rend la photo d'avant, que la case l'ait gardée ou non, sauf si un mot de la
+     * phrase la montre.
      */
-    suspend fun updateCell(cell: Cell, content: CellContent): String? = write {
-        boardDao.updateCellContentAndFolderName(
-            cell.id,
-            cell.photoFile,
-            cell.linkedBoardId,
-            content.label,
-            content.pictogramId,
-            content.category?.name,
-            content.photoFile,
-            content.spokenText,
-        )
+    suspend fun updateCell(cell: Cell, content: CellContent): String? {
+        val previousPhoto = write {
+            boardDao.updateCellContentAndFolderName(
+                cell.id,
+                cell.photoFile,
+                cell.linkedBoardId,
+                content.label,
+                content.pictogramId,
+                content.category?.name,
+                content.photoFile,
+                content.spokenText,
+            )
+        }
+        return previousPhoto?.takeUnless(::isInSentence)
     }
 
     /**
      * Supprime la case et, pour un dossier, les grilles de son sous-arbre que plus rien ne vise.
      * Les écrans (de tous les utilisateurs), la grille qui porte la case et [openRootBoardId] ne sont
      * jamais supprimés : une base vidée par l'édition passerait pour une perte des grilles. Rend les
-     * photos des cases supprimées : à effacer, une photo n'appartenant qu'à une case.
+     * photos des cases supprimées à effacer.
      */
     suspend fun deleteCell(cell: Cell, boardId: Long, openRootBoardId: Long): List<String> {
         val deleted = write { boardDao.deleteCellAndOrphanBoards(cell.id, setOf(boardId, openRootBoardId)) }
         Log.i(TAG, "Cell ${cell.id} deleted with ${deleted.boardCount} boards")
-        return deleted.photoFiles
+        return deleted.photoFiles.filterNot(::isInSentence)
     }
 
     /**
@@ -627,10 +653,11 @@ class BoardRepository @Inject constructor(
 
     /**
      * Une fois par processus, après [ensureHomeBoard] : efface les pictos téléchargés et les photos que
-     * plus aucune case ne vise. Lire, puis vérifier, puis effacer : une corruption détectée pendant la
-     * lecture vide la base et lève l'alerte ou laisse une copie, et c'est après qu'on le voit. Rien
-     * n'est effacé tant qu'une perte est possible : base trouvée vide, alerte levée, copie corrompue
-     * (ses images doivent survivre pour la récupérer), préférences illisibles.
+     * plus aucune case ni aucun mot de la phrase ne vise. Lire, puis vérifier, puis effacer : une
+     * corruption détectée pendant la lecture vide la base et lève l'alerte ou laisse une copie, et
+     * c'est après qu'on le voit. Rien n'est effacé tant qu'une perte est possible : base trouvée vide,
+     * alerte levée, copie corrompue (ses images doivent survivre pour la récupérer), préférences
+     * illisibles.
      */
     suspend fun sweepOrphanImages() {
         if (!hasSweptImages.compareAndSet(false, true)) return
@@ -670,18 +697,19 @@ class BoardRepository @Inject constructor(
             return
         }
         val cutoffMs = createdAtMs - SWEEP_MODIFICATION_MARGIN_MS
-        val (pictograms, photos) = withContext(fileDispatcher) { deleteAllOrphans(referenced, cutoffMs) }
+        val kept = sentencePictures
+        val (pictograms, photos) = withContext(fileDispatcher) { deleteAllOrphans(referenced, kept, cutoffMs) }
         Log.i(TAG, "Images sweep: $pictograms pictograms and $photos photos deleted")
     }
 
     /** Rend le nombre de pictos et de photos effacés. */
-    private fun deleteAllOrphans(referenced: ReferencedImages, cutoffMs: Long): Pair<Int, Int> {
+    private fun deleteAllOrphans(referenced: ReferencedImages, kept: Set<Picture>, cutoffMs: Long): Pair<Int, Int> {
         val pictograms = deleteOrphans(File(context.filesDir, DOWNLOADED_PICTOGRAMS_DIRECTORY), cutoffMs) { name ->
             val id = PICTOGRAM_FILE_NAME.matchEntire(name)?.groupValues?.get(1)?.toLongOrNull()
-            id != null && id !in referenced.pictogramIds
+            id != null && id !in referenced.pictogramIds && Picture.Pictogram(id) !in kept
         }
         val photos = deleteOrphans(File(context.filesDir, CELL_PHOTOS_DIRECTORY), cutoffMs) { name ->
-            CELL_PHOTO_NAME.matches(name) && name !in referenced.photoFiles
+            CELL_PHOTO_NAME.matches(name) && name !in referenced.photoFiles && Picture.Photo(name) !in kept
         }
         return pictograms to photos
     }

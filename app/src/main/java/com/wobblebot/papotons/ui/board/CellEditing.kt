@@ -383,7 +383,7 @@ internal class CellEditing(
             is EditTarget.ExistingCell -> {
                 // L'ancienne photo est lue en base, dans la transaction : jamais un instantané périmé.
                 val previousPhoto = repository.updateCell(target.cell, content)
-                // Écrite en base : l'ancienne photo, remplacée ou retirée, n'appartient plus à personne.
+                // Écrite en base : l'ancienne photo rendue n'appartient plus à personne (le dépôt garde celle que la phrase montre).
                 if (previousPhoto != null && previousPhoto != content.photoFile) photos.delete(previousPhoto)
             }
         }

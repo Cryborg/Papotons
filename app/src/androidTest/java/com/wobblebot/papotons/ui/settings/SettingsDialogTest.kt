@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -592,11 +594,11 @@ class SettingsDialogTest {
 
     @Test
     fun aDeletedCaregiverLeavesTheCardWithoutAName() {
-        // Paul stays, Marie (7) is gone: the card must not fall back on whoever is left.
+        // Paul stays, Marie (7) is gone: the card must not fall back on whoever is left. Checked on the
+        // card alone, since the Caregivers row of the same page still lists Paul.
         show(caregivers = persistentListOf(Caregiver(3, "Paul", codeResetAtMs = null)), caregiverSession = CaregiverSession(caregiverId = 7))
+        val modeOn = context.getString(R.string.caregiver_mode_on)
 
-        composeRule.onNodeWithText(context.getString(R.string.caregiver_mode_on)).assertExists()
-        composeRule.onNodeWithText("Paul", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by_calculation)).assertDoesNotExist()
+        composeRule.onNodeWithText(modeOn).assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString(modeOn))))
     }
 }

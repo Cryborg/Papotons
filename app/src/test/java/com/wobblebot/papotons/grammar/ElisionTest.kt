@@ -1,6 +1,8 @@
-package com.wobblebot.papotons.domain
+package com.wobblebot.papotons.grammar
 
 import com.wobblebot.papotons.data.board.CoreVocabulary
+import com.wobblebot.papotons.domain.Picture
+import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.resourceStrings
 import com.wobblebot.papotons.stringNamesById
 import org.junit.Assert.assertEquals

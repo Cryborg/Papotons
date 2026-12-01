@@ -8,6 +8,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.database.SQLException
 import com.wobblebot.papotons.domain.Board
+import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import kotlinx.coroutines.CompletableDeferred
@@ -600,6 +601,22 @@ class BoardRepositoryTest {
 
         assertEquals(setOf("11.png", "12.png", "notes.txt"), remaining("pictograms"))
         assertEquals(setOf(photoOfMamie, "autre.jpg", "13.png"), remaining("photos"))
+    }
+
+    @Test
+    fun `the sweep spares the images a word of the sentence still shows`() = runTest {
+        val dao = boardsWithImages()
+        image("pictograms", "14.png")
+        val shownPhoto = "0a1b2c3d-0000-4000-8000-00000000000c.jpg"
+        image("photos", shownPhoto)
+        val repository = BoardRepository(dao, FakePreferences(), context)
+        repository.ensureHomeBoard()
+        repository.keepSentencePictures(setOf(Picture.Pictogram(13), Picture.Photo(shownPhoto), Picture.Pictogram(99)))
+
+        repository.sweepOrphanImages()
+
+        assertEquals(setOf("11.png", "12.png", "13.png"), remaining("pictograms"))
+        assertEquals(setOf(photoOfMamie, shownPhoto), remaining("photos"))
     }
 
     @Test

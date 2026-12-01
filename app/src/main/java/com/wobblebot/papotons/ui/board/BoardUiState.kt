@@ -4,7 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.Screen
-import com.wobblebot.papotons.domain.SentenceToken
+import com.wobblebot.papotons.grammar.SentenceToken
+import com.wobblebot.papotons.grammar.VerbFormsPage
 import com.wobblebot.papotons.keyboard.KeyboardInput
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
