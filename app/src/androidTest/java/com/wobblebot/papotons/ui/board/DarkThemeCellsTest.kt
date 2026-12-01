@@ -20,11 +20,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.keyboard.KeyboardInput
+import com.wobblebot.papotons.keyboard.KeyboardLayout
+import com.wobblebot.papotons.keyboard.KeyboardPage
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.GrammaticalPerson
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.KeyboardLayout
 import com.wobblebot.papotons.domain.Tense
 import com.wobblebot.papotons.domain.VerbForms
 import com.wobblebot.papotons.domain.layoutGrid

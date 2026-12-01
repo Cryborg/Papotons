@@ -6,11 +6,11 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
-import com.wobblebot.papotons.data.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.speech.OnlineQuestionsStore
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred

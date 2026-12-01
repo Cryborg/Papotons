@@ -1,6 +1,6 @@
 package com.wobblebot.papotons
 
-import com.wobblebot.papotons.data.backup.RECOVERABLE_SCHEMAS
+import com.wobblebot.papotons.backup.RECOVERABLE_SCHEMAS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

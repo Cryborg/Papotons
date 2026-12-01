@@ -1,10 +1,10 @@
 package com.wobblebot.papotons.data.board
 
 import android.content.Context
+import com.wobblebot.papotons.backup.MAX_BOARD_ID
+import com.wobblebot.papotons.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.FakePreferences
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
-import com.wobblebot.papotons.data.backup.MAX_BOARD_ID
-import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize

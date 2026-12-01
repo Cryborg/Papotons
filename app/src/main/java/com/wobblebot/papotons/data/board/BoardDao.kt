@@ -7,9 +7,11 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
-import com.wobblebot.papotons.data.backup.MAX_BOARD_ID
-import com.wobblebot.papotons.data.backup.MAX_CELLS
+import com.wobblebot.papotons.apps.isValidApp
+import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
+import com.wobblebot.papotons.backup.MAX_BOARD_ID
+import com.wobblebot.papotons.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
@@ -17,8 +19,6 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
-import com.wobblebot.papotons.domain.isValidApp
 import kotlinx.coroutines.flow.Flow
 
 private const val TAG = "BoardDao"

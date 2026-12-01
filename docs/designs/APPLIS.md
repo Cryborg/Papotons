@@ -129,7 +129,7 @@ Pas de `POST_NOTIFICATIONS` : le service tourne sans (la notification n'est alor
 
 - `domain/Board.kt` (`AppLink`, `Cell.app`, `CellContent.app`) ;
 - `data/board/{CellEntity,BoardWithCells,BoardDao,BoardRepository}.kt`, `data/PapotonsDatabase.kt`, `app/schemas/…/7.json` ;
-- `data/backup/{BackupArchive,CorruptedCopyRecovery}.kt` ;
+- `backup/{BackupArchive,CorruptedCopyRecovery}.kt` ;
 - nouveau paquet `apps/` : `InstalledApps.kt` (liste du lanceur, icônes en cache, intent de lancement, singleton Hilt), `AppSession.kt` (échéance, singleton), `AppTime.kt` (logique pure : temps restant, part de l'anneau, `appAvailability`, `appTapDecision`), `AppTimeService.kt` (service, notification, bulle, retour), `ReturnBubble.kt` (une `View` dessinée à la main : Compose dans une fenêtre de service demande de fabriquer un cycle de vie, pour un rond et un arc) ;
 - `ui/board/ExitLock.kt` (`unpin` rend un booléen, `pin` partagé, `launchApp` à côté de `leaveToHomeScreen`), `BoardScreen.kt` (`BoardRoute` : appui d'une case Appli, reprise qui arrête la session, attente de la page d'autorisation), `CellFace.kt` et `CommunicationGrid.kt` (marque, icône, appui long), `BoardViewModel.kt` (`onCellClick` et `onCellLongClick` ignorent une case Appli hors édition), `CellEditing.kt` (genre de la nouvelle case, attente de l'autorisation) ;
 - `ui/edit/CellEditorDialog.kt` (`onSave(CellContent, CellKind)` à la place de `asFolder`, section appli, `Saver` du brouillon de l'appli), nouveau `ui/edit/AppPickerDialog.kt` ;

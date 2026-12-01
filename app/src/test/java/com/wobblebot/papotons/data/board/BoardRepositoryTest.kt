@@ -1,12 +1,12 @@
 package com.wobblebot.papotons.data.board
 
+import com.wobblebot.papotons.apps.AppLink
+import com.wobblebot.papotons.backup.BackupContent
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
-import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.database.SQLException
-import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen

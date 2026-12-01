@@ -64,10 +64,11 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.keyboard.KEYBOARD_TEST_TAG
+import com.wobblebot.papotons.keyboard.KeyboardInput
+import com.wobblebot.papotons.keyboard.KeyboardLayout
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.KeyboardLayout
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.WordCategory

@@ -13,14 +13,12 @@ import com.wobblebot.papotons.data.conjugation.Conjugations
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
-import com.wobblebot.papotons.data.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
 import com.wobblebot.papotons.domain.FolderChoice
-import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.QUESTION_MARK
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
@@ -31,7 +29,9 @@ import com.wobblebot.papotons.domain.isInside
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.domain.sentenceText
 import com.wobblebot.papotons.domain.sentenceTokens
+import com.wobblebot.papotons.keyboard.KeyboardInput
 import com.wobblebot.papotons.speech.MediaVolume
+import com.wobblebot.papotons.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.speech.Speaker
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.settings.SettingsPage

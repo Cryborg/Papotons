@@ -1,20 +1,20 @@
 package com.wobblebot.papotons.data.board
 
 import android.content.Context
+import com.wobblebot.papotons.apps.AppLink
+import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
+import com.wobblebot.papotons.backup.MAX_BOARD_ID
+import com.wobblebot.papotons.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.FakePreferences
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
-import com.wobblebot.papotons.data.backup.MAX_BOARD_ID
-import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
-import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import io.mockk.every

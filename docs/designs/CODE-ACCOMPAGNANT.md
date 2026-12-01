@@ -6,7 +6,7 @@ Révise la décision du 2026-11-07 (profils : « un code à 4 chiffres ») et `P
 
 ## 1. Contrat et fichiers touchés
 
-**Règle du code** (une seule source : `data/caregiver/CaregiverCode.kt`)
+**Règle du code** (une seule source : `caregiver/CaregiverCode.kt`)
 
 - Le code est d'abord normalisé par une seule fonction, `normalizedCaregiverCode` : blancs du début et de la fin retirés (`trim` de Kotlin : espace, tabulation, espace insécable au bord), puis forme Unicode NFC (un « é » composé ou décomposé donne le même code). Elle est appelée DANS `isValidCaregiverCode`, `hash` et `matches` ; l'UI passe toujours le code brut.
 - Après normalisation : 4 à 10 caractères (`CAREGIVER_CODE_MIN_LENGTH`, `CAREGIVER_CODE_MAX_LENGTH`), comptés en `Char` : les paires de substitution étant refusées, un `Char` est un caractère.
@@ -37,7 +37,7 @@ Pourquoi : le code se retape sur un clavier de tablette, souvent sous le regard 
 
 **Inchangé** : « Code oublié ? » (multiplication), repli par le calcul sans accompagnant, fermeture au premier mauvais code, rien de sauvé (`remember`).
 
-**Fichiers** : `data/caregiver/CaregiverCode.kt`, `ui/edit/CaregiverGateDialog.kt` (champs, `codeError`, `CodeError`), `ui/edit/ParentalGateDialog.kt` (`AnswerField`), `ui/settings/CaregiverDialog.kt`, `res/values/strings_caregivers.xml`, `res/drawable/ic_visibility.xml` et `ic_visibility_off.xml` (Material Icons, Apache 2.0, comme `ic_lock.xml`), tests JVM `CaregiverCodeTest`, `CaregiverRepositoryTest`, `CodeErrorTest`, tests instrumentés `CaregiverCodeDeviceTest`, `AdultGateDialogTest`, `CaregiverGateTest` (libellé du champ), `CaregiverDialogTest`, `docs/TODO.md` § Décisions actées, `docs/designs/PROFILS.md`.
+**Fichiers** : `caregiver/CaregiverCode.kt`, `caregiver/CaregiverGateDialog.kt` (champs, `codeError`, `CodeError`), `caregiver/ParentalGateDialog.kt` (`AnswerField`), `caregiver/CaregiverDialog.kt`, `res/values/strings_caregivers.xml`, `res/drawable/ic_visibility.xml` et `ic_visibility_off.xml` (Material Icons, Apache 2.0, comme `ic_lock.xml`), tests JVM `CaregiverCodeTest`, `CaregiverRepositoryTest`, `CodeErrorTest`, tests instrumentés `CaregiverCodeDeviceTest`, `AdultGateDialogTest`, `CaregiverGateTest` (libellé du champ), `CaregiverDialogTest`, `docs/TODO.md` § Décisions actées, `docs/designs/PROFILS.md`.
 
 **Invariants** : 4 (codes existants valables, format inchangé) ; 1 (aucune dépendance : icônes en vecteurs locaux, pas `material-icons-extended`). 2 et 3 non concernés.
 

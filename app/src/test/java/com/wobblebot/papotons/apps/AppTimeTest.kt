@@ -1,6 +1,5 @@
 package com.wobblebot.papotons.apps
 
-import com.wobblebot.papotons.domain.isValidApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

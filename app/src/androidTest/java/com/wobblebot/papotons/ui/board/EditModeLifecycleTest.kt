@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.apps.AppsViewModel
 import com.wobblebot.papotons.MainActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
