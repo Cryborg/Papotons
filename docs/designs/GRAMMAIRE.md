@@ -95,7 +95,10 @@ Tranché le 2026-11-07 : une option, désactivée par défaut ; la page des form
 
 ## Envisagé et écarté
 
-- **Moteur de règles complet ou correcteur embarqué** (LanguageTool et consorts) : trop lourd pour une tablette d'entrée de gamme, et ses erreurs seraient dites à voix haute. Des tables générées et des règles courtes, testées une à une.
+- **Moteur de règles complet ou correcteur embarqué** (LanguageTool et consorts) : trop lourd pour une tablette d'entrée de gamme, et ses erreurs seraient dites à voix haute. Il ne sait pas non plus ce que la phrase ne dit pas (le genre de l'utilisatrice). Des tables générées et des règles courtes, testées une à une ; LanguageTool sert d'oracle au poste.
+- **Correction par une API en ligne** (API publique de LanguageTool, offre gratuite d'un modèle de langue) : enverrait ce que dit l'enfant à un tiers (invariant 1), ne dispense pas de la version hors ligne (invariant 2), corrige la barre avec un temps de retard ; les offres gratuites de modèles de langue gardent les textes pour s'entraîner, et une clé embarquée dans l'APK se vole.
+- **Correcteur orthographique de l'appareil** (`SpellCheckerSession`) : corrige mot à mot, et « le », « eau », « veux » sont des mots justes ; le signalement de grammaire (Android 12 et plus) dépend du clavier installé, donc change d'un appareil à l'autre.
+- **Réalisateurs de texte** (SimpleNLG-EnFr, JSrealB) : demandent une phrase déjà analysée (sujet, temps), justement la partie difficile.
 - **« ne » ajouté automatiquement** : la voix parle un français oral (« je veux pas ») ; à reprendre si les orthophonistes le demandent.
 - **Placer la négation et les adverbes dans un temps composé** (« ai pas voulu », « ai bien mangé ») : pas avant G3 vu à l'usage.
 - **Accord de l'article avec le nom** (« un pomme » → « une pomme ») : demande le genre de G2 ; à reprendre après G2.
@@ -120,3 +123,13 @@ Tranché le 2026-11-07 : une option, désactivée par défaut ; la page des form
 - G2 : « petit » → quatre formes ; « pomme » : cases masculines vides ; « triste » : les deux genres ; « en colère » : pas de page ; « petit pois » ne prend pas « petit » ; vrai fichier lu sans ligne écartée.
 - G5 : page d'« aller » chez une utilisatrice : ligne « je », passé composé → « suis allée » ; témoin avec avoir : « ai mangé » inchangé ; « elle » « est » « petit » → « elle est petite » ; « je » « suis » « content » chez une utilisatrice → « contente ».
 - G6b : « se laver », je, présent → « me lave » ; « s'habiller », je → « m'habille ».
+
+## Oracle LanguageTool (au poste)
+
+Nos tests disent ce qu'on a pensé à vérifier ; LanguageTool (LGPL) cherche ce qu'on a oublié. Essayé sur son API publique le 2026-12-01 : il relève « le eau », « à le », « de le », « ma école », « que il », « il veux », « maman veux », « je manger », « elle est petit », « elle est allé ». Sa première suggestion se trompe parfois (« nous lui parle » → « parlions » avant « parlons ») : c'est un signal, pas une réponse.
+
+- **Sens unique** : on lui soumet **notre sortie**, jamais l'entrée. Une phrase qu'il signale est un défaut possible de nos règles, relu à la main.
+- **Production des phrases** : un test JVM, ignoré par défaut et lancé à la main, combine les mots du vocabulaire de base (sujet, verbe, mots-outils, noms, qualificatifs) et écrit dans `build/` un TSV « mots touchés → phrase calculée » par la fonction du domaine.
+- **Vérification** : `tools/grammaire/languagetool_oracle.py` envoie chaque phrase à un serveur LanguageTool **local** (version fixée dans le script, installé hors du dépôt), jamais à l'API publique (quota, et rien ne sort du poste). Il écarte les règles hors sujet (majuscule en début de phrase, point final) et les faux positifs relus, listés dans un fichier d'exclusions versionné, puis imprime le reste.
+- **Quand** : avant de livrer G1, G3 et G5, puis à chaque ajout au vocabulaire. Ni gate ni CI : une aide à la relecture.
+- **Invariants 1 et 2** : l'appli n'embarque rien et n'ouvre aucune connexion.
