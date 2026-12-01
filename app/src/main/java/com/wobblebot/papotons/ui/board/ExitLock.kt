@@ -27,8 +27,8 @@ import kotlinx.coroutines.delay
 private const val TAG = "ExitLock"
 
 /**
- * Le bouton Bureau passe par le contrôle des adultes : option cochée, ou pas encore lue (jamais de
- * sortie libre par défaut). En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour la roue.
+ * L'entrée Bureau du menu Plus passe par le contrôle des adultes : option cochée, ou pas encore lue (jamais
+ * de sortie libre par défaut). En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour Réglages.
  */
 fun needsGateToLeave(isExitLocked: Boolean?, isCaregiverMode: Boolean): Boolean = !isCaregiverMode && isExitLocked != false
 
@@ -40,7 +40,7 @@ fun shouldRequestPin(isExitLocked: Boolean, hasRequested: Boolean, isPinned: Boo
 
 /**
  * Épingle l'appli (épinglage d'Android, avec sa confirmation) tant que l'utilisateur ouvert est protégé,
- * édition comprise. Seuls le bouton Bureau et les cases Appli désépinglent : un désépinglage verrouille
+ * édition comprise. Seules l'entrée Bureau et les cases Appli désépinglent : un désépinglage verrouille
  * l'appareil s'il a un code, et ce départ terminerait le mode accompagnant.
  */
 @Composable

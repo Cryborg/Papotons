@@ -17,10 +17,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -55,7 +55,7 @@ import com.wobblebot.papotons.domain.Screen
  * toutes les cases à l'écran (invariant 3).
  */
 private val ADULT_BAR_THICKNESS = 48.dp
-private val BAR_PADDING = 8.dp
+internal val BAR_PADDING = 8.dp
 private val NAME_START_PADDING = 16.dp
 private val NAME_ICON_SIZE = 18.dp
 private val NAME_ICON_SPACING = 6.dp
@@ -65,21 +65,22 @@ internal val PROFILE_NAME_MAX_WIDTH = 120.dp
 
 /** The name opens the people list: however full the tabs, it keeps a whole target. */
 private val PROFILE_NAME_MIN_WIDTH = 48.dp
+private val PROFILE_NAME_TEXT_MIN_WIDTH = 32.dp
 
 /**
- * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
- * ouvert, qui ouvre la liste des personnes (changer d'utilisateur, passer en mode accompagnant ou le
- * quitter), suivi du fil d'Ariane de la grille affichée (jamais cliquable, [boardPath]) et précédé,
- * hors édition et une fois la grille chargée, du bouton Clavier de l'enfant, loin des boutons des
- * adultes ; au centre, ses écrans quand il en a au moins deux ([ScreenTabs]) ; à droite, le
- * bouton Bureau et la roue dentée, toujours entiers.
- * En mode accompagnant, elle passe à l'ambre et la personne devient une clé : l'adulte voit qu'il
- * ne doit pas rendre la tablette ainsi.
- * Les écrans sont centrés sur la barre, quelle que soit la longueur du prénom : ils prennent au plus
- * la largeur que laissent les deux côtés à part égale, le prénom se coupe pour leur laisser la place.
- * Elle ne réserve pas la place de la barre de navigation du système, masquée : quand celle-ci revient
- * (glissement, modale, clavier), elle passe par-dessus au lieu de déplacer les cases. En écran partagé,
- * où Android ne la masque pas, l'écran lui réserve sa place.
+ * The bottom bar, away from the words and buttons of the sentence. On the left, the open user's name,
+ * which opens the people list (switch user, enter or leave caregiver mode), followed by the path of the
+ * shown board (never clickable, [boardPath]) and preceded, outside editing and once the board is loaded,
+ * by the child's Keyboard button; in the middle, the child's screens when there are at least two
+ * ([ScreenTabs]); on the right, the More button, which opens the adults' menu ([AdultMenu], drawn by
+ * the screen).
+ * In caregiver mode it turns amber and the person becomes a key: the adult sees the tablet must not be
+ * handed back like this.
+ * The tabs' place is computed, never from the name or the path: centred on the bar while they fit,
+ * else right after the left reserve ([screenTabsStart]).
+ * It does not reserve the hidden system navigation bar: when that comes back (swipe, dialog, keyboard)
+ * it draws over the bar instead of moving the cells. In split screen, where Android does not hide it,
+ * the screen reserves its place.
  */
 @Composable
 fun BoardAdultBar(
@@ -88,10 +89,8 @@ fun BoardAdultBar(
     onProfileClick: () -> Unit,
     /** Board names, from the screen to the shown board; empty until it is read. */
     boardPath: ImmutableList<String>,
-    /** Le bouton Bureau passe par le contrôle des adultes : grisé, mais toujours touchable. */
-    isLeaveGated: Boolean,
-    onLeaveClick: () -> Unit,
-    onSettingsClick: () -> Unit,
+    isAdultMenuOpen: Boolean,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     /** Les écrans de l'utilisateur ; affichés à partir de deux. */
     screens: ImmutableList<Screen>,
@@ -133,34 +132,43 @@ fun BoardAdultBar(
                 } else {
                     Box {}
                 }
-                AdultButtons(isLeaveGated, contentColor, onLeaveClick, onSettingsClick)
+                MoreButton(isAdultMenuOpen, contentColor, onMoreClick)
             }
         },
     ) { measurables, constraints ->
-        val (nameMeasurable, screensMeasurable, buttonsMeasurable) = measurables
+        val (nameMeasurable, screensMeasurable, moreMeasurable) = measurables
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val nameStart = NAME_START_PADDING.roundToPx()
-        val buttonsEnd = BAR_PADDING.roundToPx()
+        val moreEnd = BAR_PADDING.roundToPx()
+        val spacing = TARGET_SPACING.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val buttons = buttonsMeasurable.measure(loose)
-        // Centrés sur la barre entière (ses marges sont inégales) : autant de place de chaque côté,
-        // la plus large des deux, plus un écart de cible (le dernier écran ne touche jamais le bouton
-        // Bureau). À gauche, le Clavier compte même absent : les onglets ne bougent pas en édition.
-        val leftMinimum = nameStart + (CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING + PROFILE_NAME_MIN_WIDTH).roundToPx()
-        val sideWidth = maxOf(buttons.width + buttonsEnd, leftMinimum) + TARGET_SPACING.roundToPx()
-        val screensPlaceable = screensMeasurable.measure(loose.copy(maxWidth = (width - 2 * sideWidth).coerceAtLeast(0)))
-        val screensX = (width - screensPlaceable.width) / 2
-        // Le même écart de cible que les boutons : le prénom coupé ne touche pas le premier onglet.
-        val nameEnd = if (screensPlaceable.width > 0) screensX - TARGET_SPACING.roundToPx() else width - sideWidth
+        val more = moreMeasurable.measure(loose)
+        // The keyboard counts even when absent: the tabs do not move when editing starts.
+        val leftReserve = nameStart + (CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING + PROFILE_NAME_MIN_WIDTH + TARGET_SPACING).roundToPx()
+        val rightReserve = spacing + more.width + moreEnd
+        val screensPlaceable = screensMeasurable.measure(loose.copy(maxWidth = screenTabsRoom(width, leftReserve, rightReserve)))
+        val screensX = screenTabsStart(width, screensPlaceable.width, leftReserve, rightReserve)
+        val nameEnd = if (screensPlaceable.width > 0) screensX - spacing else width - rightReserve
         val name = nameMeasurable.measure(loose.copy(maxWidth = (nameEnd - nameStart).coerceAtLeast(0)))
         layout(width, height) {
             name.placeRelative(nameStart, (height - name.height) / 2)
             screensPlaceable.placeRelative(screensX, (height - screensPlaceable.height) / 2)
-            buttons.placeRelative(width - buttons.width - buttonsEnd, (height - buttons.height) / 2)
+            more.placeRelative(width - more.width - moreEnd, (height - more.height) / 2)
         }
     }
 }
+
+/** Room left to the screen tabs between the reserved sides, in pixels. */
+internal fun screenTabsRoom(barWidth: Int, leftReserve: Int, rightReserve: Int): Int =
+    (barWidth - leftReserve - rightReserve).coerceAtLeast(0)
+
+/**
+ * Centred on the whole bar (its margins differ) while they fit, else against the nearer reserve, never
+ * inside either.
+ */
+internal fun screenTabsStart(barWidth: Int, tabsWidth: Int, leftReserve: Int, rightReserve: Int): Int =
+    minOf(maxOf(leftReserve, (barWidth - tabsWidth) / 2), barWidth - rightReserve - tabsWidth)
 
 /**
  * Un seul arrêt pour TalkBack, avec son contexte, son mode et son action : « Utilisateur ouvert : Léo,
@@ -177,8 +185,7 @@ private fun ProfileName(
     val nameDescription = profileName?.let { stringResource(R.string.adult_bar_profile_description, it) }
     val mode = stringResource(if (isCaregiverMode) R.string.caregiver_mode_on else R.string.caregiver_mode_off)
     val actionLabel = stringResource(if (isCaregiverMode) R.string.adult_bar_profile_caregiver_mode_action else R.string.adult_bar_profile_action)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Layout(
         modifier = modifier
             .fillMaxHeight()
             .clickable(enabled = profileName != null, onClickLabel = actionLabel, role = Role.Button, onClick = onProfileClick)
@@ -191,23 +198,43 @@ private fun ProfileName(
                     onClick(label = actionLabel) { onProfileClick(); true }
                 }
             },
-    ) {
-        if (profileName != null) {
-            Icon(
-                painter = painterResource(if (isCaregiverMode) R.drawable.ic_key else R.drawable.ic_person),
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(NAME_ICON_SIZE),
-            )
-            Spacer(modifier = Modifier.width(NAME_ICON_SPACING))
-            // Une ligne, coupée : la barre garde son épaisseur même à police agrandie.
-            Text(
-                text = profileName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        content = {
+            if (profileName != null) {
+                Icon(
+                    painter = painterResource(if (isCaregiverMode) R.drawable.ic_key else R.drawable.ic_person),
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(NAME_ICON_SIZE),
+                )
+                // One line, cut: the bar keeps its thickness even with a larger font.
+                Text(
+                    text = profileName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val icon = measurables.getOrNull(0)?.measure(loose)
+        val iconWidth = icon?.width ?: 0
+        val textStart = iconWidth + NAME_ICON_SPACING.roundToPx()
+        val textRoom = constraints.maxWidth - textStart
+        // A few letters and an ellipsis say nothing: the icon alone, read in full by TalkBack.
+        val text = measurables.getOrNull(1)
+            ?.takeIf { textRoom >= PROFILE_NAME_TEXT_MIN_WIDTH.roundToPx() }
+            ?.measure(loose.copy(maxWidth = textRoom))
+        val width = constraints.constrainWidth(if (text != null) textStart + text.width else iconWidth)
+        val height = constraints.maxHeight
+        layout(width, height) {
+            if (text == null) {
+                icon?.placeRelative((width - iconWidth) / 2, (height - icon.height) / 2)
+            } else {
+                icon?.placeRelative(0, (height - icon.height) / 2)
+                text.placeRelative(textStart, (height - text.height) / 2)
+            }
         }
     }
 }
@@ -237,19 +264,10 @@ private fun BoardPath(path: ImmutableList<String>, isAfterProfileName: Boolean, 
 internal fun singleLine(name: String): String = name.lines().joinToString(" ")
 
 @Composable
-private fun AdultButtons(isLeaveGated: Boolean, contentColor: Color, onLeaveClick: () -> Unit, onSettingsClick: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onLeaveClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_exit_to_app),
-                contentDescription = stringResource(if (isLeaveGated) R.string.adult_bar_leave_gated else R.string.adult_bar_leave),
-                // Grisé sans passer sous 3:1 : la protection se voit, l'icône reste lisible pour l'adulte.
-                tint = if (isLeaveGated) MaterialTheme.colorScheme.outlineVariant else contentColor,
-            )
-        }
-        IconButton(onClick = onSettingsClick) {
-            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_open), tint = contentColor)
-        }
+private fun MoreButton(isMenuOpen: Boolean, contentColor: Color, onClick: () -> Unit) {
+    val state = stringResource(if (isMenuOpen) R.string.adult_bar_more_expanded else R.string.adult_bar_more_collapsed)
+    IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
+        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.adult_bar_more), tint = contentColor)
     }
 }
 

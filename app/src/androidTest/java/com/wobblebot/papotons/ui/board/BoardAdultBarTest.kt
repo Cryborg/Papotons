@@ -4,13 +4,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -24,6 +29,7 @@ import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +48,7 @@ private const val TINY_NAME = "Al"
 private const val LONG_NAME = "Marie-Charlotte-Eugénie de la Fontaine"
 private const val FIRST_SCREEN_NAME = "Accueil"
 private val SCREENS = persistentListOf(Screen(1, FIRST_SCREEN_NAME, BoardSize.STANDARD), Screen(2, "Maison", BoardSize.STANDARD))
+private val SHORT_SCREENS = persistentListOf(Screen(1, "Maison", BoardSize.STANDARD), Screen(2, "École", BoardSize.STANDARD))
 private val LONG_PATH = persistentListOf(FIRST_SCREEN_NAME, "Nourriture et boissons", "Fruits et légumes du jardin", "Fruits rouges", "Fraises")
 
 @RunWith(AndroidJUnit4::class)
@@ -53,6 +60,7 @@ class BoardAdultBarTest {
 
     /** Read by the bar: a test can change the path after [setBar]. */
     private val shownPath = mutableStateOf<ImmutableList<String>>(persistentListOf())
+    private val isMenuOpen = mutableStateOf(false)
 
     private fun setBar(
         profileName: String,
@@ -60,6 +68,7 @@ class BoardAdultBarTest {
         width: Dp,
         fontScale: Float = 1f,
         isCaregiverMode: Boolean = false,
+        screens: ImmutableList<Screen> = SCREENS,
     ) {
         shownPath.value = path
         composeRule.setContent {
@@ -72,11 +81,10 @@ class BoardAdultBarTest {
                         isCaregiverMode = isCaregiverMode,
                         onProfileClick = {},
                         boardPath = shownPath.value,
-                        isLeaveGated = false,
-                        onLeaveClick = {},
-                        onSettingsClick = {},
-                        screens = SCREENS,
-                        selectedScreenId = SCREENS.first().id,
+                        isAdultMenuOpen = isMenuOpen.value,
+                        onMoreClick = { isMenuOpen.value = !isMenuOpen.value },
+                        screens = screens,
+                        selectedScreenId = screens.first().id,
                         onScreenChosen = {},
                         onKeyboardClick = {},
                     )
@@ -177,5 +185,30 @@ class BoardAdultBarTest {
         name.assertHasClickAction()
         val width = name.getBoundsInRoot().width
         assertTrue("name is $width wide, $widthWithoutPath without the path", abs(width.value - widthWithoutPath.value) <= TOLERANCE_DP)
+    }
+
+    /** Without the adults' two buttons, two short screens fit whole on a 360 dp phone, away from More. */
+    @Test
+    fun onAPhoneTwoShortTabsAreWholeAndAwayFromMore() {
+        setBar(SHORT_NAME, LONG_PATH, PHONE_WIDTH, screens = SHORT_SCREENS)
+
+        val more = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_more)).getBoundsInRoot()
+        SHORT_SCREENS.forEach { screen ->
+            val tab = composeRule.onNodeWithText(screen.name)
+            assertEquals("tab ${screen.name} is cut", tab.getUnclippedBoundsInRoot(), tab.getBoundsInRoot())
+        }
+        val gap = more.left - composeRule.onNodeWithText(SHORT_SCREENS.last().name).getBoundsInRoot().right
+        assertTrue("gap to More is $gap", gap.value >= TARGET_SPACING.value - TOLERANCE_DP)
+    }
+
+    @Test
+    fun theMoreButtonSaysWhetherTheMenuIsOpen() {
+        setBar(SHORT_NAME, persistentListOf(), PHONE_WIDTH)
+        val more = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_more))
+        more.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.adult_bar_more_collapsed)))
+
+        more.performClick()
+
+        more.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.adult_bar_more_expanded)))
     }
 }

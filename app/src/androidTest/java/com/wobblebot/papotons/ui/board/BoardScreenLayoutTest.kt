@@ -47,6 +47,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -131,6 +133,7 @@ private const val LONG_LABEL = "Nourriture"
 private const val LINE_HEIGHT_TOLERANCE_PX = 0.5f
 
 private val isScreenTabRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+private val isAdultMenu = SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
 
 /**
  * Invariant 3 à l'écran : ce qui change autour de la grille (alerte de voix, message,
@@ -155,14 +158,15 @@ class BoardScreenLayoutTest {
 
     private fun cellBounds(label: String) = composeRule.onNodeWithText(label).getBoundsInRoot()
 
+    private fun moreButton() = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_more))
+
     private fun assertCellsStayPut(fontScale: Float) {
         var state by mutableStateOf(homeState)
         var profileName by mutableStateOf<String?>(null)
-        var isLeaveGated by mutableStateOf(true)
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = profileName, isLeaveGated = isLeaveGated) }
+                PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = profileName) }
             }
         }
         val original = cellBounds("Manger")
@@ -173,10 +177,12 @@ class BoardScreenLayoutTest {
         assertEquals("profile name", original, cellBounds("Manger"))
         profileName = "Marie-Charlotte Bernadette de la Fontaine"
         assertEquals("long profile name", original, cellBounds("Manger"))
-        // L'option de sortie décochée change le bouton Bureau, pas la barre.
-        isLeaveGated = false
-        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_leave)).assertIsDisplayed()
-        assertEquals("exit lock", original, cellBounds("Manger"))
+        moreButton().performClick()
+        val menuEntry = composeRule.onNodeWithText(context.getString(R.string.settings_open))
+        menuEntry.assertIsDisplayed()
+        moreButton().performClick()
+        menuEntry.assertDoesNotExist()
+        assertEquals("adults' menu", original, cellBounds("Manger"))
 
         state = homeState.copy(speechStatus = SpeechStatus.Unavailable)
         // Écrite sur un écran large, réduite à son icône sur un écran étroit.
@@ -500,7 +506,7 @@ class BoardScreenLayoutTest {
         assertEquals(original, cellBounds("Manger"))
     }
 
-    /** Centrés sur la barre, même quand un long prénom occupe la gauche. */
+    /** Centrés sur la barre quand ils tiennent, même quand un long prénom occupe la gauche. */
     @Test
     fun theScreensAreCenteredOnTheBottomBar() {
         val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
@@ -511,6 +517,25 @@ class BoardScreenLayoutTest {
         val rootBounds = composeRule.onRoot().getBoundsInRoot()
 
         assertEquals(((rootBounds.left + rootBounds.right) / 2).value, ((rowBounds.left + rowBounds.right) / 2).value, CENTER_TOLERANCE_DP)
+    }
+
+    /** On a phone the row starts at the left reserve, which counts the Keyboard even while editing hides it. */
+    @Test
+    fun startingToEditMovesNoScreenTab() {
+        val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
+        val twoScreens = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
+        var state by mutableStateOf(twoScreens)
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT))) {
+                PapotonsTheme { BoardScreen(state = state, actions = noActions, profileName = "Léo") }
+            }
+        }
+        val original = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
+
+        state = twoScreens.copy(isEditing = true)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertDoesNotExist()
+        assertEquals(original, composeRule.onNode(isScreenTabRow).getBoundsInRoot())
     }
 
     /** Un seul écran : aucun onglet, la grille garde toute sa place. */
@@ -586,7 +611,7 @@ class BoardScreenLayoutTest {
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         val alertLabel = context.getString(R.string.speech_unavailable)
         val alert = composeRule.onNode(hasText(alertLabel) or hasContentDescription(alertLabel)).getBoundsInRoot()
-        val settings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val more = moreButton().getBoundsInRoot()
 
         // Collés, un appui qui tremble sur « Effacer le dernier mot » viderait toute la phrase.
         assertTrue("delete ends at ${deleteLast.right}, clear starts at ${clear.left}", clear.left - deleteLast.right >= TARGET_SPACING)
@@ -596,8 +621,7 @@ class BoardScreenLayoutTest {
             "alert ends at ${alert.right}, question starts at ${question.left}",
             question.left - alert.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
         )
-        // La roue est sous la barre du haut, dans la barre des adultes.
-        assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
+        assertTrue("More top ${more.top} must be below the top bar (clear bottom ${clear.bottom})", more.top >= clear.bottom)
         assertEquals(clear.width, deleteLast.width)
     }
 
@@ -808,7 +832,7 @@ class BoardScreenLayoutTest {
     }
 
     @Test
-    fun manyScreenTabsKeepAwayFromTheLeaveButton() {
+    fun manyScreenTabsKeepAwayFromMore() {
         // Assez d'écrans aux noms longs pour que la rangée prenne toute sa place, sur un téléphone.
         val screens = (0 until MANY_SCREENS).map { Screen(1000L + it, "Écran au nom très long $it", BoardSize.STANDARD) }.toImmutableList()
         val state = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
@@ -819,10 +843,9 @@ class BoardScreenLayoutTest {
         }
 
         val row = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
-        val leaveLabels = listOf(R.string.adult_bar_leave, R.string.adult_bar_leave_gated).map { context.getString(it) }
-        val leave = composeRule.onNode(hasContentDescription(leaveLabels[0]) or hasContentDescription(leaveLabels[1])).getBoundsInRoot()
+        val more = moreButton().getBoundsInRoot()
 
-        assertTrue("tabs end at ${row.right}, leave starts at ${leave.left}", leave.left - row.right >= TARGET_SPACING)
+        assertTrue("tabs end at ${row.right}, More starts at ${more.left}", more.left - row.right >= TARGET_SPACING)
     }
 
     @Test
@@ -870,14 +893,13 @@ class BoardScreenLayoutTest {
 
         val clear = composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).getBoundsInRoot()
         val muted = composeRule.onNodeWithContentDescription(context.getString(R.string.volume_muted_alert)).getBoundsInRoot()
-        val settings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val more = moreButton().getBoundsInRoot()
         composeRule.onNodeWithContentDescription(context.getString(R.string.lost_boards_alert)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(context.getString(R.string.speech_language_missing)).assertDoesNotExist()
 
         val question = composeRule.onNodeWithContentDescription(context.getString(R.string.message_question)).getBoundsInRoot()
         assertTrue("muted alert ends at ${muted.right}, question starts at ${question.left}", muted.right <= question.left)
-        // La roue est sous la barre du haut, dans la barre des adultes.
-        assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
+        assertTrue("More top ${more.top} must be below the top bar (clear bottom ${clear.bottom})", more.top >= clear.bottom)
     }
 
     @Test
@@ -904,15 +926,14 @@ class BoardScreenLayoutTest {
         val speech = composeRule.onNodeWithText(context.getString(R.string.speech_language_missing)).getBoundsInRoot()
         val muted = composeRule.onNodeWithContentDescription(context.getString(R.string.volume_muted_alert)).getBoundsInRoot()
         val lost = composeRule.onNodeWithContentDescription(context.getString(R.string.lost_boards_alert)).getBoundsInRoot()
-        val settings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val more = moreButton().getBoundsInRoot()
 
         assertTrue("delete ends at ${deleteLast.right}, clear starts at ${clear.left}", clear.left - deleteLast.right >= TARGET_SPACING)
         assertTrue("voice alert ends at ${speech.right}, muted starts at ${muted.left}", muted.left - speech.right >= TARGET_SPACING)
         assertTrue("muted ends at ${muted.right}, lost boards starts at ${lost.left}", lost.left - muted.right >= TARGET_SPACING)
         assertTrue("lost boards ends at ${lost.right}, question starts at ${question.left}", lost.right <= question.left)
         assertTrue("question ends at ${question.right}, delete starts at ${deleteLast.left}", deleteLast.left - question.right >= TARGET_SPACING)
-        // La roue est sous la barre du haut, dans la barre des adultes.
-        assertTrue("settings top ${settings.top} must be below the top bar (clear bottom ${clear.bottom})", settings.top >= clear.bottom)
+        assertTrue("More top ${more.top} must be below the top bar (clear bottom ${clear.bottom})", more.top >= clear.bottom)
         // Densité forcée : arrondis au millième de dp près.
         assertEquals(clear.width.value, deleteLast.width.value, WIDTH_TOLERANCE_DP)
     }
@@ -957,28 +978,109 @@ class BoardScreenLayoutTest {
     }
 
     private fun assertAdultBarBelow(lastCell: DpRect) {
-        val settings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
-        val leave = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_leave_gated)).getBoundsInRoot()
-        assertTrue("settings top ${settings.top}, last cell bottom ${lastCell.bottom}", settings.top >= lastCell.bottom)
-        assertTrue("leave top ${leave.top}, last cell bottom ${lastCell.bottom}", leave.top >= lastCell.bottom)
-        assertTrue("leave right ${leave.right}, settings left ${settings.left}", leave.right <= settings.left)
+        val more = moreButton().getBoundsInRoot()
+        assertTrue("More top ${more.top}, last cell bottom ${lastCell.bottom}", more.top >= lastCell.bottom)
     }
 
-    /** Le bouton Bureau appelle sa propre action, protégé (grisé mais touchable) ou non : le contrôle se décide plus haut. */
+    /** The Bureau entry calls its own action, gated (greyed but touchable) or not: the check is decided higher up. */
     @Test
-    fun theLeaveButtonCallsItsActionEvenWhenGated() {
+    fun theLeaveEntryCallsItsActionEvenWhenGated() {
         var leaveClicks = 0
         var settingsClicks = 0
         var isLeaveGated by mutableStateOf(true)
         val actions = noActions.copy(onLeaveClick = { leaveClicks++ }, onSettingsClick = { settingsClicks++ })
         composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState, actions = actions, isLeaveGated = isLeaveGated) } }
+        val leaveEntry = composeRule.onNodeWithText(context.getString(R.string.adult_bar_leave))
+        val gated = hasStateDescription(context.getString(R.string.adult_bar_leave_gated_state))
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_leave_gated)).performClick()
+        moreButton().performClick()
+        leaveEntry.assert(gated).performClick()
+        leaveEntry.assertDoesNotExist()
         isLeaveGated = false
-        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_leave)).performClick()
+        moreButton().performClick()
+        leaveEntry.assert(!gated).performClick()
 
         assertEquals(2, leaveClicks)
         assertEquals(0, settingsClicks)
+    }
+
+    /** The menu rests on the bar, its right edge on More's, two target spacings above More, and is read after the bar. */
+    @Test
+    fun theAdultMenuOpensAboveMore() {
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState, actions = noActions) } }
+        val more = moreButton().getBoundsInRoot()
+
+        moreButton().performClick()
+        val settings = composeRule.onNodeWithText(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val leave = composeRule.onNodeWithText(context.getString(R.string.adult_bar_leave)).getBoundsInRoot()
+
+        assertTrue("settings bottom ${settings.bottom}, leave top ${leave.top}", settings.bottom <= leave.top)
+        assertTrue("leave bottom ${leave.bottom}, More top ${more.top}", (more.top - leave.bottom).value >= (TARGET_SPACING * 2).value - WIDTH_TOLERANCE_DP)
+        assertEquals(more.right.value, leave.right.value, WIDTH_TOLERANCE_DP)
+        composeRule.onNode(isAdultMenu).assert(SemanticsMatcher.expectValue(SemanticsProperties.IsTraversalGroup, true))
+        composeRule.onNode(isAdultMenu).assert(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 1f))
+    }
+
+    /** With the menu open the grid is under the scrim: a touch where a cell answers does nothing and keeps the menu. */
+    @Test
+    fun theScrimTakesTheTouchesOfTheGrid() {
+        var cellClicks = 0
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState, actions = noActions.copy(onCellClick = { cellClicks++ })) } }
+        val cell = cellBounds("Manger")
+        val touchCell = {
+            composeRule.onRoot().performTouchInput {
+                click(Offset(((cell.left + cell.right) / 2).toPx(), ((cell.top + cell.bottom) / 2).toPx()))
+            }
+        }
+        touchCell()
+        assertEquals("the touch must reach the cell while the menu is closed", 1, cellClicks)
+
+        moreButton().performClick()
+        composeRule.onNodeWithText("Manger").assertDoesNotExist()
+        val menu = composeRule.onNode(isAdultMenu).getBoundsInRoot()
+        val cellCenterY = (cell.top + cell.bottom) / 2
+        assertTrue("the cell centre must be outside the menu, or the menu would take the touch", cellCenterY < menu.top || cellCenterY > menu.bottom)
+        touchCell()
+
+        assertEquals(1, cellClicks)
+        composeRule.onNodeWithText(context.getString(R.string.settings_open)).assertIsDisplayed()
+    }
+
+    /** The bottom bar's targets stay live with the menu open: they close it, then act. */
+    @Test
+    fun theBottomBarClosesTheMenuThenActs() {
+        var chosenScreen: Long? = null
+        var settingsClicks = 0
+        var keyboardClicks = 0
+        var profileClicks = 0
+        val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(2, "École", BoardSize.STANDARD))
+        val state = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
+        val actions = noActions.copy(
+            onScreenChosen = { chosenScreen = it },
+            onSettingsClick = { settingsClicks++ },
+            onKeyboardClick = { keyboardClicks++ },
+            onProfileClick = { profileClicks++ },
+        )
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = actions, profileName = "Léo") } }
+        val settingsEntry = composeRule.onNodeWithText(context.getString(R.string.settings_open))
+
+        moreButton().performClick()
+        composeRule.onNodeWithText("École").performClick()
+        settingsEntry.assertDoesNotExist()
+        moreButton().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).performClick()
+        settingsEntry.assertDoesNotExist()
+        moreButton().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, "Léo")).performClick()
+        settingsEntry.assertDoesNotExist()
+        moreButton().performClick()
+        settingsEntry.performClick()
+        settingsEntry.assertDoesNotExist()
+
+        assertEquals(2L, chosenScreen)
+        assertEquals(1, keyboardClicks)
+        assertEquals(1, profileClicks)
+        assertEquals(1, settingsClicks)
     }
 
     /** The keyboard takes the place of the grid, the bar keeps its thickness: closed again, no cell has moved. */
@@ -1113,7 +1215,7 @@ class BoardScreenLayoutTest {
             statusBarTop == checkNotNull(ViewCompat.getRootWindowInsets(view)).getInsets(WindowInsetsCompat.Type.statusBars()).top
         }
         val original = cellBounds("Manger")
-        val settings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val more = moreButton().getBoundsInRoot()
         // Les encarts du moment (barre d'état, encoche), plus la barre de navigation.
         val navigationBar = WindowInsetsCompat.Builder(checkNotNull(ViewCompat.getRootWindowInsets(view)))
             // En bas comme sur une tablette ; sur le côté comme sur un téléphone couché à trois boutons.
@@ -1127,13 +1229,13 @@ class BoardScreenLayoutTest {
 
         isInMultiWindow = true
         composeRule.waitForIdle()
-        val reservedSettings = composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).getBoundsInRoot()
+        val reservedMore = moreButton().getBoundsInRoot()
         // Exactement la barre injectée : preuve qu'elle est bien arrivée jusqu'à l'écran. Avant Android 11,
         // la compatibilité la borne à la vraie barre, déjà là : c'est elle qui arrive.
         val arrivedBar = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) NAVIGATION_BAR_HEIGHT_PX else navigationBarBottom
         assertTrue("no navigation bar", arrivedBar > 0)
         val navigationBarHeight = with(composeRule.density) { arrivedBar.toDp() }
-        assertEquals(navigationBarHeight.value, (settings.bottom - reservedSettings.bottom).value, INSET_TOLERANCE_DP)
+        assertEquals(navigationBarHeight.value, (more.bottom - reservedMore.bottom).value, INSET_TOLERANCE_DP)
     }
 
     /** Une grille qui ne se charge pas ne doit pas fermer l'accès aux Réglages (sauvegarde, utilisateurs). */
@@ -1141,7 +1243,8 @@ class BoardScreenLayoutTest {
     fun theSettingsStayReachableWhileTheGridLoads() {
         composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState.copy(board = null), actions = noActions) } }
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.settings_open)).assertIsDisplayed()
+        moreButton().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.settings_open)).assertIsDisplayed()
         // Opened now, the first board would close it at once.
         composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertDoesNotExist()
     }

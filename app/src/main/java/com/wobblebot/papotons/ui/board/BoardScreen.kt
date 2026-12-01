@@ -247,8 +247,8 @@ fun BoardRoute(
             onSwitchKeyboardLayout = keyboardViewModel::onSwitchLayout,
         )
     }
-    // Utilisateur pas encore lu : pas d'épinglage (il serait demandé à chaque lancement d'un utilisateur
-    // non protégé), mais Bureau reste derrière le contrôle.
+    // User not read yet: no pinning (it would be asked at every launch of an unprotected user), but the
+    // Bureau entry stays behind the check.
     ExitLockEffect(isExitLocked = isExitLocked == true)
     LifecycleResumeEffect(appsViewModel) {
         appsViewModel.onResume()
@@ -666,6 +666,13 @@ fun BoardScreen(
     isInMultiWindow: Boolean = false,
     keyboardLayout: KeyboardLayout = KeyboardLayout.DEFAULT,
 ) {
+    var isAdultMenuOpen by rememberSaveable { mutableStateOf(false) }
+    // Composed after the route's handlers, so it goes first: back closes the menu before leaving a folder.
+    BackHandler(enabled = isAdultMenuOpen) { isAdultMenuOpen = false }
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) isAdultMenuOpen = false
+    }
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Barre d'état, barre de titre d'une fenêtre libre et encoche seulement. Ni le clavier (édition, MVP-3) ni la barre de navigation,
         // masquée mais qui revient par-dessus (glissement, modale), ne doivent rétrécir la grille.
@@ -674,56 +681,87 @@ fun BoardScreen(
         val navigationInsets = if (isInMultiWindow) WindowInsets.navigationBars else WindowInsets(0)
         val insets = WindowInsets.statusBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         Column(modifier = Modifier.windowInsetsPadding(insets.union(navigationInsets))) {
-            BoardTopBar(
-                canGoBack = state.canGoBack,
-                speechStatus = state.speechStatus,
-                hasLostBoards = state.hasLostBoards,
-                isMuted = state.isMuted,
-                onBack = actions.onBack,
-                onHome = actions.onHome,
-                onSpeechAlertClick = actions.onSpeechAlertClick,
-                onMutedAlertClick = actions.onMutedAlertClick,
-                onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
-            ) { hasQuestionButton ->
-                if (state.isEditing) {
-                    EditBanner(
-                        onDone = actions.onStopEditing,
-                        onBackup = actions.onBackupClick,
-                        onEditFolder = actions.onEditFolder,
-                        hasUnsavedChanges = hasUnsavedChanges,
-                        folderName = state.board?.takeIf { it.canGoBack }?.name,
-                        hasMoveFailed = state.hasMoveFailed,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    MessageBar(
-                        words = state.message,
-                        onSpeak = actions.onSpeakMessage,
-                        onAskQuestion = actions.onAskQuestion,
-                        hasQuestionButton = hasQuestionButton,
-                        onDeleteLastWord = actions.onDeleteLastWord,
-                        onClear = actions.onClearMessage,
-                        modifier = Modifier.weight(1f),
+            Box(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.fillMaxSize().then(if (isAdultMenuOpen) CoveredByAdultMenu else Modifier)) {
+                    BoardTopBar(
+                        canGoBack = state.canGoBack,
+                        speechStatus = state.speechStatus,
+                        hasLostBoards = state.hasLostBoards,
+                        isMuted = state.isMuted,
+                        onBack = actions.onBack,
+                        onHome = actions.onHome,
+                        onSpeechAlertClick = actions.onSpeechAlertClick,
+                        onMutedAlertClick = actions.onMutedAlertClick,
+                        onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
+                    ) { hasQuestionButton ->
+                        if (state.isEditing) {
+                            EditBanner(
+                                onDone = actions.onStopEditing,
+                                onBackup = actions.onBackupClick,
+                                onEditFolder = actions.onEditFolder,
+                                hasUnsavedChanges = hasUnsavedChanges,
+                                folderName = state.board?.takeIf { it.canGoBack }?.name,
+                                hasMoveFailed = state.hasMoveFailed,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            MessageBar(
+                                words = state.message,
+                                onSpeak = actions.onSpeakMessage,
+                                onAskQuestion = actions.onAskQuestion,
+                                hasQuestionButton = hasQuestionButton,
+                                onDeleteLastWord = actions.onDeleteLastWord,
+                                onClear = actions.onClearMessage,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
+                }
+                if (isAdultMenuOpen) {
+                    AdultMenuScrim(Modifier.matchParentSize())
+                    AdultMenu(
+                        isLeaveGated = isLeaveGated,
+                        onSettingsClick = {
+                            isAdultMenuOpen = false
+                            actions.onSettingsClick()
+                        },
+                        onLeaveClick = {
+                            isAdultMenuOpen = false
+                            actions.onLeaveClick()
+                        },
+                        modifier = Modifier.align(Alignment.BottomEnd),
                     )
                 }
             }
-            BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
             // Toujours là, même pendant le chargement : les Réglages restent atteignables. Les écrans y
             // arrivent avec la grille, dans une barre d'épaisseur fixe : la grille ne bouge pas.
             val board = state.board
             BoardAdultBar(
                 profileName = profileName,
                 isCaregiverMode = state.isCaregiverMode,
-                onProfileClick = actions.onProfileClick,
+                onProfileClick = {
+                    isAdultMenuOpen = false
+                    actions.onProfileClick()
+                },
                 boardPath = board?.path ?: persistentListOf(),
-                isLeaveGated = isLeaveGated,
-                onLeaveClick = actions.onLeaveClick,
-                onSettingsClick = actions.onSettingsClick,
+                isAdultMenuOpen = isAdultMenuOpen,
+                onMoreClick = { isAdultMenuOpen = !isAdultMenuOpen },
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
-                onScreenChosen = actions.onScreenChosen,
+                onScreenChosen = { screenId ->
+                    isAdultMenuOpen = false
+                    actions.onScreenChosen(screenId)
+                },
                 // Not while loading either: the first board would close it at once.
-                onKeyboardClick = if (state.isEditing || board == null) null else actions.onKeyboardClick,
+                onKeyboardClick = if (state.isEditing || board == null) {
+                    null
+                } else {
+                    {
+                        isAdultMenuOpen = false
+                        actions.onKeyboardClick()
+                    }
+                },
                 isKeyboardOpen = state.isKeyboardOpen,
             )
         }

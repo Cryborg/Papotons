@@ -32,7 +32,7 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * [startBoardId] : l'écran de départ choisi avant les écrans ; plus lu ni écrit depuis (le
  * premier écran s'ouvre), seulement lu une fois par la migration 4 → 5 et par une sauvegarde au
  * format 2. La colonne reste : la retirer recréerait la table. [isExitLocked] :
- * le bouton Bureau (quitter vers le bureau de la tablette) demande le contrôle des adultes ; vrai par
+ * l'entrée Bureau du menu Plus (quitter vers le bureau de la tablette) demande le contrôle des adultes ; vrai par
  * défaut, un enfant ne quitte pas l'appli par erreur. [voiceName] : la voix du moteur qui lit ses mots,
  * `null` pour la voix automatique ; une voix qui n'est plus installée retombe sur l'automatique.
  * [speechRatePercent] : sa vitesse de parole, en pourcentage du débit de la tablette (relue par

@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -17,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.board.clickAdultMenuEntry
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.ui.refusePinConfirmation
 import org.junit.Assert.assertEquals
@@ -29,8 +29,8 @@ import org.junit.runner.RunWith
 private const val SPLASH_TIMEOUT_MS = 10_000L
 
 /**
- * L'enfant n'entre ni dans les Réglages ni en édition par hasard : la roue dentée passe par le
- * contrôle parental. Sur l'émulateur seulement : l'appli réelle se lance.
+ * L'enfant n'entre ni dans les Réglages ni en édition par hasard : l'entrée Réglages du menu Plus
+ * passe par le contrôle parental. Sur l'émulateur seulement : l'appli réelle se lance.
  */
 @RunWith(AndroidJUnit4::class)
 class EditEntryTest {
@@ -55,7 +55,7 @@ class EditEntryTest {
         // ce que le contrôle s'ouvre.
         composeRule.waitUntil(SPLASH_TIMEOUT_MS) {
             try {
-                composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
+                composeRule.clickAdultMenuEntry(R.string.settings_open)
                 composeRule.onAllNodesWithText(string(R.string.parental_gate_title)).fetchSemanticsNodes().isNotEmpty()
             } catch (exception: IllegalStateException) {
                 false
@@ -113,12 +113,12 @@ class EditEntryTest {
     }
 
     @Test
-    fun whileEditingTheGearOpensTheSettingsWithoutTheGate() {
+    fun whileEditingTheSettingsEntryOpensWithoutTheGate() {
         openSettings()
         composeRule.onNodeWithText(string(R.string.edit_open)).performClick()
         assertTrue(isEditing())
 
-        composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
+        composeRule.clickAdultMenuEntry(R.string.settings_open)
 
         composeRule.onNodeWithText(string(R.string.parental_gate_title)).assertDoesNotExist()
         assertTrue(isSettingsOpen())
