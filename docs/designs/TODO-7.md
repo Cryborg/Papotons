@@ -13,6 +13,7 @@ Garde-fous (invariant 4) :
 2. **Jamais tant qu'une copie de base corrompue existe** (`files/corrupted-databases/`) : ces copies sont les grilles perdues, et leurs images doivent survivre pour qu'on puisse les récupérer. Une seule corruption suffit donc à arrêter le ménage pour de bon sur cet appareil : cas rare, une perte de place bornée (quelques Mo), contre une perte de données.
 3. **Seulement les fichiers écrits avant le démarrage du processus** (date de modification antérieure) : un picto choisi ou une photo validée pendant que le ménage tourne n'est pas encore dans une case.
 4. Une lecture de la base qui échoue n'efface rien.
+5. **Jamais une image qu'un mot de la phrase en cours montre** (TODO-57) : la phrase survit à la mort du processus, pas forcément les cases qu'elle a touchées.
 
 Fichiers : `data/board/BoardDao.kt` (deux requêtes : tous les ids de pictos, toutes les photos), `data/board/BoardRepository.kt` (`sweepOrphanImages`), `data/pictogram/PictogramImages.kt` et `data/photo/CellPhotos.kt` (noms de dossiers partagés), `ui/board/BoardViewModel.kt` (appel après le premier `ensureHomeBoard`), tests, `docs/TODO.md`.
 

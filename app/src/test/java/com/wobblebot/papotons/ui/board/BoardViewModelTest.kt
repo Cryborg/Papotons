@@ -2137,6 +2137,31 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the photo of a word in the sentence outlives its cell`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(
+            listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 1, columnCount = 2)),
+            listOf(
+                CellEntity(id = 1, boardId = HOME_BOARD_ID, row = 0, column = 0, label = "Mamie", linkedBoardId = null, pictogramId = null, category = null, photoFile = "mamie.jpg", spokenText = null),
+                CellEntity(id = 2, boardId = HOME_BOARD_ID, row = 0, column = 1, label = "Tata", linkedBoardId = null, pictogramId = null, category = null, photoFile = "tata.jpg", spokenText = null),
+            ),
+        )
+        val viewModel = startViewModel(dao)
+        viewModel.tap("Mamie")
+        viewModel.tap("Tata")
+        viewModel.startEditingAsCaregiver()
+        viewModel.tap("Mamie")
+        viewModel.onEditorSave(CellContent("Mamie", 7, null, null, null), asFolder = false)
+        assertNull(dao.cells.value.single { it.label == "Mamie" }.photoFile)
+        assertEquals(emptyList<String>(), photos.deleted)
+
+        viewModel.onClearMessage()
+        viewModel.tap("Tata")
+        viewModel.onEditorDelete()
+
+        assertEquals(listOf("tata.jpg"), photos.deleted)
+    }
+
+    @Test
     fun `a photo coming back too late ends the caregiver mode`() = runTest(dispatcher) {
         val (viewModel, _) = editingEmptyHome()
         viewModel.onCameraRequested()
@@ -2473,6 +2498,31 @@ class BoardViewModelTest {
 
         assertFalse(orphan.exists())
         assertTrue(ofTheFirstCell.exists())
+        filesDirectory.deleteRecursively()
+    }
+
+    @Test
+    fun `the restored sentence keeps its images through the launch sweep`() = runTest(dispatcher) {
+        filesDirectory = kotlin.io.path.createTempDirectory("papotons").toFile()
+        val shownPhoto = "0a1b2c3d-0000-4000-8000-00000000000d.jpg"
+        val orphanPhoto = "0a1b2c3d-0000-4000-8000-00000000000e.jpg"
+        val paths = listOf("pictograms/999.png", "photos/$orphanPhoto", "pictograms/998.png", "photos/$shownPhoto")
+        val (orphan, orphanPhotoFile, shownPictogram, shownPhotoFile) = paths.map { path ->
+            File(filesDirectory, path).apply {
+                parentFile?.mkdirs()
+                writeText("image")
+                setLastModified(System.currentTimeMillis() - 3_600_000L)
+            }
+        }
+        val sentence = arrayListOf(SavedWord("chat", null, 998), SavedWord("Mamie", null, null, photoFile = shownPhoto))
+
+        // Le ménage passe sur le dispatcher de test, sans file d'attente : fini au retour.
+        startViewModel(savedState = SavedStateHandle(mapOf(MESSAGE_KEY to sentence)))
+
+        assertFalse(orphan.exists())
+        assertFalse(orphanPhotoFile.exists())
+        assertTrue(shownPictogram.exists())
+        assertTrue(shownPhotoFile.exists())
         filesDirectory.deleteRecursively()
     }
 

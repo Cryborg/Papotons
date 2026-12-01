@@ -344,15 +344,20 @@ class BoardViewModel @Inject constructor(
     private var homeOpening: Job? = null
 
     init {
+        viewModelScope.launch {
+            // Avant l'ouverture de l'accueil, qui lance le ménage des images : la phrase restaurée est
+            // publiée d'abord, ses images survivent à leurs cases.
+            message.collect { words ->
+                savedState[MESSAGE_KEY] = ArrayList(words.map(SavedWord::from))
+                repository.keepSentencePictures(words.mapNotNullTo(HashSet()) { it.picture })
+            }
+        }
         // On n'observe rien avant la fin de l'insertion : sinon l'accueil serait lu absent
         // au premier lancement. Une erreur ici remonte en plantage (Android vitals).
         reopenHome(savedStack = savedState.get<LongArray>(NAVIGATION_KEY)?.toList())
         viewModelScope.launch {
             // La pile vide de l'attente de l'accueil n'écrase pas la pile sauvée.
             navigation.collect { stack -> if (stack.isNotEmpty()) savedState[NAVIGATION_KEY] = stack.toLongArray() }
-        }
-        viewModelScope.launch {
-            message.collect { words -> savedState[MESSAGE_KEY] = ArrayList(words.map(SavedWord::from)) }
         }
         viewModelScope.launch {
             // Un compteur, pas un événement : une restauration faite quand l'écran n'écoutait pas compte aussi.

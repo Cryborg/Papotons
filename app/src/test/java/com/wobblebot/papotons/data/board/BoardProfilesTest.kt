@@ -15,6 +15,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import io.mockk.every
@@ -142,6 +143,31 @@ class BoardProfilesTest {
         assertEquals(listOf("0a1b2c3d-0000-4000-8000-00000000000a.jpg"), photos)
         assertEquals(firstBoards, dao.boards.value.toSet())
         assertEquals(listOf(FIRST_PROFILE_ID), dao.profiles.value.map { it.id })
+    }
+
+    @Test
+    fun `deleting a profile never gives to delete a photo a word of the sentence still shows`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        val annaHome = dao.homeOf(anna)
+        repository.addWord(annaHome, 6, 6, CellContent("Mamie", null, null, "mamie.jpg", null))
+        repository.addWord(annaHome, 6, 7, CellContent("Papi", null, null, "papi.jpg", null))
+        repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg")))
+
+        assertEquals(listOf("papi.jpg"), repository.deleteProfile(anna))
+    }
+
+    @Test
+    fun `deleting the open profile gives all its photos to delete, its sentence going with it`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val anna = repository.createProfile("Anna")
+        repository.switchProfile(anna)
+        repository.addWord(dao.homeOf(anna), 6, 6, CellContent("Mamie", null, null, "mamie.jpg", null))
+        repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg")))
+
+        assertEquals(listOf("mamie.jpg"), repository.deleteProfile(anna))
     }
 
     @Test
