@@ -4,9 +4,9 @@ import androidx.room.DeleteColumn
 import androidx.room.migration.AutoMigrationSpec
 
 /**
- * L'appli quitte la case pour la liste de l'utilisateur (`profile_apps`, créée par Room) : une case
- * qui lançait une appli redevient un mot qui dit son libellé. Room recopie `cells` sans les deux
- * colonnes, ids et positions compris (invariant 3).
+ * The app leaves the cell for the user's list (`profile_apps`, created by Room): a cell that launched an
+ * app becomes a word again, which says its label. Room copies `cells` without the two columns, ids and
+ * positions included (invariant 3).
  */
 @DeleteColumn.Entries(
     DeleteColumn(tableName = "cells", columnName = "app_package"),

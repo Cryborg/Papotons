@@ -270,9 +270,9 @@ private suspend fun recoverCells(
 }
 
 /**
- * Les applis des utilisateurs gardés ([profileIds]), dans l'ordre de leur position ; la première
- * gagne un paquet en double, et au-delà de [MAX_APPS_PER_PROFILE] le reste est écarté. Positions
- * renumérotées à la suite : la page garde l'ordre.
+ * The apps of the kept users ([profileIds]), in their position order; the first one wins a duplicate
+ * package, and beyond [MAX_APPS_PER_PROFILE] the rest is left out. Positions are renumbered in a row:
+ * the page keeps the order.
  */
 private fun recoverApps(rows: List<CopyRow>, profileIds: Set<Long>, leaveOut: (String) -> Unit): List<ProfileAppEntity> {
     val readable = rows.mapNotNull { row ->

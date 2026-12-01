@@ -8,6 +8,8 @@ import com.wobblebot.papotons.data.board.MAX_SCREEN_POSITION
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
+import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,7 +45,13 @@ private fun tables(
     cells: List<CopyRow> = emptyList(),
     schemaVersion: Int = 5,
     announced: Int? = null,
-) = CopyTables(schemaVersion, profiles, boards, cells, announced)
+    apps: List<CopyRow> = emptyList(),
+) = CopyTables(schemaVersion, profiles, boards, cells, apps, announced)
+
+private fun app(id: Long, profileId: Long, packageName: Any?, minutes: Long? = 15L, position: Long? = id): CopyRow =
+    mapOf("id" to id, "profile_id" to profileId, "package_name" to packageName, "minutes" to minutes, "position" to position)
+
+private fun ProfileAppEntity.summary() = Triple(profileId, packageName, minutes) to position
 
 private suspend fun recover(tables: CopyTables) = recoverContent(
     tables,
@@ -158,32 +166,85 @@ class CorruptedCopyRecoveryTest {
         assertEquals(listOf(1L to 2L, 3L to 2L), recovered.content.cells.map { it.boardId to it.linkedBoardId })
     }
 
+    /** Une case Appli d'une version de test (schéma 7) : ses colonnes sont ignorées, elle revient en mot. */
     @Test
-    fun `an app cell comes back with its app and time`() = runTest {
-        val cells = cellsOf(cell(1).apply { put("app_package", "com.example.game"); put("app_minutes", 20L) })
+    fun `an app cell of an older copy comes back as a word, with no app`() = runTest {
+        val recovered = recover(
+            tables(schemaVersion = 7, cells = listOf(cell(1, label = "Jeu").apply { put("app_package", "com.example.game"); put("app_minutes", 20L) })),
+        )!!
 
-        assertEquals("com.example.game", cells.single().appPackage)
-        assertEquals(20, cells.single().appMinutes)
+        assertEquals(
+            listOf(CellEntity(id = 1, boardId = 1, row = 0, column = 0, label = "Jeu", linkedBoardId = null, pictogramId = null, category = null)),
+            recovered.content.cells,
+        )
+        assertEquals(emptyList<ProfileAppEntity>(), recovered.content.apps)
+        assertEquals(emptyMap<String, Int>(), recovered.leftOut)
     }
 
     @Test
-    fun `a garbled app leaves its whole cell out, never a word that speaks`() = runTest {
+    fun `apps come back in the order of their position, renumbered`() = runTest {
         val recovered = recover(
             tables(
-                cells = listOf(
-                    cell(1, column = 0).apply { put("app_package", "com.example.game"); put("app_minutes", 20L) },
-                    cell(2, column = 1).apply { put("app_package", "pas un paquet"); put("app_minutes", 20L) },
-                    cell(3, column = 2).apply { put("app_package", "com.example.game"); put("app_minutes", 600L) },
-                    cell(4, row = 1, column = 0).apply { put("app_package", "com.example.game") },
-                    cell(5, row = 1, column = 1).apply { put("app_minutes", 20L) },
-                    cell(6, row = 1, column = 2).apply { put("app_package", "com.example.game"); put("app_minutes", 20L); put("linked_board_id", 2L) },
-                    cell(7, boardId = 2).apply { put("app_package", byteArrayOf(1, 2)); put("app_minutes", 20L) },
+                schemaVersion = 10,
+                apps = listOf(
+                    app(1, 1, "org.zebra.paint", position = 7),
+                    app(2, 2, "com.example.marie", minutes = 30, position = 4),
+                    app(3, 1, "com.example.game", minutes = 20, position = 2),
+                    app(4, 1, "net.music.box", minutes = 45, position = 5),
                 ),
             ),
         )!!
 
-        assertEquals(listOf(1L), recovered.content.cells.map { it.id })
-        assertEquals(mapOf("cell app" to 6), recovered.leftOut)
+        assertEquals(
+            listOf(
+                Triple(1L, "com.example.game", 20) to 0,
+                Triple(1L, "net.music.box", 45) to 1,
+                Triple(1L, "org.zebra.paint", 15) to 2,
+                Triple(2L, "com.example.marie", 30) to 0,
+            ),
+            recovered.content.apps.map { it.summary() }.sortedWith(compareBy({ it.first.first }, { it.second })),
+        )
+        assertEquals(emptyMap<String, Int>(), recovered.leftOut)
+    }
+
+    @Test
+    fun `a broken, repeated or orphan app is left out, and what comes back passes the validator`() = runTest {
+        val recovered = recover(
+            tables(
+                schemaVersion = 10,
+                profiles = listOf(profile(1), profile(2, "Marie"), profile(3, "Sans grille")),
+                apps = listOf(
+                    app(1, 1, "com.example.game", minutes = 45, position = 6),
+                    app(2, 1, "com.example.game", minutes = 20, position = 1),
+                    app(3, 1, "pas un paquet"),
+                    app(4, 1, "com.example.zero", minutes = 0),
+                    app(5, 1, "com.example.long", minutes = 61),
+                    app(6, 1, "com.example.nowhere", position = null),
+                    app(7, 1, byteArrayOf(1, 2)),
+                    app(8, 3, "com.example.lost"),
+                    app(9, 9, "com.example.orphan"),
+                    app(10, 2, "com.example.marie"),
+                ),
+            ),
+        )!!
+
+        assertEquals(
+            setOf(Triple(1L, "com.example.game", 20) to 0, Triple(2L, "com.example.marie", 15) to 0),
+            recovered.content.apps.map { it.summary() }.toSet(),
+        )
+        assertEquals(mapOf("profile without boards" to 1, "app" to 5, "app profile" to 2, "app repeated" to 1), recovered.leftOut)
+        validate(recovered.content)
+    }
+
+    @Test
+    fun `beyond a full app page, only the first apps by position come back`() = runTest {
+        val rows = (0L..MAX_APPS_PER_PROFILE).map { index -> app(index + 1, 1, "com.example.app$index", position = MAX_APPS_PER_PROFILE - index) }
+
+        val recovered = recover(tables(schemaVersion = 10, apps = rows))!!
+
+        assertEquals((MAX_APPS_PER_PROFILE downTo 1).map { "com.example.app$it" }, recovered.content.apps.map { it.packageName })
+        assertEquals(mapOf("over the app limit" to 1), recovered.leftOut)
+        validate(recovered.content)
     }
 
     @Test
@@ -433,6 +494,7 @@ class CorruptedCopyRecoveryTest {
             cells = (0 until MAX_IMAGES).map { index -> cell(index + 1L, row = index / side, column = index % side).apply { put("pictogram_id", index + 1L) } } +
                 cell(MAX_IMAGES + 1L, boardId = 2).apply { put("pictogram_id", MAX_IMAGES + 1L) } +
                 cell(MAX_IMAGES + 2L, boardId = 2, column = 1).apply { put("pictogram_id", 1L) },
+            apps = emptyList(),
             announcedCellCount = null,
         )
 
@@ -450,6 +512,7 @@ class CorruptedCopyRecoveryTest {
             profiles = emptyList(),
             boards = listOf(board(1) - "profile_id" - "core_board_id" - "screen_position", board(1000) - "profile_id" - "core_board_id" - "screen_position"),
             cells = listOf(cell(1, boardId = 1000) - "pictogram_id"),
+            apps = emptyList(),
             announcedCellCount = null,
         )
 
@@ -470,6 +533,7 @@ class CorruptedCopyRecoveryTest {
             profiles = listOf(profile(1) + ("start_board_id" to 2L), profile(2, "Marie")),
             boards = listOf(board(1) - "screen_position", board(2) - "screen_position", board(10, profileId = 2) - "screen_position"),
             cells = emptyList(),
+            apps = emptyList(),
             announcedCellCount = null,
         )
 
@@ -481,7 +545,7 @@ class CorruptedCopyRecoveryTest {
     @Test
     fun `a damaged screen place before the screens is ignored`() = runTest {
         // Au schéma 4, la colonne n'existe pas : un reste lu par erreur ne compte pas.
-        val before = CopyTables(4, listOf(profile(1)), listOf(board(1, screenPosition = 99)), emptyList(), null)
+        val before = CopyTables(4, listOf(profile(1)), listOf(board(1, screenPosition = 99)), emptyList(), emptyList(), null)
 
         assertEquals(listOf(0), recover(before)!!.content.boards.map { it.screenPosition })
     }
@@ -590,6 +654,7 @@ class CorruptedCopyRecoveryTest {
             boards = listOf(board(1, rows = side, columns = side, screenPosition = 0), board(2)),
             cells = (0 until MAX_IMAGES - 1).map { index -> cell(index + 1L, row = index / side, column = index % side).apply { put("pictogram_id", index + 1L) } } +
                 cell(MAX_IMAGES + 1L, boardId = 2).apply { put("pictogram_id", MAX_IMAGES + 1L); put("photo_file", PHOTO) },
+            apps = emptyList(),
             announcedCellCount = null,
         )
 

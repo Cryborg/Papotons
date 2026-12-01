@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.data.PapotonsDatabase
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import kotlinx.coroutines.flow.first
@@ -194,7 +195,7 @@ class BoardDaoTest {
         boardDao.insertAll(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder))
         val folderCellId = checkNotNull(boardDao.observeBoard(home.id).first()).cells.single { it.linkedBoardId != null }.id
 
-        boardDao.updateCellContentAndFolderName(folderCellId, null, folderBoard.id, "Jeux", 9813, "NOUN", "photo.jpg", "Les jeux", null, null)
+        boardDao.updateCellContentAndFolderName(folderCellId, null, folderBoard.id, "Jeux", 9813, "NOUN", "photo.jpg", "Les jeux")
 
         val cells = checkNotNull(boardDao.observeBoard(home.id).first()).cells.associateBy { it.label }
         val edited = cells.getValue("Jeux")
@@ -243,7 +244,7 @@ class BoardDaoTest {
         boardDao.insertAll(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder))
 
         assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { boardDao.replaceAll(listOf(LEO), listOf(home.copy(name = "new")), listOf(word(0, 0, "a"), word(0, 0, "b"))) }
+            runBlocking { boardDao.replaceAll(listOf(LEO), listOf(home.copy(name = "new")), listOf(word(0, 0, "a"), word(0, 0, "b")), apps = emptyList()) }
         }
 
         assertEquals(listOf("home", "folder"), boardDao.allBoards().map { it.name })
@@ -254,10 +255,34 @@ class BoardDaoTest {
     fun aReplacementRemovesEveryOldBoardAndCell() = runBlocking {
         boardDao.insertAll(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder))
 
-        boardDao.replaceAll(listOf(LEO), listOf(home.copy(name = "new")), listOf(word(1, 1, "a")))
+        boardDao.replaceAll(listOf(LEO), listOf(home.copy(name = "new")), listOf(word(1, 1, "a")), apps = emptyList())
 
         assertEquals(listOf(home.copy(name = "new")), boardDao.allBoards())
         assertEquals(listOf("a"), boardDao.allCells().map { it.label })
+    }
+
+    private val drawing = ProfileAppEntity(profileId = LEO.id, packageName = "org.example.drawing", minutes = 30, position = 0)
+
+    @Test
+    fun aReplacementReplacesTheApps() = runBlocking {
+        boardDao.insertAll(listOf(home), emptyList())
+        boardDao.addApp(LEO.id, "org.example.video", 15)
+
+        boardDao.replaceAll(listOf(LEO), listOf(home), emptyList(), apps = listOf(drawing))
+
+        assertEquals(listOf("org.example.drawing" to 30), boardDao.allApps().map { it.packageName to it.minutes })
+    }
+
+    @Test
+    fun aReplacementThatFailsLeavesTheAppsAsTheyWere() = runBlocking {
+        boardDao.insertAll(listOf(home), emptyList())
+        boardDao.addApp(LEO.id, "org.example.video", 15)
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { boardDao.replaceAll(listOf(LEO), listOf(home), listOf(word(0, 0, "a"), word(0, 0, "b")), apps = listOf(drawing)) }
+        }
+
+        assertEquals(listOf("org.example.video" to 15), boardDao.allApps().map { it.packageName to it.minutes })
     }
 
     @Test
@@ -431,5 +456,26 @@ class BoardDaoTest {
 
         assertEquals(listOf(LEO), boardDao.allProfiles())
         assertTrue(boardDao.allBoards().all { it.profileId == LEO.id })
+    }
+
+    /** The real CASCADE and unique index of `profile_apps`, which the JVM fake only imitates. */
+    @Test
+    fun appsKeepTheirOrderAndLeaveWithTheirProfile() = runBlocking {
+        boardDao.insertAll(listOf(home), emptyList())
+        val anna = boardDao.insertProfile(ProfileEntity(name = "Anna", startBoardId = null))
+        boardDao.insertAll(listOf(home.copy(id = 3, profileId = anna)), emptyList())
+        boardDao.addApp(LEO.id, "org.example.video", 15)
+        boardDao.addApp(LEO.id, "org.example.drawing", 30)
+        boardDao.addApp(LEO.id, "org.example.video", 45)
+        boardDao.addApp(anna, "org.example.music", 10)
+
+        assertEquals(listOf("org.example.video" to 15, "org.example.drawing" to 30), boardDao.observeApps(LEO.id).first().map { it.packageName to it.minutes })
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { boardDao.insertApp(boardDao.appsOf(LEO.id).first().copy(id = 0, position = 9)) }
+        }
+
+        boardDao.deleteProfile(anna)
+
+        assertEquals(listOf(LEO.id), boardDao.allApps().map { it.profileId }.distinct())
     }
 }

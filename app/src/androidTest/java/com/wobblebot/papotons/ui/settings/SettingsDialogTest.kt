@@ -126,6 +126,7 @@ class SettingsDialogTest {
                             previewedSpeechRates += rate
                         },
                     ),
+                    appsActions = AppsSettingsActions(loadApps = { persistentListOf() }, onAdd = {}, onMinutesChosen = { _, _ -> }, onRemove = {}, onAllowOverlay = {}),
                     onPageChosen = { page = it },
                     onEditBoards = {},
                     onBackup = {},

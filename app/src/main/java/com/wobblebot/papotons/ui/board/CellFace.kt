@@ -149,7 +149,7 @@ private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, ap
 }
 
 /**
- * Case large : l'image carrée à gauche, à toute la hauteur, après la marque d'une case Appli (ou l'icône d'un
+ * Case large : l'image carrée à gauche, à toute la hauteur, après la marque d'une tuile d'appli (ou l'icône d'un
  * dossier sans image) ; le libellé dans le reste. Dessus, l'icône ne laisserait presque rien au mot.
  */
 @Composable
@@ -179,7 +179,7 @@ private fun CellImage(picture: Picture?, app: AppLink?, modifier: Modifier) {
 
 /** Comme un picto : place tenue avant le décodage, décodée à la demande. */
 @Composable
-private fun AppIcon(packageName: String, modifier: Modifier) {
+internal fun AppIcon(packageName: String, modifier: Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         val image = LocalAppIcons.current(packageName)
         val load = LocalAppIconLoader.current

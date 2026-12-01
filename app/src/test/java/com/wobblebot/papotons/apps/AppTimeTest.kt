@@ -61,20 +61,40 @@ class AppTimeTest {
     }
 
     @Test
-    fun `in edit mode the tap opens the editor, even for an unavailable app`() {
-        assertEquals(AppTap.OpenEditor, appTapDecision(isEditing = true, isBoardLoading = true, AppAvailability.NotInstalled, isSessionRunning = true))
+    fun `an available app launches when no session runs`() {
+        assertTrue(canLaunchApp(AppAvailability.Available, isSessionRunning = false))
     }
 
     @Test
-    fun `an available app launches when nothing else is going on`() {
-        assertEquals(AppTap.Launch, appTapDecision(isEditing = false, isBoardLoading = false, AppAvailability.Available, isSessionRunning = false))
+    fun `an app never launches while a session runs`() {
+        assertFalse(canLaunchApp(AppAvailability.Available, isSessionRunning = true))
     }
 
     @Test
-    fun `a tap is ignored while a board loads, a session runs, or the app is unavailable`() {
-        assertEquals(AppTap.Ignore, appTapDecision(isEditing = false, isBoardLoading = true, AppAvailability.Available, isSessionRunning = false))
-        assertEquals(AppTap.Ignore, appTapDecision(isEditing = false, isBoardLoading = false, AppAvailability.Available, isSessionRunning = true))
-        assertEquals(AppTap.Ignore, appTapDecision(isEditing = false, isBoardLoading = false, AppAvailability.ReturnNotAllowed, isSessionRunning = false))
+    fun `an unavailable app never launches, whatever the reason`() {
+        AppAvailability.entries.filter { it != AppAvailability.Available }.forEach { reason ->
+            assertFalse(reason.name, canLaunchApp(reason, isSessionRunning = false))
+        }
+    }
+
+    @Test
+    fun `the apps entry shows outside edit mode, once a board is loaded, with at least one app`() {
+        assertTrue(isAppsEntryShown(isEditing = false, isBoardLoaded = true, hasApps = true))
+    }
+
+    @Test
+    fun `the apps entry is hidden in edit mode`() {
+        assertFalse(isAppsEntryShown(isEditing = true, isBoardLoaded = true, hasApps = true))
+    }
+
+    @Test
+    fun `the apps entry is hidden before the first board`() {
+        assertFalse(isAppsEntryShown(isEditing = false, isBoardLoaded = false, hasApps = true))
+    }
+
+    @Test
+    fun `the apps entry is hidden without any app`() {
+        assertFalse(isAppsEntryShown(isEditing = false, isBoardLoaded = true, hasApps = false))
     }
 
     @Test
@@ -89,17 +109,14 @@ class AppTimeTest {
     }
 
     @Test
-    fun `an app needs a package name and minutes in bounds, never on a folder`() {
-        assertTrue(isValidApp(null, null, linkedBoardId = 3))
-        assertTrue(isValidApp("com.example.game", 60, linkedBoardId = null))
-        assertTrue(isValidApp("com.example.game", 1, linkedBoardId = null))
-        assertFalse(isValidApp("com.example.game", 61, linkedBoardId = null))
-        assertFalse(isValidApp("com.example.game", 0, linkedBoardId = null))
-        assertFalse(isValidApp("com.example.game", null, linkedBoardId = null))
-        assertFalse(isValidApp(null, 15, linkedBoardId = null))
-        assertFalse(isValidApp("com.example.game", 15, linkedBoardId = 3))
-        assertFalse(isValidApp("game", 15, linkedBoardId = null))
-        assertFalse(isValidApp("com.example.game'; --", 15, linkedBoardId = null))
-        assertFalse(isValidApp("a." + "b".repeat(254), 15, linkedBoardId = null))
+    fun `an app needs a well formed package name and minutes in bounds`() {
+        assertTrue(isValidApp("com.example.game", 60))
+        assertTrue(isValidApp("com.example.game", 1))
+        assertFalse(isValidApp("com.example.game", 61))
+        assertFalse(isValidApp("com.example.game", 0))
+        assertFalse(isValidApp("game", 15))
+        assertFalse(isValidApp("com.example.game'; --", 15))
+        assertTrue(isValidApp("a." + "b".repeat(253), 15))
+        assertFalse(isValidApp("a." + "b".repeat(254), 15))
     }
 }

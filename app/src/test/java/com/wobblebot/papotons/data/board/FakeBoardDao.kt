@@ -3,6 +3,7 @@ package com.wobblebot.papotons.data.board
 import android.database.sqlite.SQLiteConstraintException
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.NO_PROFILE
+import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
 import kotlinx.coroutines.CompletableDeferred
@@ -19,9 +20,9 @@ private const val SQLITE_MAX_BOUND_PARAMETERS = 999
 
 /**
  * Hérite des corps des transactions (`seedIfEmpty`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
- * `insertProfileWithCoreVocabulary`, `deleteProfile`), sans leur annulation en cas d'échec.
- * Imite l'index unique des positions, la CASCADE et le RESTRICT des cases, et la clé étrangère des
- * grilles vers leur utilisateur, uniquement sur les nouvelles écritures ; la vraie Room se teste
+ * `insertProfileWithCoreVocabulary`, `deleteProfile`, `addApp`, `setAppMinutes`), sans leur annulation en cas d'échec.
+ * Imite l'index unique des positions, la CASCADE et le RESTRICT des cases, la clé étrangère des
+ * grilles vers leur utilisateur et celle des applis (CASCADE), uniquement sur les nouvelles écritures ; la vraie Room se teste
  * dans BoardDaoTest.
  *
  * Commodité de départ : une grille de [boards] sans utilisateur est rangée chez l'utilisateur 1 (créé
@@ -33,8 +34,10 @@ class FakeBoardDao(
     boards: List<BoardEntity> = emptyList(),
     cells: List<CellEntity> = emptyList(),
     profiles: List<ProfileEntity> = if (boards.isEmpty()) emptyList() else listOf(ProfileEntity(FIRST_PROFILE_ID, "Utilisateur", startBoardId = null)),
+    apps: List<ProfileAppEntity> = emptyList(),
 ) : BoardDao() {
     val profiles = MutableStateFlow(profiles)
+    val apps = MutableStateFlow(apps)
     val boards = MutableStateFlow(
         boards.map { board ->
             if (board.profileId != NO_PROFILE) {
@@ -139,8 +142,6 @@ class FakeBoardDao(
         category: String?,
         photoFile: String?,
         spokenText: String?,
-        appPackage: String?,
-        appMinutes: Int?,
     ): Int {
         val before = cells.value
         cells.value = before.map {
@@ -151,8 +152,6 @@ class FakeBoardDao(
                     category = category,
                     photoFile = photoFile,
                     spokenText = spokenText,
-                    appPackage = appPackage,
-                    appMinutes = appMinutes,
                 )
             } else {
                 it
@@ -235,14 +234,15 @@ class FakeBoardDao(
 
     override suspend fun deleteAllProfiles() {
         profiles.value = emptyList()
+        removeAppsOfMissingProfiles()
     }
 
     /** Comme Room, qui n'émet qu'après la transaction : jamais une base vide entre les deux. */
-    override suspend fun replaceAll(profiles: List<ProfileEntity>, boards: List<BoardEntity>, cells: List<CellEntity>) {
+    override suspend fun replaceAll(profiles: List<ProfileEntity>, boards: List<BoardEntity>, cells: List<CellEntity>, apps: List<ProfileAppEntity>) {
         val wereReadsHeld = areReadsHeld.value
         areReadsHeld.value = true
         try {
-            super.replaceAll(profiles, boards, cells)
+            super.replaceAll(profiles, boards, cells, apps)
         } finally {
             areReadsHeld.value = wereReadsHeld
         }
@@ -314,6 +314,7 @@ class FakeBoardDao(
         if (boards.value.any { it.profileId == profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (RESTRICT)")
         val before = profiles.value.size
         profiles.value = profiles.value.filterNot { it.id == profileId }
+        removeAppsOfMissingProfiles()
         return before - profiles.value.size
     }
 
@@ -411,6 +412,51 @@ class FakeBoardDao(
         val withBoards = boards.value.map { it.profileId }.toSet()
         val before = profiles.value.size
         profiles.value = profiles.value.filter { it.id in withBoards }
+        removeAppsOfMissingProfiles()
         return before - profiles.value.size
+    }
+
+    /** Comme la CASCADE de `profile_apps.profile_id`. */
+    private fun removeAppsOfMissingProfiles() {
+        val profileIds = profiles.value.map { it.id }.toSet()
+        apps.value = apps.value.filter { it.profileId in profileIds }
+    }
+
+    override suspend fun allApps(): List<ProfileAppEntity> = apps.value.sortedWith(compareBy({ it.profileId }, { it.position }))
+
+    override suspend fun insertApps(apps: List<ProfileAppEntity>) {
+        apps.forEach { insertApp(it) }
+    }
+
+    /** Imite la clé étrangère vers l'utilisateur et l'index unique `(profile_id, package_name)`. */
+    override suspend fun insertApp(app: ProfileAppEntity): Long {
+        if (profiles.value.none { it.id == app.profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (app of profile ${app.profileId})")
+        if (apps.value.any { it.profileId == app.profileId && it.packageName == app.packageName }) {
+            throw SQLiteConstraintException("UNIQUE constraint failed: profile_apps.profile_id, profile_apps.package_name")
+        }
+        val id = if (app.id != 0L) app.id else (apps.value.maxOfOrNull { it.id } ?: 0) + 1
+        apps.value += app.copy(id = id)
+        return id
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeApps(profileId: Long): Flow<List<ProfileAppEntity>> = areReadsHeld.flatMapLatest { isHeld ->
+        if (isHeld) emptyFlow() else apps.map { all -> appsOf(all, profileId) }
+    }
+
+    override suspend fun appsOf(profileId: Long): List<ProfileAppEntity> = appsOf(apps.value, profileId)
+
+    private fun appsOf(all: List<ProfileAppEntity>, profileId: Long) = all.filter { it.profileId == profileId }.sortedBy { it.position }
+
+    override suspend fun updateAppMinutes(profileId: Long, packageName: String, minutes: Int): Int {
+        val before = apps.value
+        apps.value = before.map { if (it.profileId == profileId && it.packageName == packageName) it.copy(minutes = minutes) else it }
+        return before.count { it.profileId == profileId && it.packageName == packageName }
+    }
+
+    override suspend fun removeApp(profileId: Long, packageName: String): Int {
+        val before = apps.value.size
+        apps.value = apps.value.filterNot { it.profileId == profileId && it.packageName == packageName }
+        return before - apps.value.size
     }
 }

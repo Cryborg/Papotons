@@ -40,7 +40,7 @@ fun shouldRequestPin(isExitLocked: Boolean, hasRequested: Boolean, isPinned: Boo
 
 /**
  * Épingle l'appli (épinglage d'Android, avec sa confirmation) tant que l'utilisateur ouvert est protégé,
- * édition comprise. Seules l'entrée Bureau et les cases Appli désépinglent : un désépinglage verrouille
+ * édition comprise. Seuls l'entrée Bureau et le lancement d'une appli de l'enfant désépinglent : un désépinglage verrouille
  * l'appareil s'il a un code, et ce départ terminerait le mode accompagnant.
  */
 @Composable
@@ -94,23 +94,23 @@ fun leaveToHomeScreen(activity: Activity) {
 }
 
 /**
- * Ouvre l'appli d'une case pour son temps. La session et son service d'abord, pendant que Papotons est
- * au premier plan (seul moment où Android permet de démarrer le service), puis le désépinglage, puis
- * l'appli. Tout échec arrête la session et laisse (ou remet) Papotons épinglée.
+ * Opens one of the child's apps for its time. The session and its service first, while Papotons is in
+ * the foreground (the only moment Android lets the service start), then unpinning, then the app. Any
+ * failure stops the session and leaves (or puts back) Papotons pinned. True if the app was started.
  */
-fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: AppSession) {
-    if (!session.start(minutes, SystemClock.elapsedRealtime())) return
+fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: AppSession): Boolean {
+    if (!session.start(minutes, SystemClock.elapsedRealtime())) return false
     try {
         ContextCompat.startForegroundService(activity, Intent(activity, AppTimeService::class.java))
     } catch (exception: IllegalStateException) {
         Log.w(TAG, "App time service refused: nothing launched", exception)
         session.stop()
-        return
+        return false
     }
     val wasPinned = isPinned(activity)
     if (!unpin(activity)) {
         session.stop()
-        return
+        return false
     }
     val failure = try {
         activity.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -126,6 +126,7 @@ fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: A
         // ExitLockEffect ne redemanderait pas seul : Papotons n'est pas passée par ON_STOP.
         if (wasPinned) pin(activity)
     }
+    return failure == null
 }
 
 private fun isPinned(activity: Activity): Boolean =

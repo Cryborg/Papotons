@@ -7,9 +7,9 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Une appli de la liste d'un utilisateur, que l'enfant ouvre depuis la barre du bas pour [minutes].
- * [position] : son rang dans la liste, donc sa place sur la page des applis. L'utilisateur supprimé
- * emporte ses applis (CASCADE) : aucune écriture ne doit donc remplacer (REPLACE) une ligne de `profiles`.
+ * An app of a user's list, which the child opens from the bottom bar for [minutes]. [position]: its rank
+ * in the list, hence its place on the apps page. A deleted user takes their apps along (CASCADE), so no
+ * write may REPLACE a row of `profiles`.
  */
 @Entity(
     tableName = "profile_apps",

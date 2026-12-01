@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -54,6 +55,10 @@ internal val CoveredByAdultMenu: Modifier = Modifier
     .focusProperties { onEnter = { cancelFocusChange() } }
     .focusGroup()
 
+/** The More button's description is also the menu's title: both name the entries it holds. */
+@StringRes
+internal fun adultMenuTitle(hasAppsEntry: Boolean): Int = if (hasAppsEntry) R.string.adult_bar_more_with_apps else R.string.adult_bar_more
+
 /**
  * Over the top bar and the grid while the menu is open: it takes every touch and closes nothing, so
  * no entry of the menu ever stands where the child expects a cell that would answer.
@@ -81,11 +86,13 @@ internal fun AdultMenuScrim(modifier: Modifier = Modifier) {
 @Composable
 internal fun AdultMenu(
     isLeaveGated: Boolean,
+    /** `null`: no Apps entry (editing, no app, board still loading). */
+    onAppsClick: (() -> Unit)?,
     onSettingsClick: () -> Unit,
     onLeaveClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(R.string.adult_bar_more)
+    val title = stringResource(adultMenuTitle(hasAppsEntry = onAppsClick != null))
     Surface(
         modifier = modifier.padding(BAR_PADDING).semantics {
             paneTitle = title
@@ -105,11 +112,20 @@ internal fun AdultMenu(
             // Keyboard and switch users land in the menu instead of searching for it.
             val firstEntry = remember { FocusRequester() }
             LaunchedEffect(firstEntry) { firstEntry.requestFocus() }
+            // On top, far from Bureau: the only entry for the child.
+            if (onAppsClick != null) {
+                AdultMenuEntry(
+                    icon = R.drawable.ic_apps,
+                    label = stringResource(R.string.apps_page_title),
+                    onClick = onAppsClick,
+                    modifier = Modifier.focusRequester(firstEntry),
+                )
+            }
             AdultMenuEntry(
                 icon = R.drawable.ic_settings,
                 label = stringResource(R.string.settings_open),
                 onClick = onSettingsClick,
-                modifier = Modifier.focusRequester(firstEntry),
+                modifier = if (onAppsClick == null) Modifier.focusRequester(firstEntry) else Modifier,
             )
             val gatedState = stringResource(R.string.adult_bar_leave_gated_state)
             AdultMenuEntry(

@@ -13,7 +13,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppAvailability
@@ -22,16 +24,15 @@ import com.wobblebot.papotons.domain.APPS_PAGE_COLUMNS
 import com.wobblebot.papotons.domain.APPS_PAGE_ROWS
 import kotlinx.collections.immutable.ImmutableList
 
-/** Repère des tests : la page des applis. */
 const val APPS_PAGE_TEST_TAG = "apps_page"
 
-/** Le nom du lanceur, ou le paquet d'une appli qui n'est plus installée. */
+/** The launcher's name, or the package of an app that is no longer installed. */
 @Composable
 internal fun appName(packageName: String): String = LocalAppLabels.current(packageName) ?: packageName
 
 /**
- * Les applis de l'utilisateur, à la place de la grille, dans l'ordre de leur liste, ligne par ligne.
- * Une tuile indisponible porte sa marque et ne s'ouvre pas.
+ * The user's apps, in place of the grid, in the order of their list, row by row. An unavailable tile
+ * carries its mark and does not open.
  */
 @Composable
 fun AppsPage(apps: ImmutableList<AppLink>, onAppClick: (AppLink) -> Unit, modifier: Modifier = Modifier) {
@@ -58,9 +59,14 @@ private fun AppTile(app: AppLink, onClick: () -> Unit) {
     val unavailableDescription = stringResource(R.string.apps_tile_unavailable_description, name)
     Surface(
         onClick = onClick,
+        enabled = isAvailable,
         modifier = Modifier
             .fillMaxSize()
-            .semantics { if (!isAvailable) contentDescription = unavailableDescription },
+            // Surface(onClick) sets no role: TalkBack would not say "button".
+            .semantics {
+                role = Role.Button
+                if (!isAvailable) contentDescription = unavailableDescription
+            },
         shape = BoardCardShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,

@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Bouton Applis de la barre du bas et page des applis : chacune s'ouvre pour un temps, puis Papotons revient. -->
-    <string name="apps_open">Ouvrir les applis</string>
-    <string name="apps_close">Fermer les applis</string>
+    <!-- Entrée Applis du menu Plus et page des applis : chacune s'ouvre pour un temps, puis Papotons revient. -->
     <string name="apps_page_title">Applis</string>
     <string name="apps_tile_unavailable_description">%1$s, indisponible</string>
     <!-- Réglages > Applis, la liste de l'utilisateur ouvert. -->
     <string name="settings_apps">Applis</string>
     <string name="settings_apps_of">Applis (%1$s)</string>
     <string name="settings_apps_none">Aucune</string>
-    <string name="apps_explanation">Les applis que %1$s ouvre avec le bouton Applis de la barre du bas, chacune pour un temps. À la fin du temps, Papotons revient.</string>
+    <string name="apps_explanation">Les applis que %1$s ouvre depuis le bouton Plus (⋮) de la barre du bas, chacune pour un temps. À la fin du temps, Papotons revient.</string>
     <string name="apps_add">Ajouter une appli</string>
     <plurals name="apps_full">
         <item quantity="one">%1$d appli au plus.</item>
@@ -18,7 +16,8 @@
     </plurals>
     <string name="apps_remove">Retirer</string>
     <string name="apps_remove_description">Retirer %1$s</string>
-    <string name="apps_minutes_of">Temps d\'utilisation de %1$s</string>
+    <string name="apps_minutes">Temps d\'utilisation</string>
+    <string name="apps_minutes_description">Temps d\'utilisation de %1$s</string>
     <string name="apps_minutes_value">%1$d min</string>
     <string name="apps_one_hour">1 h</string>
     <string name="apps_not_saved">L\'appli n\'a pas pu être enregistrée.</string>

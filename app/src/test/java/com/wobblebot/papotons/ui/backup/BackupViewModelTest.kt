@@ -63,7 +63,7 @@ class FakeBackupStore : BackupStore {
     var restoreGate: CompletableDeferred<Unit>? = null
     val pending = PendingRestore(
         "papotons.obz",
-        BackupContent(listOf(ProfileEntity(1, "Léo", null)), listOf(BoardEntity(1, "home", 1, 1, profileId = 1)), listOf(CellEntity(boardId = 1, row = 0, column = 0, label = "je", linkedBoardId = null, pictogramId = null, category = null))),
+        BackupContent(listOf(ProfileEntity(1, "Léo", null)), listOf(BoardEntity(1, "home", 1, 1, profileId = 1)), listOf(CellEntity(boardId = 1, row = 0, column = 0, label = "je", linkedBoardId = null, pictogramId = null, category = null)), emptyList()),
     )
 
     override suspend fun export(destination: Uri): Int {

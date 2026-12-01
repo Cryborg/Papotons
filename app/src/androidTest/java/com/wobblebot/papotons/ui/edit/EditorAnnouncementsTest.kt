@@ -69,7 +69,6 @@ class EditorAnnouncementsTest {
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},
-                    apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                     speech = EditorSpeech(SpeechStatus.Ready, isMuted = false, onListen = {}),
                 )
             }
@@ -112,7 +111,6 @@ class EditorAnnouncementsTest {
                     onTakePhoto = null,
                     onChoosePhoto = {},
                     onClose = {},
-                    apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
                     speech = EditorSpeech(SpeechStatus.Ready, isMuted = false, onListen = {}),
                 )
             }

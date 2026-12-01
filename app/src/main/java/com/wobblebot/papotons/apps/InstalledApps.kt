@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 
 private const val TAG = "InstalledApps"
 
-/** Assez pour une grande case sur tablette, sans garder l'icône en pleine définition. */
+/** Enough for a large tile on a tablet, without keeping the icon at full resolution. */
 private const val ICON_SIZE_DP = 96
 
 @Immutable

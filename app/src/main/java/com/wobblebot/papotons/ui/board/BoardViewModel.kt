@@ -64,7 +64,7 @@ import javax.inject.Inject
 
 private const val TAG = "BoardViewModel"
 
-/** Délai dans lequel la page d'autorisation demandée fait passer Papotons par `ON_STOP`, si elle s'ouvre. */
+/** Delay within which the requested permission page, if it opens, takes Papotons through `ON_STOP`. */
 internal const val OVERLAY_PAGE_START_WINDOW_MS = 5_000L
 
 /** Ce que l'écran lit en plus de la grille et de la phrase, regroupé pour tenir dans un `combine`. */
@@ -150,7 +150,7 @@ class BoardViewModel @Inject constructor(
      */
     private val keyboard = MutableStateFlow<KeyboardInput?>(null)
 
-    /** La page des applis, à la place de la grille ; jamais sauvée non plus. */
+    /** The apps page, in place of the grid; never saved either. */
     private val isAppsPageOpen = MutableStateFlow(false)
 
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
@@ -197,13 +197,13 @@ class BoardViewModel @Inject constructor(
         }
     }
 
-    /** Depuis quand la page d'Android « afficher par-dessus les autres applis » est demandée ; `null` sinon. */
+    /** When Android's "display over other apps" page was requested; `null` otherwise. */
     private var overlayPermissionRequestedAtMs: Long? = null
 
     /**
-     * La page d'autorisation, demandée depuis les Réglages, fait passer Papotons par `ON_STOP` sans que
-     * l'adulte soit parti. Seulement dans [OVERLAY_PAGE_START_WINDOW_MS] : appli épinglée, elle peut ne
-     * jamais s'ouvrir, et un vrai départ plus tard doit terminer le mode accompagnant.
+     * The permission page, requested from the Settings, takes Papotons through `ON_STOP` without the
+     * adult leaving. Only within [OVERLAY_PAGE_START_WINDOW_MS]: with the app pinned it may never open,
+     * and a real departure later must end the caregiver mode.
      */
     val isAwaitingOverlayPermission: Boolean
         get() = overlayPermissionRequestedAtMs?.let { elapsedRealtimeMs() - it <= OVERLAY_PAGE_START_WINDOW_MS } == true
@@ -217,9 +217,23 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * `ON_START`. Attendu au retour plutôt qu'au résultat : la page d'Android peut s'ouvrir dans sa
-     * propre tâche et rendre un résultat avant même que Papotons ne passe par `ON_STOP`. Revenu trop
-     * tard, comme une photo : le mode accompagnant se termine.
+     * `ON_STOP`: whether the permission page explains it, read once. A request with no `ON_STOP` within
+     * [OVERLAY_PAGE_START_WINDOW_MS] is dropped, or a later photo or document would come back "too late"
+     * and end the caregiver mode.
+     */
+    fun onStopped(): Boolean {
+        val requestedAt = overlayPermissionRequestedAtMs ?: return false
+        val elapsedMs = elapsedRealtimeMs() - requestedAt
+        if (elapsedMs <= OVERLAY_PAGE_START_WINDOW_MS) return true
+        Log.i(TAG, "Overlay permission page did not stop the app within $OVERLAY_PAGE_START_WINDOW_MS ms ($elapsedMs ms): request dropped")
+        overlayPermissionRequestedAtMs = null
+        return false
+    }
+
+    /**
+     * `ON_START`. Awaited on return rather than on result: Android's page may open in its own task and
+     * return a result before Papotons even goes through `ON_STOP`. Back too late, like a photo: the
+     * caregiver mode ends.
      */
     fun onReturnToForeground() {
         val requestedAt = overlayPermissionRequestedAtMs ?: return
@@ -411,17 +425,25 @@ class BoardViewModel @Inject constructor(
         keyboard.update { typing -> if (typing == null) KeyboardInput() else null }
     }
 
-    /** Le bouton Applis ouvre leur page à la place de la grille, et ferme les autres pages, ou la ferme. Jamais en édition. */
+    /**
+     * The More menu's Apps entry opens their page in place of the grid and closes the other pages.
+     * Never in editing. Not a toggle: the page closes through its own exits.
+     */
     fun onAppsClick() {
         if (isEditing.value) return
         verbForms.value = null
         keyboard.value = null
-        isAppsPageOpen.update { isOpen -> !isOpen }
+        isAppsPageOpen.value = true
     }
 
-    /** Une appli s'ouvre : au retour, l'enfant retrouve la grille. */
+    /** An app opens: back, the child finds the grid again. */
     fun onAppLaunching() {
         closePages()
+    }
+
+    /** The list emptied in the Settings: an apps page with nothing on it would stay open. */
+    fun onNoApps() {
+        isAppsPageOpen.value = false
     }
 
     /**

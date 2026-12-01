@@ -35,11 +35,10 @@ fun canLaunchApp(availability: AppAvailability, isSessionRunning: Boolean): Bool
     !isSessionRunning && availability == AppAvailability.Available
 
 /**
- * Le bouton Applis de la barre du bas : jamais en édition (la liste se règle dans les Réglages), ni
- * avant la première grille, ni sans appli, sauf page ouverte (il la ferme).
+ * L'entrée Applis du menu Plus : jamais en édition (la liste se règle dans les Réglages), ni avant la
+ * première grille, ni sans appli.
  */
-fun isAppsButtonShown(isEditing: Boolean, isBoardLoaded: Boolean, hasApps: Boolean, isPageOpen: Boolean): Boolean =
-    !isEditing && isBoardLoaded && (hasApps || isPageOpen)
+fun isAppsEntryShown(isEditing: Boolean, isBoardLoaded: Boolean, hasApps: Boolean): Boolean = !isEditing && isBoardLoaded && hasApps
 
 fun AppTimer.isOver(nowMs: Long): Boolean = nowMs >= deadlineMs
 

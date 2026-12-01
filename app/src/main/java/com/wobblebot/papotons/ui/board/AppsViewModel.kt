@@ -29,21 +29,21 @@ import javax.inject.Inject
 
 private const val TAG = "AppsViewModel"
 
-/** Une écriture de la liste des applis qui n'a rien changé. */
+/** A write to the app list that changed nothing. */
 enum class AppsFailure { NotSaved }
 
 @Immutable
 data class AppsUiState(
-    /** Les applis de l'utilisateur ouvert, dans l'ordre de leur page. */
+    /** The open user's apps, in their page order. */
     val apps: ImmutableList<AppLink> = persistentListOf(),
-    /** Une écriture tourne : les boutons attendent. */
+    /** A write is running: the buttons wait. */
     val isWorking: Boolean = false,
     val failure: AppsFailure? = null,
 )
 
 /**
- * Les applis de l'utilisateur ouvert : la page de l'enfant (disponibilité, session en cours, lancement)
- * et leur réglage par l'adulte (derrière le contrôle).
+ * The open user's apps: the child's page (availability, running session, launch) and their setup by
+ * the adult (behind the gate).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -64,31 +64,32 @@ class AppsViewModel @Inject constructor(
 
     val canDrawOverlays: Boolean get() = installedApps.canDrawOverlays()
 
-    /** Papotons a repris : le temps est fini, quel que soit le chemin du retour ; ce qu'Android permet se relit. */
+    /** Papotons resumed: the time is over, whatever the way back, and what Android allows is read again. */
     fun onResume() {
         session.stop()
         viewModelScope.launch { installedApps.refresh() }
     }
 
-    /** L'intent qui ouvre [app] maintenant ; `null` si elle ne peut pas s'ouvrir, ou si une autre est en cours. */
+    /** The intent that opens [app] now; `null` if it cannot open or another one is running. */
     fun launchIntent(app: AppLink): Intent? {
         val availability = installedApps.availability(app)
-        // Ni le nom de l'appli ni son paquet au journal : ce sont les choix de l'utilisateur.
+        // Neither the app's name nor its package in the log: they are the user's choices.
         if (availability != AppAvailability.Available) Log.i(TAG, "App unavailable: $availability")
+        if (session.isRunning) Log.i(TAG, "App session already running")
         if (!canLaunchApp(availability, session.isRunning)) return null
         return installedApps.launchIntent(app.packageName).also { if (it == null) Log.w(TAG, "App no longer installed") }
     }
 
     suspend fun launchableApps() = installedApps.launchable()
 
-    /** À l'ouverture des Réglages : un ancien échec ne s'affiche plus. */
+    /** When the Settings open: an old failure is no longer shown. */
     fun onShown() {
         work.clearFailure()
     }
 
     fun onAdd(packageName: String) = write { profileId -> repository.addApp(profileId, AppLink(packageName, DEFAULT_APP_MINUTES)) }
 
-    /** Rechoisir le temps enregistré ne fait rien : pas de « non sauvegardé » pour rien. */
+    /** Choosing the saved time again does nothing: no "not saved" for nothing. */
     fun onMinutesChosen(app: AppLink, minutes: Int) {
         if (app.minutes == minutes) return
         write { profileId -> repository.setAppMinutes(profileId, app.copy(minutes = minutes)) }
@@ -96,7 +97,7 @@ class AppsViewModel @Inject constructor(
 
     fun onRemove(packageName: String) = write { profileId -> repository.removeApp(profileId, packageName) }
 
-    /** Chez l'utilisateur ouvert au moment de l'appui ; aucun encore lu : un échec affiché. */
+    /** For the user open at the tap; none read yet shows a failure. */
     private fun write(action: suspend (profileId: Long) -> Unit) {
         val profileId = repository.openProfileId.value
         work.run(AppsFailure.NotSaved, profileId) { action(checkNotNull(profileId) { "No open profile" }) }
