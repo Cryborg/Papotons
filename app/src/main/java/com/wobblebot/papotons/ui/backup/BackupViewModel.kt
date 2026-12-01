@@ -140,7 +140,7 @@ class BackupViewModel @Inject constructor(
      */
     fun onSaveDocument(document: Uri?): Boolean {
         // Aucune demande dans ce processus : il est mort pendant le créateur de document, que l'adulte
-        // a ouvert derrière le contrôle parental. Écrire une sauvegarde ne détruit rien : on l'écrit.
+        // a ouvert en mode accompagnant. Écrire une sauvegarde ne détruit rien : on l'écrit.
         val isInTime = takeRequestInTime() ?: true
         // Trop tard, même annulé : l'adulte est parti, l'édition se termine.
         if (!isInTime) {

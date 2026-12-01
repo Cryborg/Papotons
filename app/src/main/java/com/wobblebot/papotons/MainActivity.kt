@@ -1,6 +1,7 @@
 package com.wobblebot.papotons
 
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -109,6 +110,7 @@ class MainActivity : ComponentActivity() {
                         inAppUpdateManager,
                         onStartUpdate = { inAppUpdateManager.startUpdate(updateResultLauncher) },
                         onPrintBoard = { board -> boardPrinter.print(this, board) },
+                        onWriteSharedBoard = boardPrinter::writeSharedPdf,
                     )
                 }
             }
@@ -135,7 +137,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: () -> Unit, onPrintBoard: (DisplayedBoard) -> Boolean) {
+private fun PapotonsApp(
+    inAppUpdateManager: InAppUpdateManager,
+    onStartUpdate: () -> Unit,
+    onPrintBoard: (DisplayedBoard) -> Boolean,
+    onWriteSharedBoard: suspend (DisplayedBoard) -> Uri,
+) {
     // rememberSaveable : une rotation ou un changement de langue ne rejoue pas le carton du studio.
     var isSplashFinished by rememberSaveable { mutableStateOf(false) }
     // La mise à jour ne se montre que dans les Réglages, jamais devant la grille de l'enfant.
@@ -153,6 +160,7 @@ private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: (
                 onStartUpdate = onStartUpdate,
                 onInstallUpdate = inAppUpdateManager::completeUpdate,
                 onPrintBoard = onPrintBoard,
+                onWriteSharedBoard = onWriteSharedBoard,
             )
         }
         // Dernier enfant de la Box : dessiné au-dessus, il reçoit les taps en premier.

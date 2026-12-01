@@ -7,25 +7,25 @@ import org.junit.Test
 class ExitLockTest {
     @Test
     fun `a locked profile goes through the adult gate`() {
-        assertTrue(needsGateToLeave(isExitLocked = true, isEditing = false))
+        assertTrue(needsGateToLeave(isExitLocked = true, isCaregiverMode = false))
     }
 
     @Test
     fun `an unlocked profile leaves directly`() {
-        assertFalse(needsGateToLeave(isExitLocked = false, isEditing = false))
+        assertFalse(needsGateToLeave(isExitLocked = false, isCaregiverMode = false))
     }
 
     /** Prénom pas encore lu : jamais de sortie libre par défaut. */
     @Test
     fun `an unknown profile goes through the adult gate`() {
-        assertTrue(needsGateToLeave(isExitLocked = null, isEditing = false))
+        assertTrue(needsGateToLeave(isExitLocked = null, isCaregiverMode = false))
     }
 
-    /** En édition, l'adulte est déjà passé par le contrôle, comme pour la roue. */
+    /** En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour la roue. */
     @Test
-    fun `while editing, even a locked profile leaves directly`() {
-        assertFalse(needsGateToLeave(isExitLocked = true, isEditing = true))
-        assertFalse(needsGateToLeave(isExitLocked = null, isEditing = true))
+    fun `in caregiver mode, even a locked profile leaves directly`() {
+        assertFalse(needsGateToLeave(isExitLocked = true, isCaregiverMode = true))
+        assertFalse(needsGateToLeave(isExitLocked = null, isCaregiverMode = true))
     }
 
     @Test

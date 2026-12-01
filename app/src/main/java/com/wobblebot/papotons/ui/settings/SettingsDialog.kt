@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +50,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.PreferencesReset
+import com.wobblebot.papotons.ui.board.CaregiverSession
+import com.wobblebot.papotons.ui.board.singleLine
+import com.wobblebot.papotons.ui.theme.CaregiverModeBackground
+import com.wobblebot.papotons.ui.theme.CaregiverModeContent
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
@@ -78,6 +83,9 @@ private val PROFILE_CARD_BUTTON_BESIDE_MIN_WIDTH = 300.dp
 /** Ce qu'il faut aux Réglages en plus de la page ouverte. */
 @Immutable
 data class SettingsContent(
+    /** Le nom de la grille affichée derrière les Réglages, `null` tant qu'elle n'est pas chargée. */
+    val boardName: String? = null,
+    val caregiverSession: CaregiverSession? = null,
     /** Les écrans de l'utilisateur ouvert, dans l'ordre des onglets ; vide tant qu'aucune grille n'est affichée. */
     val screens: ImmutableList<Screen>,
     val screensState: ScreensUiState,
@@ -116,6 +124,9 @@ fun SettingsDialog(
     onInstallUpdate: () -> Unit,
     onAcknowledgePreferencesReset: (PreferencesReset) -> Unit,
     onClose: () -> Unit,
+    onShare: () -> Unit,
+    onPrint: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     var isAboutOpen by remember { mutableStateOf(false) }
     var isUpdateConfirmOpen by remember { mutableStateOf(false) }
@@ -157,6 +168,9 @@ fun SettingsDialog(
                                 content = content,
                                 onPageChosen = onPageChosen,
                                 onEditBoards = onEditBoards,
+                                onShare = onShare,
+                                onPrint = onPrint,
+                                onSignOut = onSignOut,
                                 onExitLockChanged = profileActions.onExitLockChanged,
                                 onBackup = onBackup,
                                 onStartUpdate = onStartUpdate,
@@ -235,6 +249,9 @@ private fun ColumnScope.SettingsHome(
     content: SettingsContent,
     onPageChosen: (SettingsPage) -> Unit,
     onEditBoards: () -> Unit,
+    onShare: () -> Unit,
+    onPrint: () -> Unit,
+    onSignOut: () -> Unit,
     onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
     onBackup: () -> Unit,
     onStartUpdate: () -> Unit,
@@ -243,9 +260,17 @@ private fun ColumnScope.SettingsHome(
     onAcknowledgePreferencesReset: (PreferencesReset) -> Unit,
 ) {
     PreferencesResetCard(content.preferencesReset, onAcknowledgePreferencesReset)
+    content.caregiverSession?.let { session -> CaregiverModeCard(caregiverModeOpener(session, content.caregivers.caregivers), onSignOut) }
     val openProfile = content.profiles.openProfile()
     val openName = openProfile?.name
     if (openName != null) OpenProfileCard(openName, onChange = { onPageChosen(SettingsPage.Profiles) })
+    if (content.boardName != null) {
+        SettingsSection(stringResource(R.string.settings_section_this_board, singleLine(content.boardName))) {
+            SettingsRow(R.drawable.ic_share, gridBadgeColors(), stringResource(R.string.share_open), stringResource(R.string.share_description), onShare)
+            SettingsDivider()
+            SettingsRow(R.drawable.ic_print, gridBadgeColors(), stringResource(R.string.print_open), stringResource(R.string.print_description), onPrint)
+        }
+    }
     SettingsSection(if (openName != null) stringResource(R.string.settings_section_grids_of, openName) else stringResource(R.string.settings_section_grids)) {
         SettingsRow(R.drawable.ic_edit, gridBadgeColors(), stringResource(R.string.edit_open), stringResource(R.string.settings_edit_description), onEditBoards)
         SettingsDivider()
@@ -398,6 +423,47 @@ private fun OpenProfileCard(name: String, onChange: () -> Unit) {
     }
 }
 
+/**
+ * Qui a ouvert le mode : « Ouvert par Marie », « Ouvert par le calcul », ou rien pour un accompagnant
+ * supprimé depuis (la séance continue) ou une liste pas encore lue.
+ */
+@Composable
+private fun caregiverModeOpener(session: CaregiverSession, caregivers: List<Caregiver>?): String? {
+    val caregiverId = session.caregiverId ?: return stringResource(R.string.settings_caregiver_mode_by_calculation)
+    val name = caregivers?.firstOrNull { it.id == caregiverId }?.name ?: return null
+    return stringResource(R.string.settings_caregiver_mode_by, name)
+}
+
+/**
+ * En tête de l'accueil, aux couleurs de la barre du bas : le mode est ouvert, et la porte pour le
+ * quitter, toujours atteignable même quand le prénom de la barre est coupé.
+ */
+@Composable
+private fun CaregiverModeCard(opener: String?, onSignOut: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = CaregiverModeBackground, contentColor = CaregiverModeContent),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(PROFILE_CARD_PADDING)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Icon(painterResource(R.drawable.ic_key), contentDescription = null)
+                Spacer(modifier = Modifier.width(PROFILE_CARD_SPACING))
+                Column {
+                    Text(stringResource(R.string.caregiver_mode_on), style = MaterialTheme.typography.titleMedium)
+                    if (opener != null) Text(opener, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onSignOut) {
+                    Icon(painterResource(R.drawable.ic_logout), contentDescription = null, tint = CaregiverModeContent)
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.caregiver_mode_sign_out), color = CaregiverModeContent)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChangeProfileButton(colors: BadgeColors, onChange: () -> Unit) {
     val changeDescription = stringResource(R.string.settings_change_profile_description)
@@ -423,6 +489,8 @@ private fun SettingsDialogPreview() {
     SettingsDialog(
         page = SettingsPage.Home,
         content = SettingsContent(
+            boardName = "Accueil",
+            caregiverSession = CaregiverSession(caregiverId = 1),
             screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS)),
             screensState = ScreensUiState(),
             newScreenSize = BoardSize.STANDARD,
@@ -445,5 +513,8 @@ private fun SettingsDialogPreview() {
         onInstallUpdate = {},
         onAcknowledgePreferencesReset = {},
         onClose = {},
+        onShare = {},
+        onPrint = {},
+        onSignOut = {},
     )
 }

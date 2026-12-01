@@ -94,8 +94,8 @@ private val NEW_CELL_KIND_LABELS = persistentListOf(
 /**
  * L'éditeur d'une case, en plein écran. Le brouillon survit à la rotation (`rememberSaveable`), rangé
  * sous l'ouverture (`state.openingId`) : après la mort du processus, il n'est jamais repris par
- * l'éditeur d'une autre case. Son ouverture, elle, vient du ViewModel (jamais restaurée sans
- * contrôle parental).
+ * l'éditeur d'une autre case. Son ouverture, elle, vient du ViewModel (jamais restaurée hors du
+ * mode accompagnant).
  */
 @Composable
 fun CellEditorDialog(

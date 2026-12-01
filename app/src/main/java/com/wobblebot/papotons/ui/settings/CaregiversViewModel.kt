@@ -30,7 +30,7 @@ data class CaregiversUiState(
     val failure: CaregiverFailure? = null,
 )
 
-/** Les accompagnants : le contrôle qui ouvre les Réglages, et leur section dans les Réglages. */
+/** Les accompagnants : le contrôle qui ouvre le mode accompagnant, et leur section dans les Réglages. */
 @HiltViewModel
 class CaregiversViewModel @Inject constructor(private val repository: CaregiverRepository) : ViewModel() {
     private val work = SettingsWork<CaregiverFailure>(viewModelScope, TAG)

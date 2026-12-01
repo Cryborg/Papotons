@@ -39,7 +39,7 @@ internal const val PHOTO_REQUEST_TIMEOUT_MS = 2 * 60 * 1000L
 /**
  * L'édition d'une case pour [BoardViewModel], dans sa portée [scope] : l'éditeur, sa photo, la
  * recherche de picto et l'écriture. [openRootBoardId] lit le bas de la pile ouverte ; [folderSize] la
- * taille des dossiers de l'écran affiché ; [onPhotoTooLate] termine l'édition quand une photo revient
+ * taille des dossiers de l'écran affiché ; [onPhotoTooLate] termine le mode accompagnant quand une photo revient
  * trop tard.
  */
 internal class CellEditing(
@@ -98,13 +98,13 @@ internal class CellEditing(
     /**
      * Papotons revient au premier plan. Attendu au retour plutôt qu'au résultat : la page d'Android
      * peut s'ouvrir dans sa propre tâche et rendre un résultat avant même que Papotons ne passe par
-     * `ON_STOP`. Revenu trop tard, comme une photo : l'édition se termine.
+     * `ON_STOP`. Revenu trop tard, comme une photo : le mode accompagnant se termine.
      */
     fun onReturnToForeground() {
         val requestedAt = overlayPermissionRequestedAtMs ?: return
         overlayPermissionRequestedAtMs = null
         if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Came back too late from the overlay permission page, edit mode ended")
+            Log.i(TAG, "Came back too late from the overlay permission page, caregiver mode ended")
             onPhotoTooLate()
         }
     }
@@ -211,7 +211,7 @@ internal class CellEditing(
         }
         photoRequestedAtMs = null
         if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Photo came back too late, edit mode ended")
+            Log.i(TAG, "Photo came back too late, caregiver mode ended")
             photos.discardCameraCapture()
             onPhotoTooLate()
             return

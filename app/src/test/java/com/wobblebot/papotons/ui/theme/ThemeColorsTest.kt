@@ -93,4 +93,13 @@ class ThemeColorsTest {
         }
         assertContrast("light cell border on the dark page", scheme.outline, dark.background, MIN_BORDER_CONTRAST)
     }
+
+    /** The amber bar takes the light scheme in both themes (BoardAdultBar): its tabs are checked on it. */
+    @Test
+    fun `the caregiver mode bar stays readable and its tabs stay visible`() {
+        assertContrast("content", CaregiverModeContent, CaregiverModeBackground, MIN_TEXT_CONTRAST)
+        for (edge in listOf(scheme.outline, scheme.primary)) {
+            assertContrast("$edge", edge, CaregiverModeBackground, MIN_BORDER_CONTRAST)
+        }
+    }
 }

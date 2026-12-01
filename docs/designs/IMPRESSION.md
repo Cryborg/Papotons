@@ -4,6 +4,8 @@ Demande de Franck (pas d'entrée au backlog). Un TLA (tableau de langage assist�
 
 ## Contrat et fichiers touchés
 
+Révisé par TODO-66 : « Imprimer » est une ligne de la section « Cette grille » des Réglages, en mode accompagnant, à côté de « Partager » ; plus de bouton dans la barre.
+
 En édition (donc derrière le contrôle des adultes), un bouton « Imprimer » de la barre des adultes, devant le prénom, ouvre le dialogue d'impression d'Android pour la grille affichée (écran ou dossier). L'adulte choisit une imprimante ou « Enregistrer en PDF ». Une page :
 
 - en titre, le nom de la grille ;

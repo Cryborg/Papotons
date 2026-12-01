@@ -1,9 +1,11 @@
 package com.wobblebot.papotons.ui.board
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -30,10 +32,13 @@ import kotlin.math.abs
 
 private val TABLET_WIDTH = 1280.dp
 private val PHONE_WIDTH = 360.dp
+private val NARROWEST_WIDTH = 320.dp
+private val MIN_TARGET = 48.dp
 private val BAR_TEST_HEIGHT = 48.dp
 private const val LARGE_FONT_SCALE = 2f
 private const val TOLERANCE_DP = 2f
 private const val SHORT_NAME = "Léo"
+private const val TINY_NAME = "Al"
 private const val LONG_NAME = "Marie-Charlotte-Eugénie de la Fontaine"
 private const val FIRST_SCREEN_NAME = "Accueil"
 private val SCREENS = persistentListOf(Screen(1, FIRST_SCREEN_NAME, BoardSize.STANDARD), Screen(2, "Maison", BoardSize.STANDARD))
@@ -46,7 +51,17 @@ class BoardAdultBarTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun setBar(profileName: String, path: ImmutableList<String>, width: Dp, fontScale: Float = 1f) {
+    /** Read by the bar: a test can change the path after [setBar]. */
+    private val shownPath = mutableStateOf<ImmutableList<String>>(persistentListOf())
+
+    private fun setBar(
+        profileName: String,
+        path: ImmutableList<String>,
+        width: Dp,
+        fontScale: Float = 1f,
+        isCaregiverMode: Boolean = false,
+    ) {
+        shownPath.value = path
         composeRule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(width, BAR_TEST_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
@@ -54,11 +69,12 @@ class BoardAdultBarTest {
                 PapotonsTheme {
                     BoardAdultBar(
                         profileName = profileName,
-                        boardPath = path,
+                        isCaregiverMode = isCaregiverMode,
+                        onProfileClick = {},
+                        boardPath = shownPath.value,
                         isLeaveGated = false,
                         onLeaveClick = {},
                         onSettingsClick = {},
-                        onPrintClick = null,
                         screens = SCREENS,
                         selectedScreenId = SCREENS.first().id,
                         onScreenChosen = {},
@@ -115,6 +131,23 @@ class BoardAdultBarTest {
         assertTrue("name is $nameWidth wide, cap $cap", abs(nameWidth.value - cap.value) <= TOLERANCE_DP)
     }
 
+    /** Tabs filling their room, at the narrowest display zoom: the name still keeps a whole target. */
+    @Test
+    fun theNameKeepsAWholeTargetBesideFullTabs() {
+        setBar(LONG_NAME, LONG_PATH, NARROWEST_WIDTH, LARGE_FONT_SCALE)
+
+        val nameWidth = nameBounds(LONG_NAME).width
+        assertTrue("name is $nameWidth wide", nameWidth.value >= MIN_TARGET.value - TOLERANCE_DP)
+    }
+
+    @Test
+    fun aShortNameStillMakesAWholeTarget() {
+        setBar(TINY_NAME, persistentListOf(), TABLET_WIDTH)
+
+        val nameWidth = nameBounds(TINY_NAME).width
+        assertTrue("name is $nameWidth wide", nameWidth.value >= MIN_TARGET.value - TOLERANCE_DP)
+    }
+
     @Test
     fun noPathIsShownBeforeTheBoardIsRead() {
         setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH)
@@ -129,5 +162,20 @@ class BoardAdultBarTest {
 
         val keyboard = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).getBoundsInRoot()
         assertTrue("keyboard is ${keyboard.width} wide", keyboard.width.value >= CHILD_BUTTON_MIN_WIDTH.value - TOLERANCE_DP)
+    }
+
+    /** The path is measured after the name: on a phone it never eats the room of the name's button. */
+    @Test
+    fun onAPhoneInCaregiverModeThePathLeavesTheNameButtonWhole() {
+        setBar(LONG_NAME, persistentListOf(), PHONE_WIDTH, isCaregiverMode = true)
+        val widthWithoutPath = nameBounds(LONG_NAME).width
+
+        shownPath.value = LONG_PATH
+        composeRule.waitForIdle()
+
+        val name = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, LONG_NAME))
+        name.assertHasClickAction()
+        val width = name.getBoundsInRoot().width
+        assertTrue("name is $width wide, $widthWithoutPath without the path", abs(width.value - widthWithoutPath.value) <= TOLERANCE_DP)
     }
 }

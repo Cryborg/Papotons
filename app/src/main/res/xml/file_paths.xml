@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Seul le fichier de prise de vue est exposé, à l'appli photo du système. -->
+<!-- Exposés seulement par une permission de lecture ou d'écriture accordée à une appli précise :
+     le fichier de prise de vue (appli photo du système) et les grilles partagées en PDF. -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

@@ -41,6 +41,7 @@ Toutes les tâches d'une gate dans UN seul appel Gradle (un tour de file et une 
 - R9 du scan mécanique sur `data/photo/CellPhotos.kt` : ensembles concurrents d'un singleton (photos absentes déjà signalées, photos illisibles), jamais un état Compose.
 - R12 du scan mécanique sur `data/pictogram/ArasaacClient.kt` : le `launch` est le gardien qui ferme la connexion à l'annulation, enfant structuré du `withContext` qui l'attend.
 - R10 du scan mécanique sur `ui/edit/ParentalGateDialog.kt` et `ui/edit/CaregiverGateDialog.kt` : le toast « Réponse incorrecte » (ou « Code incorrect ») est voulu, TalkBack le lit et il survit à la fermeture du contrôle (une snackbar disparaîtrait avec lui).
+- R10 du scan mécanique sur `ui/board/BoardSharing.kt` et `ui/board/BoardScreen.kt` (échec du changement d'enfant) : le partage raté, sans appli de partage, ou le changement d'enfant raté depuis la liste des personnes se disent par un toast, lu par TalkBack, qui passe au-dessus des Réglages ou de la grille (aucune snackbar n'y est posée).
 
 ## Plan
 
