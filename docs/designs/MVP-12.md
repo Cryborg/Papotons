@@ -102,7 +102,7 @@ Réglages > À propos affiche la version du vocabulaire et, s'il y en a, le nomb
 - **Pictos** : `select --board <grille>` par lot, une planche contact par grille. Un sous-agent qui voit les images relit d'abord chaque planche et signale les pictos douteux (doublon, sens détourné, symbole religieux, adulte à la place d'un enfant) ; tu tranches sur la liste signalée.
 - **`CoreVocabulary.kt`** : une fonction générée par grille. Mesuré : `build()` compilé pèse 5 595 octets pour 182 cases, environ 30 octets par case ; le lot 1 tiendrait encore sous 64 Ko, le lot 2 non.
 - **Coût au lancement** : `ensureHomeBoard` construit tout le vocabulaire à chaque lancement (plus de 2 000 `getString` après le lot 2) : à mesurer, et à ne construire que pour la graine et la mise à niveau si c'est sensible.
-- **Verbes** : chaque nouveau verbe entre dans `tools/grammaire/verbs.txt`, puis la table se régénère. `ConjugationTableTest` fige aussi une liste de formes du vocabulaire de base : la mettre à jour ; « faut » demande G6a (`GRAMMAIRE.md`) ; « c'est » est une locution sans page des formes, exclue nommément.
+- **Verbes** : chaque nouveau verbe entre dans `tools/grammar/verbs.txt`, puis la table se régénère. `ConjugationTableTest` fige aussi une liste de formes du vocabulaire de base : la mettre à jour ; « faut » demande G6a (`GRAMMAIRE.md`) ; « c'est » est une locution sans page des formes, exclue nommément.
 - **Poids** : 9,4 Ko par picto en PNG, donc environ 9 Mo de plus pour 1 000 pictos. Le WebP sans perte gagne 34 % (mesuré sur les 106 pictos actuels) : gardé en réserve, pas fait au lot 1.
 
 ## 10. Découpage et ordre

@@ -7,7 +7,7 @@ import java.util.Locale
 
 /**
  * Les temps de la page des formes, dans l'ordre de ses colonnes et de `assets/conjugations.tsv`
- * (généré par `tools/grammaire/generate_conjugations.py`) : changer cet ordre décale toute la table.
+ * (généré par `tools/grammar/generate_conjugations.py`) : changer cet ordre décale toute la table.
  */
 enum class Tense { PAST_COMPOUND, IMPERFECT, PRESENT, NEAR_FUTURE, FUTURE }
 

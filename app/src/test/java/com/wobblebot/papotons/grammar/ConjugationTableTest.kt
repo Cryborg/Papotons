@@ -139,7 +139,7 @@ class ConjugationTableTest {
     @Test
     fun `the table follows the order of verbs txt`() {
         // L'ordre décide d'une forme partagée (« suis ») : une liste modifiée sans régénérer la table rougit ici.
-        val listed = File("../tools/grammaire/verbs.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val listed = File("../tools/grammar/verbs.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val generated = File("src/main/assets/conjugations.tsv").readLines().filter { it.isNotEmpty() }.map { it.substringBefore('\t') }
 
         assertEquals(listed, generated)
