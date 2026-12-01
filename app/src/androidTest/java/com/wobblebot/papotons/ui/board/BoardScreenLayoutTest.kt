@@ -131,6 +131,9 @@ private const val MIN_WIDE_PICTOGRAM_SHARE = 0.75f
 // Assez long pour rapetisser dans une case de téléphone couché, même sans marque.
 private const val LONG_LABEL = "Nourriture"
 private const val LINE_HEIGHT_TOLERANCE_PX = 0.5f
+// A touch target grows its button by half the missing size, in floats, while the layout centres the button on
+// whole pixels: the two edges can be half a pixel apart, which float error puts just past 0.5.
+private const val TOUCH_TARGET_ROUNDING_PX = 1f
 
 private val isScreenTabRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 private val isAdultMenu = SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
@@ -506,17 +509,25 @@ class BoardScreenLayoutTest {
         assertEquals(original, cellBounds("Manger"))
     }
 
-    /** Centrés sur la barre quand ils tiennent, même quand un long prénom occupe la gauche. */
+    /**
+     * Centrés sur la barre quand ils tiennent, même quand un long prénom occupe la gauche. Sur une tablette :
+     * sur un téléphone de 411 dp, deux onglets ne tiennent pas centrés et partent de la réserve gauche.
+     */
     @Test
     fun theScreensAreCenteredOnTheBottomBar() {
         val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
         val twoScreens = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
-        composeRule.setContent { PapotonsTheme { BoardScreen(state = twoScreens, actions = noActions, profileName = "Marie-Charlotte Dupont-Lefèvre") } }
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(LANDSCAPE_TABLET_SIZE)) {
+                PapotonsTheme { BoardScreen(state = twoScreens, actions = noActions, profileName = "Marie-Charlotte Dupont-Lefèvre") }
+            }
+        }
 
         val rowBounds = composeRule.onNode(isScreenTabRow).getBoundsInRoot()
-        val rootBounds = composeRule.onRoot().getBoundsInRoot()
+        // The simulated window starts at the root's left edge and overflows the device on the right.
+        val windowCenter = composeRule.onRoot().getBoundsInRoot().left + LANDSCAPE_TABLET_SIZE.width / 2
 
-        assertEquals(((rootBounds.left + rootBounds.right) / 2).value, ((rowBounds.left + rowBounds.right) / 2).value, CENTER_TOLERANCE_DP)
+        assertEquals(windowCenter.value, ((rowBounds.left + rowBounds.right) / 2).value, CENTER_TOLERANCE_DP)
     }
 
     /** On a phone the row starts at the left reserve, which counts the Keyboard even while editing hides it. */
@@ -1004,11 +1015,18 @@ class BoardScreenLayoutTest {
         assertEquals(0, settingsClicks)
     }
 
-    /** The menu rests on the bar, its right edge on More's, two target spacings above More, and is read after the bar. */
+    /**
+     * The menu rests on the bar, its right edge on More's, two target spacings above More, and is read after
+     * the bar. More is its 48 dp touch target, the box the bar places, not the 40 dp button drawn inside,
+     * which is all its semantics bounds cover.
+     */
     @Test
     fun theAdultMenuOpensAboveMore() {
         composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState, actions = noActions) } }
-        val more = moreButton().getBoundsInRoot()
+        val (more, roundingTolerance) = with(composeRule.density) {
+            val touchTarget = moreButton().fetchSemanticsNode().touchBoundsInRoot
+            DpRect(touchTarget.left.toDp(), touchTarget.top.toDp(), touchTarget.right.toDp(), touchTarget.bottom.toDp()) to TOUCH_TARGET_ROUNDING_PX.toDp().value
+        }
 
         moreButton().performClick()
         val settings = composeRule.onNodeWithText(context.getString(R.string.settings_open)).getBoundsInRoot()
@@ -1016,7 +1034,7 @@ class BoardScreenLayoutTest {
 
         assertTrue("settings bottom ${settings.bottom}, leave top ${leave.top}", settings.bottom <= leave.top)
         assertTrue("leave bottom ${leave.bottom}, More top ${more.top}", (more.top - leave.bottom).value >= (TARGET_SPACING * 2).value - WIDTH_TOLERANCE_DP)
-        assertEquals(more.right.value, leave.right.value, WIDTH_TOLERANCE_DP)
+        assertEquals(more.right.value, leave.right.value, roundingTolerance)
         composeRule.onNode(isAdultMenu).assert(SemanticsMatcher.expectValue(SemanticsProperties.IsTraversalGroup, true))
         composeRule.onNode(isAdultMenu).assert(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 1f))
     }
