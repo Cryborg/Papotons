@@ -2,7 +2,7 @@ package com.wobblebot.papotons.data
 
 /**
  * Plus que le plus grand écran (accueil 7 × 8 et la phrase) : les images d'un même écran ne se
- * chassent pas entre elles. Vaut pour les photos des cases et pour les pictos téléchargés.
+ * chassent pas entre elles. Vaut pour les photos des cases, les pictos téléchargés et les icônes des applis.
  */
 internal const val MAX_DECODED_IMAGES = 96
 
