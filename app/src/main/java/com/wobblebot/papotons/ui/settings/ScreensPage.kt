@@ -58,11 +58,8 @@ private const val MOVE_DOWN = 1
 @Composable
 fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreenSize: BoardSize, actions: ScreenActions) {
     var editedScreenId by remember { mutableLongStateOf(NO_SCREEN_EDITED) }
-    // L'ordre d'avant un « Monter » : les flèches attendent l'ordre relu, pas seulement la fin de l'écriture.
-    // Sinon un double appui tomberait sur la ligne voisine, déjà montée sous le doigt, et défairait le premier.
-    // Un échec n'a rien écrit : les flèches reviennent pour réessayer, même après deux échecs de suite.
     var orderBeforeMove by remember { mutableStateOf<ImmutableList<Screen>?>(null) }
-    val canMove = !state.isWorking && (state.failure != null || orderBeforeMove != screens)
+    val canMove = canMoveScreens(state.isWorking, state.failure, orderBeforeMove, screens)
     PageExplanation(stringResource(R.string.settings_screens_explanation))
     SettingsCard {
         screens.forEachIndexed { index, screen ->
@@ -119,6 +116,15 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
         }
     }
 }
+
+/**
+ * Les flèches attendent l'ordre relu ([screens] différent de [orderBeforeMove], l'ordre d'avant le dernier
+ * déplacement), pas seulement la fin de l'écriture : sinon un double appui tomberait sur la ligne voisine,
+ * déjà montée sous le doigt, et défairait le premier. Un échec n'a rien écrit : les flèches reviennent pour
+ * réessayer, même après deux échecs de suite.
+ */
+internal fun canMoveScreens(isWorking: Boolean, failure: ScreenFailure?, orderBeforeMove: List<Screen>?, screens: List<Screen>): Boolean =
+    !isWorking && (failure != null || orderBeforeMove != screens)
 
 /**
  * Le nom et la taille, puis trois boutons : monter, descendre, modifier. Aux bouts, la flèche reste, grisée :
