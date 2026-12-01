@@ -1296,6 +1296,17 @@ class BoardViewModelTest {
         assertEquals(CaregiverSession(caregiverId = null), viewModel.state().caregiverSession)
     }
 
+    /** Decisions taken after the screen is left (share sheet, gate) read the source, not the screen state. */
+    @Test
+    fun `the mode is read from its source`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+        assertTrue(viewModel.isCaregiverModeNow)
+        viewModel.onCaregiverSignedOut()
+        assertFalse(viewModel.isCaregiverModeNow)
+    }
+
     @Test
     fun `signing out ends the edit and closes the settings`() = runTest(dispatcher) {
         val viewModel = startViewModel()
@@ -1980,6 +1991,7 @@ class BoardViewModelTest {
         viewModel.onResumed()
         assertFalse(viewModel.isOtherAppOpen)
         assertTrue(viewModel.state().isEditing)
+        assertTrue(viewModel.state().isCaregiverMode)
 
         viewModel.onOtherAppOpened()
         nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1

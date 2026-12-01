@@ -5,25 +5,25 @@ import androidx.compose.runtime.saveable.Saver
 private const val SIGN_IN_PREFIX = "SignIn:"
 private const val SWITCH_PROFILE_PREFIX = "SwitchProfile:"
 
-/** Ce qu'ouvre le contrôle des adultes (code d'un accompagnant, ou calcul) quand il est passé. */
+/** What the adults' gate (a caregiver's code, or the calculation) opens once passed. */
 internal sealed interface GatedAction {
     data object OpenSettings : GatedAction
     data object AcknowledgeLostBoards : GatedAction
     data object RestoreBackup : GatedAction
 
-    /** Bureau protégé : quitte Papotons sans ouvrir le mode accompagnant. */
+    /** Protected Home button: leaves Papotons without opening the caregiver mode. */
     data object LeaveApp : GatedAction
 
-    /** Un accompagnant touché dans la liste des personnes ; `null` : le calcul, sans accompagnant. */
+    /** A caregiver touched in the people list; `null`: the calculation, with no caregiver. */
     data class SignIn(val caregiverId: Long?) : GatedAction
 
-    /** Un autre enfant touché en mode utilisateur : le mode s'ouvre, puis ses grilles. */
+    /** Another child touched in user mode: the mode opens, then their boards. */
     data class SwitchProfile(val profileId: Long) : GatedAction
 }
 
 private val SIMPLE_GATED_ACTIONS = listOf(GatedAction.OpenSettings, GatedAction.AcknowledgeLostBoards, GatedAction.RestoreBackup, GatedAction.LeaveApp)
 
-/** Sauvé (rotation, mort du processus) : le restaurer ne fait que redemander le code ou la réponse. */
+/** Saved (rotation, process death): restoring it only asks for the code or the answer again. */
 internal val GatedActionSaver = Saver<GatedAction?, String>(
     save = { action ->
         when (action) {

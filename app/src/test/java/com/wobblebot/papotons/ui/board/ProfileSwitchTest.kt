@@ -105,7 +105,7 @@ class ProfileSwitchTest {
         assertTrue(viewModel.state().message.isEmpty())
         assertNull(viewModel.state().editor)
         // L'adulte qui a changé d'enfant reste en mode accompagnant.
-        assertTrue(viewModel.state().isCaregiverMode)
+        assertEquals(CaregiverSession(SIGNED_IN_CAREGIVER_ID), viewModel.state().caregiverSession)
         // La phrase de l'autre ne finit pas de se dire.
         assertEquals(stopsBefore + 1, speaker.stopCount)
     }

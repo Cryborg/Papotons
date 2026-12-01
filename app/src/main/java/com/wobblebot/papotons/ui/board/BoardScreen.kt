@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -81,6 +82,7 @@ import com.wobblebot.papotons.ui.settings.CaregiverActions
 import com.wobblebot.papotons.ui.settings.CaregiversUiState
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
 import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
+import com.wobblebot.papotons.ui.settings.ProfileFailure
 import com.wobblebot.papotons.ui.settings.ProfileActions
 import com.wobblebot.papotons.ui.settings.ProfilesUiState
 import com.wobblebot.papotons.ui.settings.ProfilesViewModel
@@ -146,7 +148,7 @@ fun BoardRoute(
     onInstallUpdate: () -> Unit,
     /** Opens Android's print dialog; `false` when it could not open. */
     onPrintBoard: (DisplayedBoard) -> Boolean,
-    /** Writes the board as a PDF for Android's share sheet; throws `IOException` when it cannot. */
+    /** Writes the board as a PDF for Android's share sheet; throws when it cannot. */
     onWriteSharedBoard: suspend (DisplayedBoard) -> Uri,
     backupViewModel: BackupViewModel = hiltViewModel(),
     profilesViewModel: ProfilesViewModel = hiltViewModel(),
@@ -190,6 +192,20 @@ fun BoardRoute(
     }
     // Lu à l'appui, pas capturé : les actions ne se recréent pas quand l'option change.
     val isLeaveGated by rememberUpdatedState(needsGateToLeave(isExitLocked, state.isCaregiverMode))
+    // The one place that says what each gated action does, once the gate is passed or the mode open.
+    fun perform(action: GatedAction) {
+        when (action) {
+            GatedAction.OpenSettings -> viewModel.onSettingsRequested()
+            GatedAction.AcknowledgeLostBoards -> viewModel.onAcknowledgeLostBoards()
+            GatedAction.RestoreBackup -> startEditingWithBackup(viewModel, backupViewModel)
+            GatedAction.LeaveApp -> activity?.let(::leaveToHomeScreen)
+            is GatedAction.SwitchProfile -> profilesViewModel.onSwitch(action.profileId)
+            is GatedAction.SignIn -> Unit
+        }
+    }
+    fun performOrGate(action: GatedAction) {
+        if (viewModel.isCaregiverModeNow) perform(action) else gatedAction = action
+    }
     val actions = remember(viewModel) {
         BoardActions(
             onCellClick = { cell ->
@@ -214,16 +230,14 @@ fun BoardRoute(
             },
             onMutedAlertClick = viewModel::onMutedAlertClick,
             onLostBoardsAlertClick = { isLostBoardsDialogOpen = true },
-            onSettingsClick = { if (!viewModel.onSettingsRequested()) gatedAction = GatedAction.OpenSettings },
+            onSettingsClick = { performOrGate(GatedAction.OpenSettings) },
             onEmptySlotClick = viewModel::onEmptySlotClick,
             onStopEditing = viewModel::onStopEditing,
             onBackupClick = backupViewModel::onOpen,
             onEditFolder = viewModel::onEditFolder,
             onCellLongClick = viewModel::onCellLongClick,
             onVerbFormClick = viewModel::onVerbFormClick,
-            onLeaveClick = {
-                if (isLeaveGated) gatedAction = GatedAction.LeaveApp else activity?.let(::leaveToHomeScreen)
-            },
+            onLeaveClick = { if (isLeaveGated) gatedAction = GatedAction.LeaveApp else perform(GatedAction.LeaveApp) },
             onScreenChosen = viewModel::onScreenChosen,
             onCellMoved = viewModel::onCellMoved,
             onProfileClick = { isPeopleDialogOpen = true },
@@ -245,6 +259,15 @@ fun BoardRoute(
         viewModel.onReturnToForeground()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
+    // Only the Users page of the Settings shows this failure: switched from the people list, it is elsewhere.
+    val notSwitched = stringResource(R.string.profile_not_switched)
+    LaunchedEffect(profilesState.failure) {
+        if (profilesState.failure == ProfileFailure.NotSwitched && state.settingsPage != SettingsPage.Profiles) {
+            Toast.makeText(context, notSwitched, Toast.LENGTH_LONG).show()
+            // Shown once: a rotation recreates the effect with the same failure.
+            profilesViewModel.onShown()
+        }
+    }
     // Un vrai départ (écran éteint, autre appli) termine le mode accompagnant : la tablette rendue à
     // l'enfant n'y est jamais. Une rotation, qui passe aussi par ON_STOP, le garde.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -279,7 +302,8 @@ fun BoardRoute(
     )
     val shareBoard = rememberBoardShare(
         writeSharedPdf = onWriteSharedBoard,
-        isCaregiverMode = { viewModel.uiState.value.isCaregiverMode },
+        isCaregiverMode = { viewModel.isCaregiverModeNow },
+        isOtherAppOpen = { viewModel.isOtherAppOpen },
         onOtherAppOpened = viewModel::onOtherAppOpened,
     )
     BoardSettingsDialog(
@@ -310,18 +334,8 @@ fun BoardRoute(
                 if (gatedAction != action) return@passed
                 gatedAction = null
                 // Une sortie ratée (lanceur absent) ne doit pas laisser le mode ouvert.
-                if (action == GatedAction.LeaveApp) {
-                    activity?.let(::leaveToHomeScreen)
-                    return@passed
-                }
-                viewModel.onCaregiverSignedIn(caregiverId)
-                when (action) {
-                    GatedAction.OpenSettings -> viewModel.onSettingsRequested()
-                    GatedAction.AcknowledgeLostBoards -> viewModel.onAcknowledgeLostBoards()
-                    GatedAction.RestoreBackup -> startEditingWithBackup(viewModel, backupViewModel)
-                    is GatedAction.SwitchProfile -> profilesViewModel.onSwitch(action.profileId)
-                    is GatedAction.SignIn, GatedAction.LeaveApp -> Unit
-                }
+                if (action != GatedAction.LeaveApp) viewModel.onCaregiverSignedIn(caregiverId)
+                perform(action)
             },
             onClose = { gatedAction = null },
             preselectedCaregiverId = (action as? GatedAction.SignIn)?.caregiverId,
@@ -335,7 +349,7 @@ fun BoardRoute(
             session = state.caregiverSession,
             onProfileChosen = { profileId ->
                 isPeopleDialogOpen = false
-                if (state.isCaregiverMode) profilesViewModel.onSwitch(profileId) else gatedAction = GatedAction.SwitchProfile(profileId)
+                performOrGate(GatedAction.SwitchProfile(profileId))
             },
             onCaregiverChosen = { caregiverId ->
                 isPeopleDialogOpen = false
@@ -367,11 +381,11 @@ fun BoardRoute(
             // Hors du mode accompagnant, derrière le contrôle : c'est souvent la personne elle-même qui ouvre la modale.
             onAcknowledge = {
                 isLostBoardsDialogOpen = false
-                if (state.isCaregiverMode) viewModel.onAcknowledgeLostBoards() else gatedAction = GatedAction.AcknowledgeLostBoards
+                performOrGate(GatedAction.AcknowledgeLostBoards)
             },
             onRestore = {
                 isLostBoardsDialogOpen = false
-                if (state.isCaregiverMode) startEditingWithBackup(viewModel, backupViewModel) else gatedAction = GatedAction.RestoreBackup
+                performOrGate(GatedAction.RestoreBackup)
             },
             onClose = { isLostBoardsDialogOpen = false },
         )

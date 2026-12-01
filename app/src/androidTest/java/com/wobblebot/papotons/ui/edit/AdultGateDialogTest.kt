@@ -91,6 +91,22 @@ class AdultGateDialogTest {
         composeRule.onNodeWithText(string(R.string.caregiver_gate_title)).assertDoesNotExist()
     }
 
+    /** Opened by the calculation, the mode names nobody: the route reads `null` as "no caregiver". */
+    @Test
+    fun theRightCalculationPassesWithoutACaregiver() {
+        show(emptyList())
+        val question = composeRule.onNodeWithText(" + ", substring = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text }
+        val (first, second) = checkNotNull(Regex("""(\d+) \+ (\d+)""").find(question)).destructured
+
+        composeRule.onNodeWithText(string(R.string.parental_gate_answer)).performTextInput("${first.toInt() + second.toInt()}")
+        composeRule.onNodeWithText(string(R.string.parental_gate_confirm)).performClick()
+
+        composeRule.waitUntil { passedCount == 1 }
+        assertEquals(listOf<Long?>(null), passedCaregivers)
+        assertTrue(verified.isEmpty())
+    }
+
     @Test
     fun nothingShowsWhileTheCaregiversAreUnknown() {
         show(null)

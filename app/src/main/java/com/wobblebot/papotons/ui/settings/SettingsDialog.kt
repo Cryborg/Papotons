@@ -51,6 +51,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.ui.board.CaregiverSession
+import com.wobblebot.papotons.ui.board.singleLine
 import com.wobblebot.papotons.ui.theme.CaregiverModeBackground
 import com.wobblebot.papotons.ui.theme.CaregiverModeContent
 import com.wobblebot.papotons.domain.BoardSize
@@ -264,7 +265,7 @@ private fun ColumnScope.SettingsHome(
     val openName = openProfile?.name
     if (openName != null) OpenProfileCard(openName, onChange = { onPageChosen(SettingsPage.Profiles) })
     if (content.boardName != null) {
-        SettingsSection(stringResource(R.string.settings_section_this_board, content.boardName)) {
+        SettingsSection(stringResource(R.string.settings_section_this_board, singleLine(content.boardName))) {
             SettingsRow(R.drawable.ic_share, gridBadgeColors(), stringResource(R.string.share_open), stringResource(R.string.share_description), onShare)
             SettingsDivider()
             SettingsRow(R.drawable.ic_print, gridBadgeColors(), stringResource(R.string.print_open), stringResource(R.string.print_description), onPrint)

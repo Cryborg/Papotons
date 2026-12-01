@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
+import com.wobblebot.papotons.domain.takeWhole
 import com.wobblebot.papotons.ui.board.GridGeometry
 import com.wobblebot.papotons.ui.board.GridSlot
 import com.wobblebot.papotons.ui.board.LABEL_WEIGHT
@@ -22,7 +23,7 @@ private const val CELL_PADDING = 4f
 private const val A4_SHORT_SIDE = 595
 private const val A4_LONG_SIDE = 842
 
-/** Beyond, a receiving app may cut the name; the board name is cut first, the time stays. */
+/** Beyond, a receiving app may cut the name; the document name is cut first, the time stays. */
 private const val SHARED_NAME_MAX_LENGTH = 80
 private const val PDF_EXTENSION = ".pdf"
 private val SHARED_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH'h'mm ss's'")
@@ -77,6 +78,7 @@ internal fun sharedPageSize(rowCount: Int, columnCount: Int): IntSize =
  * and the time, so that each share has its own file. Only characters every file system takes.
  */
 internal fun sharedPdfFileName(documentName: String, time: LocalDateTime): String {
-    val name = documentName.replace(FILE_NAME_FORBIDDEN, " ").trim().take(SHARED_NAME_MAX_LENGTH).trim()
+    // Counted in UTF-16 units, not code points: 80 emojis would pass the 255 bytes of a file name.
+    val name = documentName.replace(FILE_NAME_FORBIDDEN, " ").trim().takeWhole(SHARED_NAME_MAX_LENGTH).trim()
     return "$name ${SHARED_TIME_FORMAT.format(time)}$PDF_EXTENSION".trim()
 }

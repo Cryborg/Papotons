@@ -26,6 +26,12 @@ class GatedActionSaverTest {
         for (action in actions) assertEquals(action, roundTrip(action))
     }
 
+    /** A value from another version: no gate rather than a wrong one. */
+    @Test
+    fun `an unreadable value opens no gate`() {
+        for (saved in listOf("SwitchProfile:abc", "Unknown")) assertNull(GatedActionSaver.restore(saved))
+    }
+
     @Test
     fun `no gate open, nothing comes back`() {
         assertNull(roundTrip(null))

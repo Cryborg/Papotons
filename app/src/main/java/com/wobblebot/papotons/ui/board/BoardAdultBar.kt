@@ -63,6 +63,9 @@ private val NAME_ICON_SPACING = 6.dp
 /** At the normal font size, multiplied by the font scale; past it, the name is cut to leave room to the path. */
 internal val PROFILE_NAME_MAX_WIDTH = 120.dp
 
+/** The name opens the people list: however full the tabs, it keeps a whole target. */
+private val PROFILE_NAME_MIN_WIDTH = 48.dp
+
 /**
  * La barre du bas, loin des mots et des boutons de la phrase. À gauche, le prénom de l'utilisateur
  * ouvert, qui ouvre la liste des personnes (changer d'utilisateur, passer en mode accompagnant ou le
@@ -118,7 +121,10 @@ fun BoardAdultBar(
                         isCaregiverMode,
                         contentColor,
                         onProfileClick,
-                        Modifier.widthIn(max = PROFILE_NAME_MAX_WIDTH * LocalDensity.current.fontScale),
+                        Modifier.widthIn(
+                            min = if (profileName != null) PROFILE_NAME_MIN_WIDTH else 0.dp,
+                            max = PROFILE_NAME_MAX_WIDTH * LocalDensity.current.fontScale,
+                        ),
                     )
                     if (boardPath.isNotEmpty()) BoardPath(boardPath, isAfterProfileName = profileName != null, contentColor, Modifier.weight(1f, fill = false))
                 }
@@ -139,9 +145,10 @@ fun BoardAdultBar(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val buttons = buttonsMeasurable.measure(loose)
         // Centrés sur la barre entière (ses marges sont inégales) : autant de place de chaque côté,
-        // celle des boutons, de leur marge et d'un écart de cible au moins (le dernier écran ne touche
-        // jamais le bouton Bureau).
-        val sideWidth = buttons.width + buttonsEnd + TARGET_SPACING.roundToPx()
+        // la plus large des deux, plus un écart de cible (le dernier écran ne touche jamais le bouton
+        // Bureau). À gauche, le Clavier compte même absent : les onglets ne bougent pas en édition.
+        val leftMinimum = nameStart + (CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING + PROFILE_NAME_MIN_WIDTH).roundToPx()
+        val sideWidth = maxOf(buttons.width + buttonsEnd, leftMinimum) + TARGET_SPACING.roundToPx()
         val screensPlaceable = screensMeasurable.measure(loose.copy(maxWidth = (width - 2 * sideWidth).coerceAtLeast(0)))
         val screensX = (width - screensPlaceable.width) / 2
         // Le même écart de cible que les boutons : le prénom coupé ne touche pas le premier onglet.

@@ -26,6 +26,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.board.CaregiverSession
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
@@ -58,6 +59,9 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
+    private var shareCount = 0
+    private var printCount = 0
+    private var signOutCount = 0
     private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
@@ -81,6 +85,8 @@ class SettingsDialogTest {
         profiles: ProfilesUiState = ProfilesUiState(leoAndAnna, openProfileId = 1),
         isAppPinned: Boolean = false,
         voices: ImmutableList<VoiceOption> = frenchVoices,
+        boardName: String? = null,
+        caregiverSession: CaregiverSession? = null,
     ) {
         shownScreens = screens
         composeRule.setContent {
@@ -88,6 +94,8 @@ class SettingsDialogTest {
                 SettingsDialog(
                     page = page,
                     content = SettingsContent(
+                        boardName = boardName,
+                        caregiverSession = caregiverSession,
                         screens = shownScreens,
                         screensState = screensState,
                         newScreenSize = BoardSize.STANDARD,
@@ -128,9 +136,9 @@ class SettingsDialogTest {
                         preferencesReset = PreferencesReset.None
                     },
                     onClose = { closedCount++ },
-                    onShare = {},
-                    onPrint = {},
-                    onSignOut = {},
+                    onShare = { shareCount++ },
+                    onPrint = { printCount++ },
+                    onSignOut = { signOutCount++ },
                 )
             }
         }
@@ -508,5 +516,55 @@ class SettingsDialogTest {
 
         composeRule.onNodeWithText(string(R.string.screen_edit_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.screen_delete)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theShownBoardCanBeSharedAndPrinted() {
+        show(boardName = "Maison", caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_section_this_board, "Maison")).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.share_open)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.print_open)).performScrollTo().performClick()
+
+        assertEquals(1, shareCount)
+        assertEquals(1, printCount)
+    }
+
+    @Test
+    fun beforeTheBoardIsReadNeitherShareNorPrintIsOffered() {
+        show(boardName = null, caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.share_open)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.print_open)).assertDoesNotExist()
+    }
+
+    /** Ids asymétriques : la carte nomme l'accompagnant de la séance, pas le premier de la liste. */
+    @Test
+    fun theCaregiverModeCardNamesWhoOpenedItAndLeavesTheMode() {
+        val paul = Caregiver(3, "Paul", codeResetAtMs = null)
+        val marie = Caregiver(7, "Marie", codeResetAtMs = null)
+        show(caregivers = persistentListOf(paul, marie), caregiverSession = CaregiverSession(marie.id))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by, marie.name)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.caregiver_mode_sign_out)).performClick()
+
+        assertEquals(1, signOutCount)
+    }
+
+    @Test
+    fun theCaregiverModeCardSaysWhenTheCalculationOpenedIt() {
+        show(caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by_calculation)).assertExists()
+    }
+
+    @Test
+    fun aDeletedCaregiverLeavesTheCardWithoutAName() {
+        // Paul stays, Marie (7) is gone: the card must not fall back on whoever is left.
+        show(caregivers = persistentListOf(Caregiver(3, "Paul", codeResetAtMs = null)), caregiverSession = CaregiverSession(caregiverId = 7))
+
+        composeRule.onNodeWithText(context.getString(R.string.caregiver_mode_on)).assertExists()
+        composeRule.onNodeWithText("Paul", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by_calculation)).assertDoesNotExist()
     }
 }

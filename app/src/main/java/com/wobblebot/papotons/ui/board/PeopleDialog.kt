@@ -48,16 +48,16 @@ private val PERSON_ROW_MIN_HEIGHT = 56.dp
 private val PERSON_ROW_VERTICAL_PADDING = 8.dp
 
 /**
- * « Qui utilise Papotons ? », ouverte par le prénom de la barre du bas : les enfants et les accompagnants.
- * Toucher un accompagnant ouvre SON contrôle ; toucher un autre enfant le ferait passer par le contrôle
- * en mode utilisateur. L'appelant décide (selon le mode courant, relu à l'appui) ; la modale ne fait que
- * dire qui a été touché. Sans accompagnant, le calcul reste la porte du mode accompagnant.
+ * "Who uses Papotons?", opened by the name in the bottom bar: the children and the caregivers. Touching
+ * a caregiver opens THEIR gate; touching another child goes through the gate in user mode. The caller
+ * decides (from the current mode, read at the tap); the dialog only reports who was touched. With no
+ * caregiver, the calculation stays the door to the caregiver mode.
  */
 @Composable
 fun PeopleDialog(
     profiles: ImmutableList<Profile>,
     openProfileId: Long?,
-    /** `null` tant que la liste n'est pas lue : la section se cache plutôt que de dire « aucun » à tort. */
+    /** `null` until the list is read: the section hides rather than wrongly say "none". */
     caregivers: ImmutableList<Caregiver>?,
     session: CaregiverSession?,
     onProfileChosen: (Long) -> Unit,
@@ -68,10 +68,10 @@ fun PeopleDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        // Un tap à côté ne ferme jamais une modale : seuls ses boutons et le retour arrière.
+        // A tap outside never closes a dialog: only its buttons and back do.
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(stringResource(R.string.people_title)) },
-        // Défilable : à police agrandie, une famille nombreuse pousserait sinon « Fermer » hors de la fenêtre.
+        // Scrollable: with a large font, a big family would push "Close" out of the window.
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -79,7 +79,7 @@ fun PeopleDialog(
             ) {
                 Text(stringResource(if (session != null) R.string.people_caregiver_mode_explanation else R.string.people_user_mode_explanation))
                 if (session != null) {
-                    // Dans le texte, pas parmi les boutons : à police agrandie, deux longs boutons sur une ligne se rognent.
+                    // In the text, not among the buttons: with a large font, two long buttons on one line get cut.
                     OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.caregiver_mode_sign_out))
                     }
@@ -91,6 +91,7 @@ fun PeopleDialog(
                             name = profile.name,
                             badgeColors = if (isOpen) gridBadgeColors() else peopleBadgeColors(),
                             mark = if (isOpen) stringResource(R.string.profile_open) else null,
+                            actionLabel = stringResource(R.string.people_user_action),
                             onClick = if (isOpen) null else { { onProfileChosen(profile.id) } },
                         )
                     }
@@ -111,6 +112,7 @@ fun PeopleDialog(
                                 name = caregiver.name,
                                 badgeColors = if (isSignedIn) gridBadgeColors() else peopleBadgeColors(),
                                 mark = if (isSignedIn) stringResource(R.string.people_signed_in) else null,
+                                actionLabel = stringResource(R.string.people_caregiver_action),
                                 onClick = if (isSignedIn) null else { { onCaregiverChosen(caregiver.id) } },
                             )
                         }
@@ -140,12 +142,12 @@ private fun PeopleSection(title: String, content: @Composable () -> Unit) {
 }
 
 /**
- * Une personne, lue d'un bloc (prénom puis repère). Sans [onClick] (l'enfant ouvert, l'accompagnant
- * de la séance), la ligne n'est pas une cible : la toucher ne ferait rien.
+ * One person, read as one block (name, then mark). Without [onClick] (the open child, the signed-in
+ * caregiver), the row is no target: touching it would do nothing.
  */
 @Composable
-private fun PersonRow(name: String, badgeColors: BadgeColors, mark: String?, onClick: (() -> Unit)?) {
-    val target = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {}
+private fun PersonRow(name: String, badgeColors: BadgeColors, mark: String?, actionLabel: String, onClick: (() -> Unit)?) {
+    val target = if (onClick != null) Modifier.clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {}
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

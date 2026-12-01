@@ -51,9 +51,12 @@
     <string name="people_title">Qui utilise Papotons ?</string>
     <string name="people_users">Utilisateurs</string>
     <string name="people_caregivers">Accompagnants</string>
-    <string name="people_user_mode_explanation">Le mode accompagnant ouvre les Réglages, la modification des grilles et la sortie de Papotons. Touchez votre prénom, puis donnez votre code.</string>
+    <string name="people_user_mode_explanation">Le mode accompagnant ouvre les Réglages, la modification des grilles et la sortie de Papotons. Touchez votre prénom ci-dessous, puis donnez votre code (sans accompagnant, résolvez un calcul).</string>
     <string name="people_caregiver_mode_explanation">Touchez un utilisateur pour ouvrir ses grilles. Pensez à quitter le mode accompagnant avant de rendre la tablette.</string>
     <string name="people_no_caregiver">Aucun accompagnant : un calcul protège le mode accompagnant. Ajoutez-en un dans Réglages, Accompagnants, pour le protéger par un code.</string>
+    <!-- Read by TalkBack after a name: « appuyez deux fois pour … ». -->
+    <string name="people_user_action">ouvrir ses grilles</string>
+    <string name="people_caregiver_action">donner son code</string>
     <string name="people_sign_in_by_calculation">Passer en mode accompagnant</string>
     <!-- Repère de l'accompagnant qui a ouvert le mode avec son code. -->
     <string name="people_signed_in">Mode ouvert avec son code</string>

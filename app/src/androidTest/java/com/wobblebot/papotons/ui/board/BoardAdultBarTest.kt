@@ -32,10 +32,13 @@ import kotlin.math.abs
 
 private val TABLET_WIDTH = 1280.dp
 private val PHONE_WIDTH = 360.dp
+private val NARROWEST_WIDTH = 320.dp
+private val MIN_TARGET = 48.dp
 private val BAR_TEST_HEIGHT = 48.dp
 private const val LARGE_FONT_SCALE = 2f
 private const val TOLERANCE_DP = 2f
 private const val SHORT_NAME = "Léo"
+private const val TINY_NAME = "Al"
 private const val LONG_NAME = "Marie-Charlotte-Eugénie de la Fontaine"
 private const val FIRST_SCREEN_NAME = "Accueil"
 private val SCREENS = persistentListOf(Screen(1, FIRST_SCREEN_NAME, BoardSize.STANDARD), Screen(2, "Maison", BoardSize.STANDARD))
@@ -126,6 +129,23 @@ class BoardAdultBarTest {
         val nameWidth = nameBounds(LONG_NAME).width
         val cap = PROFILE_NAME_MAX_WIDTH * fontScale
         assertTrue("name is $nameWidth wide, cap $cap", abs(nameWidth.value - cap.value) <= TOLERANCE_DP)
+    }
+
+    /** Tabs filling their room, at the narrowest display zoom: the name still keeps a whole target. */
+    @Test
+    fun theNameKeepsAWholeTargetBesideFullTabs() {
+        setBar(LONG_NAME, LONG_PATH, NARROWEST_WIDTH, LARGE_FONT_SCALE)
+
+        val nameWidth = nameBounds(LONG_NAME).width
+        assertTrue("name is $nameWidth wide", nameWidth.value >= MIN_TARGET.value - TOLERANCE_DP)
+    }
+
+    @Test
+    fun aShortNameStillMakesAWholeTarget() {
+        setBar(TINY_NAME, persistentListOf(), TABLET_WIDTH)
+
+        val nameWidth = nameBounds(TINY_NAME).width
+        assertTrue("name is $nameWidth wide", nameWidth.value >= MIN_TARGET.value - TOLERANCE_DP)
     }
 
     @Test

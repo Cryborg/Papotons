@@ -436,29 +436,33 @@ class BoardScreenLayoutTest {
     }
 
     /**
-     * Le prénom est un bouton, qui dit le mode et ouvre la liste des personnes ; passer en mode
-     * accompagnant ne déplace aucune case (invariant 3), et la barre n'a plus d'icône Imprimer.
+     * Le prénom est un bouton, qui dit le mode et ouvre la liste des personnes ; entrer dans le mode
+     * accompagnant ou en sortir ne déplace ni case ni onglet (invariant 3).
      */
     @Test
-    fun theFirstNameOpensThePeopleListAndTellsTheModeWithoutMovingACell() {
+    fun theFirstNameOpensThePeopleListAndTellsTheModeWithoutMovingACellOrATab() {
         var profileClicks = 0
-        var state by mutableStateOf(homeState)
+        val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
+        val userMode = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
+        val caregiverMode = userMode.copy(caregiverSession = CaregiverSession(caregiverId = 2))
+        var state by mutableStateOf(userMode)
         composeRule.setContent {
             PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onProfileClick = { profileClicks++ }), profileName = "Léo") }
         }
-        val original = cellBounds("je")
+        fun layout() = listOf(cellBounds("je"), cellBounds("Manger"), composeRule.onNode(isScreenTabRow).getBoundsInRoot())
+        val original = layout()
         val name = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, "Léo"))
         name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_off)))
         name.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 
         name.performClick()
         assertEquals(1, profileClicks)
-        state = homeState.copy(caregiverSession = CaregiverSession(caregiverId = 2))
+        state = caregiverMode
 
         name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_on)))
-        assertEquals(original, cellBounds("je"))
-        state = homeState.copy(caregiverSession = CaregiverSession(caregiverId = 2), isEditing = true)
-        composeRule.onNodeWithContentDescription(context.getString(R.string.print_open)).assertDoesNotExist()
+        assertEquals("caregiver mode", original, layout())
+        state = userMode
+        assertEquals("back to the user mode", original, layout())
     }
 
     @Test

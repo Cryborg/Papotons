@@ -503,6 +503,9 @@ class BoardViewModel @Inject constructor(
         isEditing.value = true
     }
 
+    /** Read from the source: [uiState] stops following it a few seconds after the screen is left. */
+    val isCaregiverModeNow: Boolean get() = caregiverSession.value != null
+
     /**
      * La roue dentée : en mode accompagnant, les Réglages s'ouvrent (vrai) ; sinon rien ne s'ouvre,
      * le contrôle doit passer d'abord (faux).
@@ -518,12 +521,12 @@ class BoardViewModel @Inject constructor(
         settingsPage.update { current -> if (current == null) null else page }
     }
 
-    /** « Fermer », retour arrière, et tout départ de l'appli (`ON_STOP`). */
+    /** « Fermer » et retour arrière ; un départ de l'appli passe par [onAdultLeft]. */
     fun onCloseSettings() {
         settingsPage.value = null
     }
 
-    /** « Terminer » : retour au mode accompagnant. */
+    /** Ends editing, back to the caregiver mode. */
     fun onStopEditing() {
         isEditing.value = false
         hasMoveFailed.value = false

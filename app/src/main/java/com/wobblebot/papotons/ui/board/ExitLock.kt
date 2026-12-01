@@ -41,7 +41,7 @@ fun shouldRequestPin(isExitLocked: Boolean, hasRequested: Boolean, isPinned: Boo
 /**
  * Épingle l'appli (épinglage d'Android, avec sa confirmation) tant que l'utilisateur ouvert est protégé,
  * édition comprise. Seuls le bouton Bureau et les cases Appli désépinglent : un désépinglage verrouille
- * l'appareil s'il a un code, et ce départ terminerait l'édition et fermerait les Réglages.
+ * l'appareil s'il a un code, et ce départ terminerait le mode accompagnant.
  */
 @Composable
 fun ExitLockEffect(isExitLocked: Boolean) {

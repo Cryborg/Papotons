@@ -32,8 +32,9 @@ private const val TAG = "BoardPrinter"
 /** In the cache, exposed by `res/xml/file_paths.xml`. */
 private const val SHARED_DIRECTORY = "shared"
 
-/** Older shared files are deleted at the next share: by then the receiving app has read its copy. */
+/** Older shared files are deleted at the next share: an app that reads its copy later than that loses it. */
 private const val SHARED_FILE_MAX_AGE_MS = 60 * 60 * 1000L
+private const val SHARED_PAGE_NUMBER = 1
 
 /**
  * Prints a grid through Android's print service (a printer, or "Save as PDF"), or writes it as a PDF
@@ -63,7 +64,7 @@ class BoardPrinter @Inject constructor(
 
     /**
      * The printed page of [board] as a PDF of its own in the cache, readable through the app's
-     * `FileProvider`. Throws [IOException] when the file cannot be written.
+     * `FileProvider`. Throws when the file cannot be written, leaving no partial file.
      */
     suspend fun writeSharedPdf(board: DisplayedBoard): Uri {
         val images = board.decodedImages(::decode)
@@ -76,16 +77,17 @@ class BoardPrinter @Inject constructor(
             val file = File(directory, sharedPdfFileName(documentName, LocalDateTime.now()))
             val pageSize = sharedPageSize(rowCount = board.grid.size, columnCount = board.grid.firstOrNull()?.size ?: 0)
             val document = PdfDocument()
+            var isWritten = false
             try {
-                val page = document.startPage(PdfDocument.PageInfo.Builder(pageSize.width, pageSize.height, 1).create())
+                val page = document.startPage(PdfDocument.PageInfo.Builder(pageSize.width, pageSize.height, SHARED_PAGE_NUMBER).create())
                 page.canvas.drawBoardPage(board, images, credit, Size(pageSize.width.toFloat(), pageSize.height.toFloat()))
                 document.finishPage(page)
                 file.outputStream().use(document::writeTo)
-            } catch (exception: IOException) {
-                file.delete()
-                throw exception
+                isWritten = true
             } finally {
                 document.close()
+                // Whatever the failure: a partial file is never shared.
+                if (!isWritten && file.exists() && !file.delete()) Log.w(TAG, "A partial shared file could not be deleted")
             }
             file
         }

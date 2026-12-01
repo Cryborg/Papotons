@@ -10,6 +10,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val FILE_NAME_MAX_BYTES = 255
+
 class PrintedPageTest {
     @Test
     fun `a wide grid prints in landscape, a tall one in portrait`() {
@@ -67,7 +69,23 @@ class PrintedPageTest {
     @Test
     fun `a very long board name is cut, never the time`() {
         val name = sharedPdfFileName("Papotons " + "x".repeat(200), LocalDateTime.of(2026, 11, 30, 14, 5, 9))
-        assertTrue(name.endsWith(" 2026-11-30 14h05 09s.pdf"))
-        assertTrue(name.length < 120)
+        assertEquals("Papotons " + "x".repeat(71) + " 2026-11-30 14h05 09s.pdf", name)
+    }
+
+    @Test
+    fun `the cut never leaves half a surrogate pair`() {
+        val name = sharedPdfFileName("x".repeat(79) + "🍓🍓", LocalDateTime.of(2026, 11, 30, 14, 5, 9))
+        assertEquals("x".repeat(79) + " 2026-11-30 14h05 09s.pdf", name)
+    }
+
+    @Test
+    fun `a name of emojis stays within the 255 bytes of a file name`() {
+        val name = sharedPdfFileName("Papotons " + "🍓".repeat(200), LocalDateTime.of(2026, 11, 30, 14, 5, 9))
+        assertTrue(name.encodeToByteArray().size <= FILE_NAME_MAX_BYTES)
+    }
+
+    @Test
+    fun `a name made only of refused characters leaves the time alone, without a leading space`() {
+        assertEquals("2026-11-30 14h05 09s.pdf", sharedPdfFileName("/:*", LocalDateTime.of(2026, 11, 30, 14, 5, 9)))
     }
 }
