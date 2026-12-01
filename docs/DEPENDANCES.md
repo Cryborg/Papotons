@@ -5,7 +5,7 @@
 
 ## Invariant 1 (zéro collecte)
 
-- Aucune dépendance de pub, d'analytics, de crash reporting, de paiement ni de compte. Seule permission : `INTERNET`. Seul réseau dans le code : `data/pictogram/ArasaacClient.kt` (api.arasaac.org, static.arasaac.org). Seule dépendance Google : Play In-App Updates (`app-update` 2.1.0).
+- Aucune dépendance de pub, d'analytics, de crash reporting, de paiement ni de compte. Seule permission : `INTERNET`. Seul réseau dans le code : `data/pictogram/ArasaacClient.kt` (api.arasaac.org, static.arasaac.org). Seule dépendance Google : Play In-App Updates (`app-update` 2.1.0). La voix en ligne des questions (option éteinte par défaut) ne passe par aucune bibliothèque : c'est le moteur de synthèse de la tablette qui l'appelle.
 - À trancher avant la fiche « Sécurité des données » : le mot tapé par l'adulte dans la recherche part vers api.arasaac.org (un prénom peut y être tapé). À confronter aux définitions de Play (« collecte » = transmission hors de l'appareil), avec ce que Play In-App Updates traite.
 
 ## Dépendances en retard

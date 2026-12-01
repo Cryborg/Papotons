@@ -22,5 +22,8 @@ abstract class SpeechModule {
     abstract fun scheduler(handlerScheduler: HandlerScheduler): MainThreadScheduler
 
     @Binds
+    abstract fun questionPlayer(androidQuestionPlayer: AndroidQuestionPlayer): QuestionPlayer
+
+    @Binds
     abstract fun mediaVolume(androidMediaVolume: AndroidMediaVolume): MediaVolume
 }

@@ -14,6 +14,8 @@ import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.storableVoiceName
 import com.wobblebot.papotons.domain.takeWhole
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 
@@ -22,6 +24,12 @@ private const val UTTERANCE_ID_PREFIX = "papotons-"
 
 /** Distinct de [UTTERANCE_ID_PREFIX], qu'il ne prolonge pas : l'erreur d'un essai ne rend pas la voix indisponible. */
 private const val PREVIEW_ID_PREFIX = "preview-"
+
+/** Its errors go to the question, never to the words: a failed question is said flat. */
+private const val QUESTION_ID_PREFIX = "question-"
+private const val QUESTIONS_DIRECTORY = "questions"
+private const val QUESTION_FILE_PREFIX = "question"
+private const val QUESTION_FILE_SUFFIX = ".wav"
 
 /** Le moteur de Google liste aussi un alias de sa voix par défaut, pour l'ancien `setLanguage`. */
 private const val LEGACY_ALIAS_FEATURE = "legacySetLanguageVoice"
@@ -47,6 +55,12 @@ class AndroidSpeechEngine(
     private var firstLiveUtterance = 0L
 
     private var previewCount = 0L
+
+    private class PendingQuestion(val questionId: Long, val file: File, val withOnlineVoice: Boolean)
+
+    /** By utterance id. Main thread only. */
+    private val pendingQuestions = mutableMapOf<String, PendingQuestion>()
+    private var questionUtteranceCount = 0L
 
     /** La langue voulue, posée à `configure`. */
     private var locale: Locale? = null
@@ -78,14 +92,18 @@ class AndroidSpeechEngine(
      * Le débit part avec l'énoncé (il est copié dans la requête au `speak`) : posé juste avant chaque
      * énoncé, il n'a jamais à être remis, et le débit de la tablette est relu à chaque fois.
      */
-    private fun say(text: String, queueMode: Int, utteranceId: String, rate: SpeechRate): Boolean {
+    private fun say(text: String, queueMode: Int, utteranceId: String, rate: SpeechRate): Boolean =
+        textToSpeech.speak(prepare(text, rate), queueMode, null, utteranceId) != TextToSpeech.ERROR
+
+    /** Sets the rate of the next request and returns [text] cut to what the engine accepts. */
+    private fun prepare(text: String, rate: SpeechRate): String {
         val engineRate = engineSpeechRate(tabletSpeechRatePercent(), rate)
         if (textToSpeech.setSpeechRate(engineRate) != TextToSpeech.SUCCESS) Log.w(TAG, "Speech rate $engineRate refused")
         // À partir de la longueur maximale (incluse) le moteur refuse tout, ce qui passerait pour
         // une panne. La coupe ne tombe jamais au milieu d'un emoji (paire de substitution).
         val maxLength = TextToSpeech.getMaxSpeechInputLength() - 1
         if (text.length > maxLength) Log.w(TAG, "Utterance of ${text.length} characters cut to $maxLength")
-        return textToSpeech.speak(text.takeWhole(maxLength), queueMode, null, utteranceId) != TextToSpeech.ERROR
+        return text.takeWhole(maxLength)
     }
 
     private fun tabletSpeechRatePercent(): Int = try {
@@ -113,9 +131,17 @@ class AndroidSpeechEngine(
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
+        deleteQuestionFiles()
         textToSpeech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) mainHandler.post { endQuestion(utteranceId, isWritten = false, errorCode = null) }
+            }
 
             @Deprecated("Remplacée par onError(String, Int)")
             override fun onError(utteranceId: String?) {
@@ -125,6 +151,10 @@ class AndroidSpeechEngine(
             override fun onError(utteranceId: String?, errorCode: Int) {
                 if (utteranceId?.startsWith(PREVIEW_ID_PREFIX) == true) {
                     Log.w(TAG, "Voice preview failed with error $errorCode")
+                    return
+                }
+                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) {
+                    mainHandler.post { endQuestion(utteranceId, isWritten = false, errorCode = errorCode) }
                     return
                 }
                 // Certains moteurs ne donnent pas l'id : l'erreur compte alors.
@@ -202,6 +232,77 @@ class AndroidSpeechEngine(
         return isAccepted
     }
 
+    override fun synthesizeQuestion(text: String, questionId: Long, allowOnlineVoice: Boolean): Boolean {
+        // Stopped first, as for a preview: the voice set next must not be flushed.
+        stop()
+        val file = try {
+            File.createTempFile(QUESTION_FILE_PREFIX, QUESTION_FILE_SUFFIX, questionsDirectory().apply { mkdirs() })
+        } catch (exception: IOException) {
+            Log.e(TAG, "No file to write the question to", exception)
+            mainHandler.post { callbacks.onQuestionSynthesisFailed(questionId, errorCode = null, withOnlineVoice = false) }
+            return true
+        }
+        val twin = if (allowOnlineVoice) onlineTwin() else null
+        val withOnlineVoice = twin != null && setVoice(twin)
+        val utteranceId = QUESTION_ID_PREFIX + ++questionUtteranceCount
+        pendingQuestions[utteranceId] = PendingQuestion(questionId, file, withOnlineVoice)
+        val isAccepted = try {
+            textToSpeech.synthesizeToFile(prepare(text, wantedRate), null, file, utteranceId) != TextToSpeech.ERROR
+        } catch (exception: RuntimeException) {
+            Log.w(TAG, "Question synthesis failed", exception)
+            false
+        }
+        // The voice is in the request: putting the user's back at once does not change this one.
+        // Left on the online twin, every word said next would go online: refused, the engine is recreated.
+        val isUserVoiceBack = !withOnlineVoice || applyVoice(wantedVoice)
+        if (!isUserVoiceBack) {
+            Log.e(TAG, "User voice not restored after an online question")
+            stop()
+        }
+        if (!isAccepted || !isUserVoiceBack) {
+            pendingQuestions.remove(utteranceId)
+            file.delete()
+        }
+        return isAccepted && isUserVoiceBack
+    }
+
+    /** The online twin of the user's voice, only when that voice itself is in place. */
+    private fun onlineTwin(): Voice? {
+        val wanted = wantedVoice ?: return null
+        if (resolveVoice(wanted, offlineVoices, automaticVoice?.name) != wanted) return null
+        val twin = networkTwinName(wanted)?.let(voicesByName::get)
+        if (twin == null) Log.i(TAG, "Voice $wanted has no online twin, question raised on the device")
+        return twin
+    }
+
+    private fun setVoice(voice: Voice): Boolean {
+        val result = try {
+            textToSpeech.setVoice(voice)
+        } catch (exception: RuntimeException) {
+            Log.w(TAG, "Could not switch to voice ${voice.name}", exception)
+            return false
+        }
+        if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Could not switch to voice ${voice.name} (result $result)")
+        return result == TextToSpeech.SUCCESS
+    }
+
+    private fun endQuestion(utteranceId: String, isWritten: Boolean, errorCode: Int?) {
+        val question = pendingQuestions.remove(utteranceId) ?: return
+        if (isWritten) {
+            callbacks.onQuestionSynthesized(question.questionId, question.file)
+            return
+        }
+        question.file.delete()
+        callbacks.onQuestionSynthesisFailed(question.questionId, errorCode, question.withOnlineVoice)
+    }
+
+    private fun questionsDirectory() = File(context.cacheDir, QUESTIONS_DIRECTORY)
+
+    /** Left by an app killed or an engine shut down while writing a question. */
+    private fun deleteQuestionFiles() {
+        questionsDirectory().listFiles()?.forEach(File::delete)
+    }
+
     /**
      * Vrai quand la voix est en place, ou quand il n'y a rien à choisir. Une voix absente ou refusée
      * laisse la voix d'avant : un moteur qui lève ici ne doit jamais couper la parole.
@@ -210,14 +311,7 @@ class AndroidSpeechEngine(
         val target = resolveVoice(name, offlineVoices, automaticVoice?.name) ?: return true
         if (name != null && target != name) Log.w(TAG, "Voice $name not installed, automatic voice used")
         val voice = voicesByName[target] ?: automaticVoice?.takeIf { it.name == target } ?: return false
-        val result = try {
-            textToSpeech.setVoice(voice)
-        } catch (exception: RuntimeException) {
-            Log.w(TAG, "Could not switch to voice $target", exception)
-            return false
-        }
-        if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Could not switch to voice $target (result $result)")
-        return result == TextToSpeech.SUCCESS
+        return setVoice(voice)
     }
 
     private fun ensureOfflineVoice(voices: Set<Voice>?, locale: Locale, languageTag: String): Boolean {

@@ -22,10 +22,20 @@ class FakeSpeaker : Speaker {
         private set
     var stopCount = 0
         private set
+    val asked = mutableListOf<String>()
+    val onlineQuestions = mutableListOf<Boolean>()
 
     override fun speak(text: String, interrupt: Boolean) {
         spoken += text
         interruptions += interrupt
+    }
+
+    override fun ask(text: String) {
+        asked += text
+    }
+
+    override fun useOnlineQuestions(isEnabled: Boolean) {
+        onlineQuestions += isEnabled
     }
 
     override fun useVoice(name: String?) {

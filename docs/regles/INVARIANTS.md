@@ -4,10 +4,12 @@ Les invariants sont définis dans le `CLAUDE.md` (numérotés, jamais renumérot
 
 ## 1. Zéro collecte, zéro coût
 
-Pourquoi : la fiche « Sécurité des données » à « aucune donnée collectée », les règles Familles de Google et la licence ARASAAC (usage non commercial) en dépendent.
+Pourquoi : la fiche « Sécurité des données » à « aucune donnée collectée », les règles Familles de Google et la licence ARASAAC (usage non commercial) en dépendent. Exception décidée le 2026-12-01 : la voix en ligne pour les questions (les voix locales de Google n'en ont pas l'intonation), éteinte tant qu'un adulte ne l'allume pas ; c'est le moteur de synthèse qui envoie la phrase, pas l'appli.
 
 Gardes :
 - `InvariantsTest` : permissions du manifeste limitées au réseau ; aucune bibliothèque de pub, de mesure d'audience, de rapport de plantage, de paiement ou de compte dans le catalogue de versions ni dans `app/build.gradle.kts` ; aucune adresse dans le code hors des hôtes d'ARASAAC.
+- `OnlineQuestionsStoreTest` : la voix en ligne est éteinte tant qu'on ne l'allume pas, et quand le réglage est illisible.
+- `RecoveringSpeakerQuestionTest` : le réglage ne sert qu'aux questions.
 - Revue : le segment « dépendances » de `.claude/socle.md` lance `socle-android:security-auditor`.
 
 ## 2. Hors ligne d'abord
@@ -17,6 +19,7 @@ Pourquoi : l'appli sert de voix ; elle doit parler en avion, en zone blanche, sa
 Gardes :
 - `VoiceSelectionTest` : seule une voix locale est retenue, jamais une voix réseau.
 - `RecoveringSpeakerTest` : une voix absente ou réseau est signalée, pas tue.
+- `RecoveringSpeakerQuestionTest` : une question sans voix en ligne (pas de réseau, erreur, délai dépassé) est dite quand même, avec la voix locale.
 - Pictos : ceux du vocabulaire de base sont embarqués (`CoreVocabularyTest` vérifie que chaque case a son image) ; un picto ajouté depuis ARASAAC est téléchargé puis gardé sur l'appareil avant d'être posé.
 
 ## 3. Une case ne change jamais de place toute seule

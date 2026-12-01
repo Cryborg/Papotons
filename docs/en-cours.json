@@ -2,6 +2,11 @@
   "regle": "Registre des documents en cours d'écriture, lu par Pupitre (onglet Documents). Un document qui demande encore du travail est dans en_cours, avec une phrase sur ce qui reste ; un document fini passe dans termines (un dossier se note avec une barre finale). Tout .md de docs/designs et docs/test-ferme est dans l'un ou l'autre : DocsRegistryTest échoue sinon.",
   "en_cours": [
     {
+      "chemin": "docs/designs/QUESTIONS.md",
+      "reste": "Intonation des questions (montée locale et voix en ligne en option) : codé et testé sur la JVM, première revue faite ; reste ses correctifs (liste en fin de document), puis l'essai sur l'émulateur (montée mesurée, voix en ligne, mode avion) et à l'oreille sur la tablette.",
+      "depuis": "2026-12-01"
+    },
+    {
       "chemin": "docs/designs/TODO-70.md",
       "reste": "Barre du bas avec un menu Plus (Réglages, Bureau, puis Applis de TODO-68) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
       "depuis": "2026-12-01"

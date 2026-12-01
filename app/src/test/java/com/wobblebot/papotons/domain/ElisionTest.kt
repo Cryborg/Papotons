@@ -154,4 +154,13 @@ class ElisionTest {
         assertEquals(false, endsWithQuestion(listOf(word("quoi\u00a0? oui"))))
         assertEquals(false, endsWithQuestion(listOf(word("quoi\u00a0?"), verb("manger"))))
     }
+
+    @Test
+    fun `the spoken sentence of a question is a question`() {
+        val question = listOf(word("tu"), verb("veux"), word(QUESTION_MARK))
+
+        assertEquals(true, isQuestion(sentenceText(sentenceTokens(question))))
+        assertEquals(false, isQuestion(sentenceText(sentenceTokens(question.dropLast(1)))))
+        assertEquals(false, isQuestion("? oui"))
+    }
 }

@@ -101,6 +101,7 @@ class SettingsDialogTest {
                         newScreenSize = BoardSize.STANDARD,
                         profiles = profiles,
                         voices = voices,
+                        isOnlineQuestionsEnabled = false,
                         caregivers = CaregiversUiState(caregivers),
                         hasUnsavedChanges = false,
                         isAppPinned = isAppPinned,
@@ -125,6 +126,7 @@ class SettingsDialogTest {
                             previewedVoices += name
                             previewedSpeechRates += rate
                         },
+                        onOnlineQuestionsChanged = {},
                     ),
                     onPageChosen = { page = it },
                     onEditBoards = {},

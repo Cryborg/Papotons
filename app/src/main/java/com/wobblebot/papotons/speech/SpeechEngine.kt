@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.speech
 
 import com.wobblebot.papotons.domain.SpeechRate
+import java.io.File
 
 /**
  * Un moteur de synthèse vocale lié à l'appli. Couture de test : la logique de rétablissement
@@ -35,6 +36,14 @@ interface SpeechEngine {
      */
     fun preview(text: String, voiceName: String?, rate: SpeechRate): Boolean
 
+    /**
+     * Cuts everything, then writes [text] to a sound file, in the online twin of the user's voice when
+     * [allowOnlineVoice] and it has one, else in the user's voice, at the rate of the words. The end
+     * comes through [Callbacks.onQuestionSynthesized] or [Callbacks.onQuestionSynthesisFailed] with
+     * [questionId]. False when the engine refuses the request.
+     */
+    fun synthesizeQuestion(text: String, questionId: Long, allowOnlineVoice: Boolean): Boolean
+
     fun shutdown()
 
     /** Rappels du moteur, toujours livrés sur le thread principal. */
@@ -43,6 +52,15 @@ interface SpeechEngine {
 
         /** Un énoncé accepté et non coupé n'a pas pu être prononcé (voix absente, réseau exigé, moteur tombé). */
         fun onUtteranceError(errorCode: Int)
+
+        /** The question is in [file], which the receiver deletes once read. */
+        fun onQuestionSynthesized(questionId: Long, file: File)
+
+        /**
+         * The question could not be written; [errorCode] `null` when the voice is not at fault (cut before
+         * its end, no file to write to). [withOnlineVoice] when the online twin was used. Its file is gone.
+         */
+        fun onQuestionSynthesisFailed(questionId: Long, errorCode: Int?, withOnlineVoice: Boolean)
     }
 }
 

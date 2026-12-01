@@ -14,7 +14,7 @@ import java.io.File
 class InvariantsTest {
     private val mainSources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
 
-    /** Invariant 1 : seul réseau permis, l'API d'ARASAAC (Play passe par sa propre bibliothèque). */
+    /** Invariant 1 : seul réseau de l'appli, l'API d'ARASAAC (Play passe par sa bibliothèque, la voix en ligne par le moteur de synthèse). */
     private val allowedHosts = setOf("api.arasaac.org", "static.arasaac.org")
     private val allowedPermissions = setOf(
         "android.permission.INTERNET",

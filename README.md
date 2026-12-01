@@ -4,7 +4,7 @@ Appli Android de Communication Améliorante et Alternative (CAA) : des grilles d
 
 - Pensée pour le français.
 - 100 % gratuite : ni pub, ni achat intégré, ni compte.
-- Hors ligne, aucune donnée collectée.
+- Hors ligne, aucune donnée collectée. Seule option en ligne, éteinte par défaut : la voix en ligne pour les questions.
 
 Le projet démarre : voir [docs/ETUDE.md](docs/ETUDE.md) pour le contexte et [docs/TODO.md](docs/TODO.md) pour la feuille de route.
 

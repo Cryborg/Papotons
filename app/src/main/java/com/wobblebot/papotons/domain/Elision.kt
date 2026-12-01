@@ -69,7 +69,10 @@ fun sentenceText(tokens: List<SentenceToken>): String = buildString {
 }
 
 /** True when the last word ends with « ? »: the one of the button, or a word such as « quoi ? ». */
-fun endsWithQuestion(words: List<SentenceWord>): Boolean = words.lastOrNull()?.label?.trimEnd()?.endsWith(QUESTION_MARK) == true
+fun endsWithQuestion(words: List<SentenceWord>): Boolean = words.lastOrNull()?.label?.let(::isQuestion) == true
+
+/** True when [text] ends with « ? », trailing spaces aside: the voice says it as a question. */
+fun isQuestion(text: String): Boolean = text.trimEnd().endsWith(QUESTION_MARK)
 
 private fun picturesOf(vararg words: SentenceWord): ImmutableList<Picture> =
     words.mapNotNull { it.picture }.toImmutableList()

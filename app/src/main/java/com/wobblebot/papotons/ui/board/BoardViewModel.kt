@@ -16,6 +16,7 @@ import com.wobblebot.papotons.data.conjugation.Conjugations
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
+import com.wobblebot.papotons.data.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
@@ -100,6 +101,7 @@ class BoardViewModel @Inject constructor(
     pictogramStore: PictogramStore,
     photos: PhotoStore,
     private val conjugations: Conjugations,
+    private val onlineQuestions: OnlineQuestionsStore,
     /**
      * Miroir de la pile et de la phrase, pour survivre à la mort du processus : lu une seule fois
      * ici, à la création, puis seulement recopié (un collecteur par flux).
@@ -275,6 +277,14 @@ class BoardViewModel @Inject constructor(
     /** Les voix au choix pour les Réglages, vide tant que la voix n'est pas prête. */
     val voices: StateFlow<List<VoiceOption>> = speaker.voices
 
+    /** Read once for the voice and the Settings alike; off until read, so nothing leaves the tablet by mistake. */
+    val isOnlineQuestionsEnabled: StateFlow<Boolean> = onlineQuestions.isEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** A failed save leaves the switch as it was: it always shows what is in force. */
+    fun onOnlineQuestionsChanged(isEnabled: Boolean) {
+        viewModelScope.launch { onlineQuestions.setEnabled(isEnabled) }
+    }
+
     /** L'ouverture du premier écran en cours, pour ne pas la lancer deux fois. */
     private var homeOpening: Job? = null
 
@@ -310,6 +320,7 @@ class BoardViewModel @Inject constructor(
         }.filterNotNull()
         viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
         viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
+        viewModelScope.launch { isOnlineQuestionsEnabled.collect(speaker::useOnlineQuestions) }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
             // La page vaut pour la grille d'où elle a été ouverte : toute pile changée la referme
@@ -435,7 +446,8 @@ class BoardViewModel @Inject constructor(
     fun onSpeakMessage() {
         val words = message.value
         if (words.isEmpty()) return
-        speaker.speak(sentenceText(sentenceTokens(words)), interrupt = true)
+        val text = sentenceText(sentenceTokens(words))
+        if (endsWithQuestion(words)) speaker.ask(text) else speaker.speak(text, interrupt = true)
         mediaVolume.refresh()
     }
 

@@ -94,6 +94,8 @@ data class SettingsContent(
     val profiles: ProfilesUiState,
     /** Les voix au choix, dans l'ordre de leur numéro ; vide tant que la voix n'est pas prête. */
     val voices: ImmutableList<VoiceOption>,
+    /** Questions may be said by the online voice: a setting of the tablet, not of the user. */
+    val isOnlineQuestionsEnabled: Boolean,
     val caregivers: CaregiversUiState,
     val hasUnsavedChanges: Boolean,
     /** L'appli est épinglée en ce moment (l'option cochée ne fait que le demander). */
@@ -181,7 +183,7 @@ fun SettingsDialog(
                             SettingsPage.Profiles -> ProfilesPage(content.profiles, profileActions)
                             SettingsPage.Caregivers -> CaregiversPage(content.caregivers, caregiverActions)
                             SettingsPage.Screens -> ScreensPage(content.screens, content.screensState, content.newScreenSize, screenActions)
-                            SettingsPage.Voice -> VoicePage(content.profiles, content.voices, voiceActions)
+                            SettingsPage.Voice -> VoicePage(content.profiles, content.voices, content.isOnlineQuestionsEnabled, voiceActions)
                             SettingsPage.Theme -> ThemePage(content.profiles, profileActions.onThemeChosen)
                         }
                     }
@@ -496,6 +498,7 @@ private fun SettingsDialogPreview() {
             newScreenSize = BoardSize.STANDARD,
             profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT)), openProfileId = 1),
             voices = persistentListOf(),
+            isOnlineQuestionsEnabled = false,
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),
             hasUnsavedChanges = true,
             isAppPinned = false,
@@ -505,7 +508,7 @@ private fun SettingsDialogPreview() {
         profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }, onThemeChosen = { _, _ -> }),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
         screenActions = ScreenActions(onCreate = { _, _, _ -> }, onRename = { _, _ -> }, onDelete = {}, onMove = { _, _ -> }),
-        voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }),
+        voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }, onOnlineQuestionsChanged = {}),
         onPageChosen = {},
         onEditBoards = {},
         onBackup = {},

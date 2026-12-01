@@ -18,6 +18,7 @@ import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
+import com.wobblebot.papotons.data.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
@@ -75,6 +76,7 @@ class BoardViewModelTest {
     private var nowMs = 0L
     private var filesDirectory = File("build/tmp/no-files")
     private val preferences = FakePreferences()
+    private val onlineQuestions = OnlineQuestionsStore(preferences)
     private val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
         // Aucune copie de base corrompue, sauf dans un test qui en pose.
@@ -113,7 +115,7 @@ class BoardViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         voice: FakeSpeaker = speaker,
     ): BoardViewModel {
-        val viewModel = BoardViewModel(BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }, voice, volume, arasaac, pictogramStore, photos, conjugations, savedState).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }, voice, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, savedState).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -227,7 +229,7 @@ class BoardViewModelTest {
 
     @Test
     fun `waking the screen up never shows the loading state again`() = runTest(dispatcher) {
-        val viewModel = BoardViewModel(BoardRepository(FakeBoardDao(boards, cells), preferences, context), speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(BoardRepository(FakeBoardDao(boards, cells), preferences, context), speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         val firstCollector = backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.tap("A")
         firstCollector.cancel()
@@ -517,8 +519,8 @@ class BoardViewModelTest {
         viewModel.onAskQuestion()
 
         assertEquals(listOf("veux", "je", "?"), viewModel.messageTexts())
-        assertEquals(listOf("veux je\u00a0?"), speaker.spoken)
-        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(listOf("veux je\u00a0?"), speaker.asked)
+        assertTrue(speaker.spoken.isEmpty())
     }
 
     @Test
@@ -528,12 +530,13 @@ class BoardViewModelTest {
         viewModel.onAskQuestion()
         speaker.spoken.clear()
         speaker.interruptions.clear()
+        speaker.asked.clear()
 
         viewModel.onAskQuestion()
 
         assertEquals(listOf("veux", "?"), viewModel.messageTexts())
-        assertEquals(listOf("veux\u00a0?"), speaker.spoken)
-        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(listOf("veux\u00a0?"), speaker.asked)
+        assertTrue(speaker.spoken.isEmpty())
     }
 
     @Test
@@ -547,8 +550,8 @@ class BoardViewModelTest {
         viewModel.onAskQuestion()
 
         assertEquals(listOf("quoi\u00a0?"), viewModel.messageTexts())
-        assertEquals(listOf("quoi\u00a0?"), speaker.spoken)
-        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(listOf("quoi\u00a0?"), speaker.asked)
+        assertTrue(speaker.spoken.isEmpty())
     }
 
     @Test
@@ -559,6 +562,17 @@ class BoardViewModelTest {
 
         assertTrue(viewModel.state().message.isEmpty())
         assertTrue(speaker.spoken.isEmpty())
+        assertTrue(speaker.asked.isEmpty())
+    }
+
+    @Test
+    fun `the online questions switch is off at first, then reaches the voice and the Settings`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onOnlineQuestionsChanged(true)
+
+        assertTrue(viewModel.isOnlineQuestionsEnabled.value)
+        assertEquals(listOf(false, true), speaker.onlineQuestions)
     }
 
     @Test
@@ -839,7 +853,7 @@ class BoardViewModelTest {
     fun `every shown board comes with its tabs, from the first one`() = runTest(dispatcher) {
         val viewModel = BoardViewModel(
             BoardRepository(FakeBoardDao(screenBoards, screenCells), preferences, context).also { it.fileDispatcher = dispatcher },
-            speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle(),
+            speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle(),
         )
         val shown = mutableListOf<DisplayedBoard>()
         backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
@@ -2311,7 +2325,7 @@ class BoardViewModelTest {
     fun `a restore brings the stack back home and closes the editor`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val repository = BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.tap("A")
         viewModel.tap("B")
@@ -2331,7 +2345,7 @@ class BoardViewModelTest {
     fun `a database lost in use brings the stack back home on a new database, with the alert`() = runTest(dispatcher) {
         val test = TestDatabases(FakeBoardDao(boards, cells), FakeBoardDao())
         val repository = BoardRepository(test.databases, preferences, context).also { it.fileDispatcher = dispatcher }
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.tap("A")
         viewModel.tap("B")
@@ -2362,7 +2376,7 @@ class BoardViewModelTest {
         }
         val repository = BoardRepository(test.databases, preferences, context).also { it.fileDispatcher = dispatcher }
 
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
 
         assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
@@ -2380,7 +2394,7 @@ class BoardViewModelTest {
             throw SQLiteDatabaseCorruptException("database disk image is malformed")
         }
         val repository = BoardRepository(test.databases, preferences, context).also { it.fileDispatcher = dispatcher }
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         assertNull(viewModel.state().board)
 
@@ -2461,7 +2475,7 @@ class BoardViewModelTest {
     fun `a long press before the table is read speaks like a tap`() = runTest(dispatcher) {
         val viewModel = BoardViewModel(
             BoardRepository(FakeBoardDao(boards, cells), preferences, context).also { it.fileDispatcher = dispatcher },
-            speaker, volume, arasaac, pictogramStore, photos, FakeConjugations(ConjugationTable.EMPTY), SavedStateHandle(),
+            speaker, volume, arasaac, pictogramStore, photos, FakeConjugations(ConjugationTable.EMPTY), onlineQuestions, SavedStateHandle(),
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.openVerbBoard()
@@ -2533,7 +2547,7 @@ class BoardViewModelTest {
     fun `a restore closes the forms`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val repository = BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.openVerbBoard()
         viewModel.onCellLongClick(viewModel.cell("ai"))
@@ -2724,7 +2738,7 @@ class BoardViewModelTest {
     fun `a restore closes the keyboard`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val repository = BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }
-        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
+        val viewModel = BoardViewModel(repository, speaker, volume, arasaac, pictogramStore, photos, conjugations, onlineQuestions, SavedStateHandle()).also { it.elapsedRealtimeMs = { nowMs } }
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.onKeyboardClick()
 

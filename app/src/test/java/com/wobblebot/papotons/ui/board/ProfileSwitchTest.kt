@@ -6,6 +6,7 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
+import com.wobblebot.papotons.data.speech.OnlineQuestionsStore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
@@ -38,6 +39,9 @@ class ProfileSwitchTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val speaker = FakeSpeaker()
     private val preferences = FakePreferences()
+
+    // Its own file: its retry loop never ends while the shared preferences are made unreadable.
+    private val onlineQuestions = OnlineQuestionsStore(FakePreferences())
     private val context = mockk<Context> {
         // Les libellés du vocabulaire de base : « label<id de ressource> ».
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
@@ -57,7 +61,7 @@ class ProfileSwitchTest {
     }
 
     private fun TestScope.startViewModel(): BoardViewModel {
-        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), SavedStateHandle())
+        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), onlineQuestions, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -218,7 +222,7 @@ class ProfileSwitchTest {
     fun `a saved stack starting at a screen of another profile is dropped`() = runTest(dispatcher) {
         val anna = createAnna()
         val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(homeOf(anna))))
-        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), savedState)
+        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), onlineQuestions, savedState)
         backgroundScope.launch { viewModel.uiState.collect {} }
 
         assertEquals(homeOf(FIRST_PROFILE_ID), viewModel.state().board?.id)
@@ -229,7 +233,7 @@ class ProfileSwitchTest {
     fun `while switching, a board never shows the tabs of the other profile`() = runTest(dispatcher) {
         val anna = createAnna()
         repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), SavedStateHandle())
+        val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), onlineQuestions, SavedStateHandle())
         val shown = mutableListOf<DisplayedBoard>()
         backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
 

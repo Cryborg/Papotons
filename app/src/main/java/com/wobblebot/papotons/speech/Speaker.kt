@@ -16,6 +16,15 @@ interface Speaker {
      */
     fun speak(text: String, interrupt: Boolean)
 
+    /**
+     * Says [text] as a question, cutting everything (as [speak] with `interrupt`): its end rises even
+     * with a voice that ignores « ? ». Words touched meanwhile are said after it, in order.
+     */
+    fun ask(text: String)
+
+    /** Whether questions may use the online twin of the chosen voice, which sends them to its publisher. */
+    fun useOnlineQuestions(isEnabled: Boolean)
+
     /** La voix des mots suivants, gardée pour tout moteur recréé ; `null` ou absente : la voix automatique. */
     fun useVoice(name: String?)
 

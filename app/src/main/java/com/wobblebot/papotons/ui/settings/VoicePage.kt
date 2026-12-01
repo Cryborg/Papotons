@@ -20,6 +20,7 @@ data class VoiceActions(
     val onSpeechRateChosen: (profileId: Long, rate: SpeechRate) -> Unit,
     /** [text] dit avec la voix [voiceName] à la vitesse [rate], sans les choisir. */
     val onPreview: (text: String, voiceName: String?, rate: SpeechRate) -> Unit,
+    val onOnlineQuestionsChanged: (isEnabled: Boolean) -> Unit,
 )
 
 /**
@@ -31,7 +32,7 @@ data class VoiceActions(
  * voix listée ; leur « Écouter » (la voix de l'utilisateur à ce cran) suit la même règle que celui des voix.
  */
 @Composable
-fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, actions: VoiceActions) {
+fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, isOnlineQuestionsEnabled: Boolean, actions: VoiceActions) {
     val profile = state.openProfile() ?: return
     val chosen = profile.voiceName?.takeIf { name -> voices.any { it.name == name } }
     val isChosenUnknown = profile.voiceName != null && voices.isEmpty()
@@ -82,6 +83,18 @@ fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, action
     }
     if (state.failure == ProfileFailure.SpeechRateNotSaved) FailureText(stringResource(ProfileFailure.SpeechRateNotSaved.message))
     PageExplanation(stringResource(R.string.speech_rate_explanation))
+    SettingsSection(stringResource(R.string.online_questions_section)) {
+        SettingsSwitchRow(
+            icon = R.drawable.ic_question_mark,
+            badgeColors = appBadgeColors(),
+            title = stringResource(R.string.online_questions),
+            summary = stringResource(R.string.online_questions_summary),
+            isChecked = isOnlineQuestionsEnabled,
+            enabled = true,
+            onCheckedChange = actions.onOnlineQuestionsChanged,
+        )
+    }
+    PageExplanation(stringResource(R.string.online_questions_explanation))
 }
 
 /** Le résumé de la ligne Voix de l'accueil : « Voix 2 », ou « Voix 2, lente » hors vitesse normale. */

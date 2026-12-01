@@ -474,6 +474,7 @@ private fun BoardSettingsDialog(
     val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
     val engineVoices by viewModel.voices.collectAsStateWithLifecycle()
     val voices = remember(engineVoices) { engineVoices.toImmutableList() }
+    val isOnlineQuestionsEnabled by viewModel.isOnlineQuestionsEnabled.collectAsStateWithLifecycle()
     val preferencesReset by preferencesResetViewModel.reset.collectAsStateWithLifecycle()
     val caregiverActions = remember(caregiversViewModel) {
         CaregiverActions(onSave = caregiversViewModel::onSave, onDelete = caregiversViewModel::onDelete)
@@ -493,6 +494,7 @@ private fun BoardSettingsDialog(
             onChosen = profilesViewModel::onVoiceChosen,
             onSpeechRateChosen = profilesViewModel::onSpeechRateChosen,
             onPreview = viewModel::onVoicePreview,
+            onOnlineQuestionsChanged = viewModel::onOnlineQuestionsChanged,
         )
     }
     val screenActions = remember(screensViewModel) {
@@ -522,6 +524,7 @@ private fun BoardSettingsDialog(
                 newScreenSize = state.boardSize ?: BoardSize.STANDARD,
                 profiles = profilesState,
                 voices = voices,
+                isOnlineQuestionsEnabled = isOnlineQuestionsEnabled,
                 caregivers = caregiversState,
                 hasUnsavedChanges = hasUnsavedChanges,
                 // Relu seulement Réglages ouverts.
