@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Réglages : le thème de l'utilisateur ouvert. -->
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_of">Thème (%1$s)</string>
+    <string name="theme_explanation">Les couleurs de l\'appli. En sombre, les cases, la phrase et le clavier restent clairs : les pictogrammes s\'y voient mieux.</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_system">Comme la tablette</string>
+    <string name="theme_system_summary">Clair ou sombre, selon le réglage d\'Android</string>
+    <string name="profile_theme_not_saved">Le thème n\'a pas pu être enregistré. Réessayez.</string>
+</resources>

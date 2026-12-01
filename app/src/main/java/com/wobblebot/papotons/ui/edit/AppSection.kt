@@ -44,6 +44,7 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppAvailability
 import com.wobblebot.papotons.apps.InstalledApp
 import com.wobblebot.papotons.domain.AppLink
+import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.ui.board.LocalAppAvailability
 import com.wobblebot.papotons.ui.board.LocalAppIconLoader
 import com.wobblebot.papotons.ui.board.LocalAppIcons
@@ -108,7 +109,7 @@ internal fun AppSection(packageName: String?, minutes: Int, isAppMissing: Boolea
         Column(verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING)) {
             Text(stringResource(R.string.editor_app_permission))
             Button(onClick = actions.onAllowOverlay) { Text(stringResource(R.string.editor_app_permission_button)) }
-            Text(stringResource(R.string.editor_app_permission_fallback), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.editor_app_permission_fallback, stringResource(R.string.adult_bar_leave)), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -126,6 +127,7 @@ internal fun AppPickerDialog(loadApps: suspend () -> ImmutableList<InstalledApp>
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.safeDrawingPadding().padding(PICKER_PADDING)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -39,7 +39,7 @@ internal const val PHOTO_REQUEST_TIMEOUT_MS = 2 * 60 * 1000L
 /**
  * L'édition d'une case pour [BoardViewModel], dans sa portée [scope] : l'éditeur, sa photo, la
  * recherche de picto et l'écriture. [openRootBoardId] lit le bas de la pile ouverte ; [folderSize] la
- * taille des dossiers de l'écran affiché ; [onPhotoTooLate] termine l'édition quand une photo revient
+ * taille des dossiers de l'écran affiché ; [onPhotoTooLate] termine le mode accompagnant quand une photo revient
  * trop tard.
  */
 internal class CellEditing(
@@ -184,7 +184,7 @@ internal class CellEditing(
         }
         photoRequestedAtMs = null
         if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Photo came back too late, edit mode ended")
+            Log.i(TAG, "Photo came back too late, caregiver mode ended")
             photos.discardCameraCapture()
             onPhotoTooLate()
             return

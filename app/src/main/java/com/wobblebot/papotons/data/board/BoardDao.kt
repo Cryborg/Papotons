@@ -154,6 +154,12 @@ abstract class BoardDao {
     @Query("UPDATE profiles SET voice_name = :voiceName WHERE id = :profileId")
     abstract suspend fun setVoice(profileId: Long, voiceName: String?): Int
 
+    @Query("UPDATE profiles SET speech_rate_percent = :percent WHERE id = :profileId")
+    abstract suspend fun setSpeechRate(profileId: Long, percent: Int): Int
+
+    @Query("UPDATE profiles SET theme = :theme WHERE id = :profileId")
+    abstract suspend fun setTheme(profileId: Long, theme: String): Int
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     abstract suspend fun deleteProfileRow(profileId: Long): Int
 
@@ -194,6 +200,10 @@ abstract class BoardDao {
             "AND profile_id = (SELECT profile_id FROM boards WHERE id = :boardId) ORDER BY screen_position"
     )
     abstract fun observeScreensOfOwner(boardId: Long): Flow<List<BoardEntity>>
+
+    /** The boards of [boardIds] that exist, in no particular order. */
+    @Query("SELECT * FROM boards WHERE id IN (:boardIds)")
+    abstract fun observeBoards(boardIds: List<Long>): Flow<List<BoardEntity>>
 
     @Query("UPDATE boards SET screen_position = :position WHERE id = :boardId")
     abstract suspend fun setScreenPosition(boardId: Long, position: Int)

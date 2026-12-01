@@ -26,7 +26,7 @@ import com.wobblebot.papotons.R
 private val QUESTION_SPACING = 12.dp
 
 /**
- * Le contrôle parental avant une zone réservée aux adultes (édition, acquittement d'une perte).
+ * Le calcul qui ouvre le mode accompagnant tant qu'aucun accompagnant n'existe, ou laisse quitter Papotons.
  * Une bonne réponse appelle [onPassed] ; une mauvaise referme le contrôle par [onClose] : pas
  * d'essais en rafale. La question n'est pas gardée à la rotation (`remember`) : une nouvelle
  * question, c'est sans gêne pour un adulte.

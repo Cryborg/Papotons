@@ -43,6 +43,11 @@
     <string name="editor_photo_no_app">Aucune appli photo n\'est disponible sur cet appareil.</string>
     <string name="editor_spoken_text">Ce que dit la case (facultatif)</string>
     <string name="editor_spoken_text_hint">Si vide, la case dit le mot affiché.</string>
+    <string name="editor_listen">Écouter</string>
+    <string name="editor_listen_description">Écouter ce que dit la case</string>
+    <string name="editor_listen_unavailable">Voix indisponible : Écouter la relance. Si elle reste muette, vérifiez la synthèse vocale dans les réglages d\'Android.</string>
+    <string name="editor_listen_language_missing">Voix française manquante : installez-en une dans les réglages de synthèse vocale d\'Android.</string>
+    <string name="editor_listen_muted">Son coupé : montez le volume des médias pour entendre la case.</string>
     <!-- Recherche de pictogrammes ARASAAC (réseau, en édition seulement). -->
     <string name="search_title">Chercher un pictogramme</string>
     <string name="search_field">Mot à chercher</string>

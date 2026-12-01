@@ -1,11 +1,13 @@
 package com.wobblebot.papotons.data
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.board.Migration4To5
 import com.wobblebot.papotons.data.profile.ProfileEntity
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -228,6 +230,64 @@ class MigrationTest {
                 cells.map { listOf(it.id, it.boardId, it.row, it.column, it.label, it.linkedBoardId, it.spokenText) },
             )
             assertTrue(cells.all { it.appPackage == null && it.appMinutes == null })
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Une colonne ajoutée, rien de recréé : chaque utilisateur garde voix et option de sortie, à la vitesse normale. */
+    @Test
+    fun version7ProfilesGainTheNormalSpeedAndKeepEverything() {
+        helper.createDatabase(DATABASE_NAME, 7).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked, voice_name) VALUES (1, 'Léo', NULL, 0, 'fr-fr-x-leo'), (2, 'Anna', NULL, 1, NULL)")
+            execSQL("INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES (1, 'home', 2, 2, 1, 1, 0), (1000, 'home', 2, 3, 2, 1, 0)")
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 8, true).apply {
+            query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+            close()
+        }
+
+        val database = buildDatabase(context, DATABASE_NAME)
+        try {
+            val (profiles, boards, _) = runBlocking { database.boardDao().snapshot() }
+            assertEquals(
+                listOf(listOf<Any?>(1L, "Léo", false, "fr-fr-x-leo"), listOf<Any?>(2L, "Anna", true, null)),
+                profiles.map { listOf(it.id, it.name, it.isExitLocked, it.voiceName) },
+            )
+            assertEquals(listOf(SpeechRate.NORMAL.percent, SpeechRate.NORMAL.percent), profiles.map { it.speechRatePercent })
+            assertEquals(listOf(1L to 1L, 1000L to 2L), boards.map { it.id to it.profileId })
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Une colonne ajoutée, rien de recréé : chaque utilisateur garde voix, vitesse et option de sortie, en clair. */
+    @Test
+    fun version8ProfilesGainTheLightThemeAndKeepEverything() {
+        helper.createDatabase(DATABASE_NAME, 8).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked, voice_name, speech_rate_percent) VALUES (1, 'Léo', NULL, 0, 'fr-fr-x-leo', 75), (2, 'Anna', NULL, 1, NULL, 100)")
+            execSQL("INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES (1, 'home', 2, 2, 1, 1, 0), (1000, 'home', 2, 3, 2, 1, 0)")
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 9, true).apply {
+            query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+            close()
+        }
+
+        val database = buildDatabase(context, DATABASE_NAME)
+        try {
+            val (profiles, boards, _) = runBlocking { database.boardDao().snapshot() }
+            assertEquals(
+                listOf(listOf<Any?>(1L, "Léo", false, "fr-fr-x-leo", 75), listOf<Any?>(2L, "Anna", true, null, 100)),
+                profiles.map { listOf(it.id, it.name, it.isExitLocked, it.voiceName, it.speechRatePercent) },
+            )
+            assertEquals(listOf(ThemeChoice.LIGHT.storedValue, ThemeChoice.LIGHT.storedValue), profiles.map { it.theme })
+            assertEquals(listOf(1L to 1L, 1000L to 2L), boards.map { it.id to it.profileId })
         } finally {
             database.close()
         }

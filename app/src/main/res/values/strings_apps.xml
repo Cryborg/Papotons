@@ -26,7 +26,7 @@
     <string name="apps_kiosk">Un gestionnaire d\'appareil verrouille cette tablette : Papotons ne peut pas ouvrir d\'autre appli.</string>
     <string name="apps_permission">Pour ramener l\'enfant sur Papotons à la fin du temps, Android demande d\'autoriser Papotons à s\'afficher par-dessus les autres applis. Dans la liste qui s\'ouvre, choisissez Papotons.</string>
     <string name="apps_permission_button">Autoriser</string>
-    <string name="apps_permission_fallback">Si rien ne s\'ouvre, quittez Papotons par le bouton Bureau, puis ouvrez Paramètres, Applis, Accès spécial, Superposition.</string>
+    <string name="apps_permission_fallback">Si rien ne s\'ouvre, fermez les Réglages, touchez Plus (⋮) en bas à droite, puis « %1$s ». Ouvrez ensuite Paramètres, Applis, Accès spécial, Superposition.</string>
     <!-- Liste des applis à choisir. -->
     <string name="app_picker_title">Choisir l\'appli</string>
     <string name="app_picker_loading">Lecture des applis installées</string>

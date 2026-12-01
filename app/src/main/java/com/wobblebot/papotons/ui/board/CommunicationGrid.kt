@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,12 +47,30 @@ import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 import kotlinx.collections.immutable.ImmutableList
 
 // Grille
 internal val GRID_PADDING = 8.dp
 internal val CELL_SPACING = TARGET_SPACING
+
+/**
+ * Une grille de [rowCount] × [columnCount] cases à [GRID_PADDING] et [CELL_SPACING] : toutes y prennent le
+ * dessin que donne leur taille commune, mesurée une fois par la grille (pas par case), dès la première image.
+ */
+@Composable
+internal fun CellGridBox(rowCount: Int, columnCount: Int, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(modifier = modifier) {
+        val cellSize = with(LocalDensity.current) {
+            val gridSize = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            GridGeometry(gridSize, rowCount, columnCount, GRID_PADDING.toPx(), CELL_SPACING.toPx()).cellSize.toDpSize()
+        }
+        CompositionLocalProvider(LocalCellFaceLayout provides cellFaceLayout(cellSize)) {
+            content()
+        }
+    }
+}
 
 // Glisser-déposer, en édition : la place d'origine de la case portée reste visible, en pâle.
 private const val LIFTED_ORIGIN_ALPHA = 0.35f
@@ -94,55 +114,58 @@ fun CommunicationGrid(
             up = stringResource(R.string.edit_move_up),
             down = stringResource(R.string.edit_move_down),
         )
-        Box(modifier = modifier.onSizeChanged { gridSize = it.toSize() }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(GRID_PADDING),
-                verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
-            ) {
-                for ((rowIndex, row) in grid.withIndex()) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
-                    ) {
-                        for ((columnIndex, cell) in row.withIndex()) {
-                            val slot = GridSlot(rowIndex, columnIndex)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            ) {
-                                when {
-                                    cell != null -> CellButton(
-                                        cell = cell,
-                                        isEditing = isEditing,
-                                        onClick = { onCellClick(cell) },
-                                        onLongClick = { onCellLongClick(cell) },
-                                        isLifted = drag.cell?.id == cell.id,
-                                        drag = if (isEditing) drag else null,
-                                        slot = slot,
-                                        geometry = geometry,
-                                        onCellMoved = onCellMoved,
-                                        moveActions = if (isEditing) {
-                                            remember(cell, slot, rowCount, columnCount, moveLabels, onCellMoved) {
-                                                moveActions(slot, rowCount, columnCount, moveLabels) { target -> onCellMoved(cell, target.row, target.column) }
-                                            }
-                                        } else {
-                                            emptyList()
-                                        },
-                                    )
-                                    isEditing -> AddSlot(rowIndex, columnIndex, onClick = { onEmptySlotClick(rowIndex, columnIndex) })
+        // The free slots and the drop ring of edition stay light too: they sit among the cells.
+        LightCellColors {
+            CellGridBox(rowCount, columnCount, modifier.onSizeChanged { gridSize = it.toSize() }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(GRID_PADDING),
+                    verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
+                ) {
+                    for ((rowIndex, row) in grid.withIndex()) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
+                        ) {
+                            for ((columnIndex, cell) in row.withIndex()) {
+                                val slot = GridSlot(rowIndex, columnIndex)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                ) {
+                                    when {
+                                        cell != null -> CellButton(
+                                            cell = cell,
+                                            isEditing = isEditing,
+                                            onClick = { onCellClick(cell) },
+                                            onLongClick = { onCellLongClick(cell) },
+                                            isLifted = drag.cell?.id == cell.id,
+                                            drag = if (isEditing) drag else null,
+                                            slot = slot,
+                                            geometry = geometry,
+                                            onCellMoved = onCellMoved,
+                                            moveActions = if (isEditing) {
+                                                remember(cell, slot, rowCount, columnCount, moveLabels, onCellMoved) {
+                                                    moveActions(slot, rowCount, columnCount, moveLabels) { target -> onCellMoved(cell, target.row, target.column) }
+                                                }
+                                            } else {
+                                                emptyList()
+                                            },
+                                        )
+                                        isEditing -> AddSlot(rowIndex, columnIndex, onClick = { onEmptySlotClick(rowIndex, columnIndex) })
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                val lifted = drag.cell
+                if (lifted != null) LiftedCell(lifted, geometry, drag, hoveredSlot)
             }
-            val lifted = drag.cell
-            if (lifted != null) LiftedCell(lifted, geometry, drag, hoveredSlot)
         }
     }
 }

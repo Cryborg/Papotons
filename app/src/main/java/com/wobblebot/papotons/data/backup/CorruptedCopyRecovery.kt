@@ -15,6 +15,8 @@ import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
@@ -28,11 +30,14 @@ private const val FIRST_SCHEMA_WITH_SCREENS = 5
 /** Le premier schéma avec les applis des utilisateurs (`profile_apps`). */
 internal const val FIRST_SCHEMA_WITH_PROFILE_APPS = 10
 
+/** Le schéma de la version actuelle de la base (`InvariantsTest` tient l'égalité). */
+private const val LATEST_SCHEMA = 10
+
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2
 
 /** Les schémas que Papotons a écrits. */
-val RECOVERABLE_SCHEMAS = 1..FIRST_SCHEMA_WITH_PROFILE_APPS
+val RECOVERABLE_SCHEMAS = 1..LATEST_SCHEMA
 
 /** Un caractère de remplacement stocké tel quel : le texte a été abîmé avant d'être écrit (décodé ailleurs sans vérification). */
 private const val REPLACEMENT_CHARACTER = '\uFFFD'
@@ -129,7 +134,7 @@ private fun recoverProfiles(
         if (id in profiles) {
             // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
             // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
-            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true, voiceName = null)
+            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true, voiceName = null, speechRatePercent = SpeechRate.NORMAL.percent, theme = ThemeChoice.LIGHT.storedValue)
             degrade("profile id repeated")
             continue
         }
@@ -140,7 +145,19 @@ private fun recoverProfiles(
         val isExitLocked = row.long("is_exit_locked") != 0L
         // Absente d'une copie d'avant les voix, ou brouillée : la voix automatique.
         val voiceName = storableVoiceName(row.readableText("voice_name"))
-        profiles[id] = ProfileEntity(id = id, name = name, startBoardId = row.long("start_board_id"), isExitLocked = isExitLocked, voiceName = voiceName)
+        // Absente d'une copie d'avant les vitesses, ou brouillée : la vitesse normale.
+        val speechRate = SpeechRate.fromPercent(row.int("speech_rate_percent"))
+        // Missing from a copy older than themes, or scrambled: light.
+        val theme = ThemeChoice.fromStored(row.readableText("theme"))
+        profiles[id] = ProfileEntity(
+            id = id,
+            name = name,
+            startBoardId = row.long("start_board_id"),
+            isExitLocked = isExitLocked,
+            voiceName = voiceName,
+            speechRatePercent = speechRate.percent,
+            theme = theme.storedValue,
+        )
     }
     return profiles
 }

@@ -33,7 +33,7 @@ private val TAB_MAX_WIDTH = 200.dp
 private val TAB_HORIZONTAL_PADDING = 16.dp
 
 /**
- * Les écrans de l'enfant, au centre de la barre du bas : en toucher un ouvre cet écran. Celui de
+ * Les écrans de l'enfant, dans la barre du bas ([BoardAdultBar] les place) : en toucher un ouvre cet écran. Celui de
  * l'écran ouvert ([selectedId], même depuis un de ses dossiers) est plein, les autres ont un contour.
  * Chaque pastille est sa cible entière, sur toute l'épaisseur de la barre, à [TARGET_SPACING] de la
  * voisine ; la rangée défile quand ils ne tiennent pas, et ramène toujours l'écran ouvert en vue

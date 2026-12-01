@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre du bas, synthèse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F5FAD}a:hover{color:#14427A}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1160px; box-sizing: border-box; padding: 56px; background: #F4F5F7; color: #1A1A1A; font-family: Roboto, sans-serif; display: flex; flex-direction: column; gap: 40px">
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700">La barre du bas sur téléphone</h1>
+<p style="margin: 0; font-size: 18px; color: #4A4A4A; max-width: 1100px">Échelle 1 dp = 1 px. Trois chantiers ajoutent à gauche Applis, Partager et un prénom touchable. Sur un téléphone tenu droit, la barre de 48 dp ne loge plus tout : quatre variantes à comparer (planches A, B, C, D).</p>
+</header>
+
+<div style="display: flex; gap: 56px; align-items: flex-start">
+
+<figure style="margin: 0; width: 380px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Aujourd'hui, 360 dp, deux écrans</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Clavier, prénom (texte), écrans centrés. La rangée d'onglets n'a que 120 dp : « Maison » entier, « École » coupé (≈ 34 dp visibles), la rangée défile, et le prénom se réduit à « L… ».</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<div style="position: absolute; left: 72px; top: 0; width: 40px; height: 48px; display: flex; align-items: center; gap: 6px; color: #4A4A4A; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Léo</span></div>
+<div style="position: absolute; left: 120px; top: 0; width: 120px; height: 48px; overflow: hidden">
+<button aria-label="Maison, écran ouvert" style="position: absolute; left: 0; top: 0; width: 78px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 0; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; font: 500 14px Roboto, sans-serif">Maison</button>
+<button aria-label="École" style="position: absolute; left: 86px; top: 0; width: 70px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; font: 500 14px Roboto, sans-serif">École</button>
+</div>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Cotes (dp) : 16 | Clavier 48 | 8 | prénom 40 | 8 | onglets 120, qui défilent | 8 | Bureau 48 | 8 | Réglages 48 | 8</p>
+</figure>
+
+<figure style="margin: 0; width: 380px; display: flex; flex-direction: column; gap: 12px">
+<figcaption style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 18px; font-weight: 700">Les ajouts, sans changer la mise en page</span>
+<span style="font-size: 14px; color: #4A4A4A; line-height: 20px">Clavier, Applis, Partager et le prénom touchable vont jusqu'à 232 dp, Bureau commence à 248 : il reste 0 dp pour les écrans. Les onglets centrés recouvrent Partager et le prénom.</span>
+</figcaption>
+<div style="width: 380px; height: 258px; box-sizing: border-box; padding: 0 10px 10px; background: #1A1A1A; border-radius: 0 0 30px 30px">
+<div style="position: relative; width: 360px; height: 248px; background: #FFFFFF; border-radius: 0 0 18px 18px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 360px; height: 200px; box-sizing: border-box; padding: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+<div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div><div style="background: #DDE2E8; border-radius: 12px"></div>
+</div>
+<div style="position: absolute; left: 120px; top: 148px; height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; background: #B3261E; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center">0 dp pour les écrans</div>
+<div style="position: absolute; left: 0; top: 200px; width: 360px; height: 48px; background: #EEF2F7">
+<button aria-label="Ouvrir le clavier" style="position: absolute; left: 16px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+<button aria-label="Applis" style="position: absolute; left: 72px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z"/></svg></button>
+<button aria-label="Partager la phrase" style="position: absolute; left: 128px; top: 0; width: 48px; height: 48px; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; color: #1A1A1A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+<button aria-label="Léo, changer de personne" style="position: absolute; left: 184px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+<div aria-hidden="true" style="position: absolute; left: 120px; top: 0; width: 156px; height: 48px; opacity: 0.55">
+<div style="position: absolute; left: 0; top: 0; width: 78px; height: 48px; border-radius: 12px; background: #1F5FAD; color: #FFFFFF; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center">Maison</div>
+<div style="position: absolute; left: 86px; top: 0; width: 70px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center">École</div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 120px; top: 0; width: 120px; height: 48px; box-sizing: border-box; border: 2px dashed #B3261E; border-radius: 12px"></div>
+<button aria-label="Bureau" style="position: absolute; left: 248px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+<button aria-label="Réglages" style="position: absolute; left: 304px; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: transparent; color: #4A4A4A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A4A4A; line-height: 18px">Cotes (dp) : 16 | Clavier 48 | 8 | Applis 48 | 8 | Partager 48 | 8 | prénom 48 | 8 | écrans 0 | 8 | Bureau 48 | 8 | Réglages 48 | 8</p>
+</figure>
+
+<section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Le vocabulaire de la barre</h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; font-size: 14px; line-height: 20px; color: #1A1A1A">
+<li style="display: flex; gap: 12px; align-items: center"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; box-sizing: border-box; border: 1px solid #5F6875; border-radius: 12px; background: #FFFFFF"></span><span>Bouton de l'enfant : carte blanche au contour 1 dp, 48 dp, coins 12 dp. Toute la carte est la cible.</span></li>
+<li style="display: flex; gap: 12px; align-items: center"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 12px; background: #1F5FAD"></span><span>Plein bleu : l'écran ouvert, ou le bouton dont le panneau est ouvert (clavier, liste, plateau).</span></li>
+<li style="display: flex; gap: 12px; align-items: center"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 24px; background: #E2E7EE"></span><span>Bouton des adultes (prénom, Bureau, Réglages) : icône sans contour, cible ronde de 48 dp.</span></li>
+<li style="display: flex; gap: 12px; align-items: center"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 12px; background: #FFC94D"></span><span>Ambre : mode accompagnant, toute la barre change de fond, la personne devient une clé.</span></li>
+</ul>
+</section>
+
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">Place laissée aux onglets d'écrans (dp)</h2>
+<p style="margin: 0; font-size: 15px; color: #4A4A4A; line-height: 22px; max-width: 1200px">Largeur de barre W, k boutons de l'enfant à gauche (56 dp chacun avec l'écart), prénom à 48 : W − 144 − (56 k + 48). Un onglet ne rétrécit pas : il garde sa largeur naturelle (texte 14 sp et 16 dp de marge de chaque côté, de 48 à 200 dp) dans une rangée qui défile. « Maison » ≈ 78 dp, « École » ≈ 70 dp : deux onglets entiers ≈ 156 dp avec l'écart, davantage à police agrandie.</p>
+<table style="border-collapse: collapse; font-size: 16px; width: 1100px">
+<thead>
+<tr style="background: #E2E7EE">
+<th scope="col" style="text-align: left; padding: 12px 16px; font-weight: 700">Boutons de l'enfant à gauche</th>
+<th scope="col" style="text-align: right; padding: 12px 16px; font-weight: 700">360</th>
+<th scope="col" style="text-align: right; padding: 12px 16px; font-weight: 700">384</th>
+<th scope="col" style="text-align: right; padding: 12px 16px; font-weight: 700">412</th>
+<th scope="col" style="text-align: right; padding: 12px 16px; font-weight: 700">Téléphone couché (≈ 780)</th>
+</tr>
+</thead>
+<tbody>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3">
+<th scope="row" style="text-align: left; padding: 12px 16px; font-weight: 400">Clavier seul</th>
+<td style="text-align: right; padding: 12px 16px">112</td>
+<td style="text-align: right; padding: 12px 16px">136</td>
+<td style="text-align: right; padding: 12px 16px">164</td>
+<td style="text-align: right; padding: 12px 16px">532</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3">
+<th scope="row" style="text-align: left; padding: 12px 16px; font-weight: 400">Clavier + Applis</th>
+<td style="text-align: right; padding: 12px 16px">56</td>
+<td style="text-align: right; padding: 12px 16px">80</td>
+<td style="text-align: right; padding: 12px 16px">108</td>
+<td style="text-align: right; padding: 12px 16px">476</td>
+</tr>
+<tr style="background: #FFFFFF">
+<th scope="row" style="text-align: left; padding: 12px 16px; font-weight: 400">Clavier + Applis + Partager</th>
+<td style="text-align: right; padding: 12px 16px; font-weight: 700; color: #B3261E">0</td>
+<td style="text-align: right; padding: 12px 16px">24</td>
+<td style="text-align: right; padding: 12px 16px">52</td>
+<td style="text-align: right; padding: 12px 16px">420</td>
+</tr>
+</tbody>
+</table>
+<p style="margin: 0; font-size: 15px; color: #1A1A1A; line-height: 22px; max-width: 1200px">Lecture : à 360 avec Clavier seul (112 dp), « Maison » entier et « École » coupé, ≈ 26 dp visibles ; avec Applis (56 dp), même l'onglet ouvert est coupé ; avec les trois boutons, rien. Tenu droit, seule la case 412 / Clavier seul (164) montre deux onglets entiers.</p>
+<p style="margin: 0; font-size: 15px; color: #1A1A1A; line-height: 22px; max-width: 1200px"><strong>Largeur de barre pour voir « Maison » et « École » entiers : 404 dp avec Clavier seul, 460 dp avec Applis, 516 dp avec Partager.</strong> Un téléphone tenu droit fait au plus ≈ 430 dp.</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.speech
 
 import android.speech.tts.TextToSpeech
+import com.wobblebot.papotons.domain.SpeechRate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,11 +21,15 @@ class RecoveringSpeakerTest {
         var isShutDown = false
         var voices = listOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.FRANCE, isOffline = true))
         val usedVoices = mutableListOf<String?>()
-        val previews = mutableListOf<Pair<String, String?>>()
+        val previews = mutableListOf<Triple<String, String?, SpeechRate>>()
+
+        /** Les vitesses et les mots, dans l'ordre où le moteur les a reçus. */
+        val events = mutableListOf<String>()
 
         override fun speak(text: String, interrupt: Boolean): Boolean {
             val accepts = acceptsSpeech && text != refusedText
             if (accepts) {
+                events += "say $text"
                 spoken += text
                 interruptions += interrupt
             }
@@ -44,10 +49,14 @@ class RecoveringSpeakerTest {
             usedVoices += name
         }
 
+        override fun useSpeechRate(rate: SpeechRate) {
+            events += "rate $rate"
+        }
+
         override fun refreshVoices(): List<VoiceOption> = voices
 
-        override fun preview(text: String, voiceName: String?): Boolean {
-            if (acceptsSpeech) previews += text to voiceName
+        override fun preview(text: String, voiceName: String?, rate: SpeechRate): Boolean {
+            if (acceptsSpeech) previews += Triple(text, voiceName, rate)
             return acceptsSpeech
         }
 
@@ -613,12 +622,12 @@ class RecoveringSpeakerTest {
     @Test
     fun `a voice is heard only once the engine is ready`() {
         val speaker = RecoveringSpeaker(factory, scheduler)
-        speaker.preview("bonjour", "fr-b")
+        speaker.preview("bonjour", "fr-b", SpeechRate.FAST)
         engine(0).callbacks.onInit(true)
 
-        speaker.preview("bonjour", "fr-b")
+        speaker.preview("bonjour", "fr-b", SpeechRate.FAST)
 
-        assertEquals(listOf("bonjour" to "fr-b"), engine(0).previews)
+        assertEquals(listOf(Triple("bonjour", "fr-b", SpeechRate.FAST)), engine(0).previews)
         assertEquals(emptyList<String>(), engine(0).spoken)
     }
 
@@ -628,12 +637,74 @@ class RecoveringSpeakerTest {
         engine(0).callbacks.onInit(true)
         engine(0).acceptsSpeech = false
 
-        speaker.preview("bonjour", "fr-b")
+        speaker.preview("bonjour", "fr-b", SpeechRate.NORMAL)
         engine(1).callbacks.onInit(true)
 
         assertTrue(engine(0).isShutDown)
         assertEquals(SpeechStatus.Ready, speaker.status.value)
         assertEquals(emptyList<String>(), engine(1).spoken)
-        assertEquals(emptyList<Pair<String, String?>>(), engine(1).previews)
+        assertEquals(emptyList<Triple<String, String?, SpeechRate>>(), engine(1).previews)
+    }
+
+    @Test
+    fun `the speed wanted before the init reaches the engine before the waiting words, and every engine recreated`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useSpeechRate(SpeechRate.SLOW)
+        speaker.speak("je", interrupt = false)
+        engine(0).callbacks.onInit(true)
+        engine(0).acceptsSpeech = false
+
+        speaker.speak("veux", interrupt = false)
+        engine(1).callbacks.onInit(true)
+
+        assertEquals(listOf("rate SLOW", "say je"), engine(0).events)
+        assertEquals(listOf("rate SLOW", "say veux"), engine(1).events)
+    }
+
+    @Test
+    fun `without a voice of the language, the speed still applies`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useSpeechRate(SpeechRate.FAST)
+        engine(0).hasLocalVoice = false
+        engine(0).callbacks.onInit(true)
+
+        speaker.useSpeechRate(SpeechRate.VERY_SLOW)
+        speaker.speak("je", interrupt = false)
+
+        assertEquals(SpeechStatus.LanguageMissing, speaker.status.value)
+        assertEquals(listOf("rate FAST", "rate VERY_SLOW", "say je"), engine(0).events)
+    }
+
+    @Test
+    fun `a speed changed while the engine starts waits for its init`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        speaker.useSpeechRate(SpeechRate.FAST)
+        speaker.useSpeechRate(SpeechRate.SLOW)
+        assertEquals(emptyList<String>(), engine(0).events)
+
+        engine(0).callbacks.onInit(true)
+
+        assertEquals(listOf("rate SLOW"), engine(0).events)
+    }
+
+    @Test
+    fun `a speed changed once the engine is ready reaches it at once`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        engine(0).callbacks.onInit(true)
+
+        speaker.useSpeechRate(SpeechRate.SLOW)
+        speaker.useSpeechRate(SpeechRate.FAST)
+
+        assertEquals(listOf("rate NORMAL", "rate SLOW", "rate FAST"), engine(0).events)
+    }
+
+    @Test
+    fun `a failed engine gets no speed`() {
+        val speaker = RecoveringSpeaker(factory, scheduler)
+        engine(0).callbacks.onInit(false)
+
+        speaker.useSpeechRate(SpeechRate.SLOW)
+
+        assertEquals(emptyList<String>(), engine(0).events)
     }
 }

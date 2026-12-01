@@ -4,7 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,8 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,21 +31,30 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppAvailability
 import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Picture
 
 private val CELL_CONTENT_PADDING = 6.dp
+// Case basse (téléphone couché) : chaque dp de marge est pris au picto.
+private val LOW_CELL_CONTENT_PADDING = 3.dp
+private val LOW_CELL_MAX_HEIGHT = 56.dp
+// Case au moins aussi large que ce rapport à sa hauteur : picto à gauche et libellé à droite (dessus, le
+// picto n'aurait que quelques dp de haut). L'accueil d'une tablette de 1280 × 800 dp couchée reste en dessous.
+private const val WIDE_CELL_RATIO = 2f
 private val PHOTO_SHAPE = RoundedCornerShape(6.dp)
-// Dossier : icône au-dessus du libellé (texte seul) ou marque dans le coin, au-dessus du picto qui
-// descend d'autant (une marque devant le libellé ne laissait rien au mot sur téléphone).
+// Dossier : icône au-dessus du libellé (texte seul, devant lui en case large) ou marque dans le coin,
+// au-dessus du picto qui descend d'autant. En case large, pas de marque : le contour épais suffit, et la
+// marque devant le picto prenait au libellé le quart de sa largeur : « Nourriture » y rapetissait nettement.
 private val FOLDER_ICON_SIZE = 20.dp
 // Une tuile d'appli garde la place de la marque d'indisponibilité : son icône ne bouge pas quand elle paraît.
 private val CORNER_MARK_SIZE = 16.dp
@@ -69,6 +82,18 @@ const val PICTOGRAM_TEST_TAG = "pictogram"
 const val FOLDER_MARK_TEST_TAG = "folder_mark"
 const val APP_UNAVAILABLE_MARK_TEST_TAG = "app_unavailable_mark"
 
+/** Le dessin commun aux cases d'une grille, décidé par leur taille commune : la grille reste régulière. */
+@Immutable
+internal data class CellFaceLayout(val isWide: Boolean, val contentPadding: Dp)
+
+internal fun cellFaceLayout(cellSize: DpSize): CellFaceLayout = CellFaceLayout(
+    isWide = cellSize.height > 0.dp && cellSize.width >= cellSize.height * WIDE_CELL_RATIO,
+    contentPadding = if (cellSize.height < LOW_CELL_MAX_HEIGHT) LOW_CELL_CONTENT_PADDING else CELL_CONTENT_PADDING,
+)
+
+/** Posé par [CellGridBox] ; ailleurs, le dessin d'une case haute. */
+internal val LocalCellFaceLayout = staticCompositionLocalOf { CellFaceLayout(isWide = false, contentPadding = CELL_CONTENT_PADDING) }
+
 /**
  * Le dessin d'une case, dans la grille comme dans la page des formes : picto (ou photo) et libellé à
  * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque. Une tuile de la page des applis
@@ -76,40 +101,80 @@ const val APP_UNAVAILABLE_MARK_TEST_TAG = "app_unavailable_mark"
  */
 @Composable
 internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false, app: AppLink? = null) {
-    val hasCornerMark = isFolder || app != null
+    val layout = LocalCellFaceLayout.current
+    val hasFolderMark = isFolder && picture != null && !layout.isWide
+    val hasCornerMark = app != null || hasFolderMark
     // fillMaxSize : sans lui, le contenu d'une case en texte seul se colle en haut à gauche.
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(CELL_CONTENT_PADDING),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (picture != null || app != null) {
-                // Parts fixes : la taille adaptative du libellé ne peut pas écraser le picto,
-                // et la place est réservée avant même que l'image ne soit décodée.
-                val imageModifier = Modifier
-                    .weight(PICTOGRAM_WEIGHT)
-                    .fillMaxWidth()
-                    .then(if (hasCornerMark) Modifier.clearOfCornerMark() else Modifier)
-                if (picture != null) CellPicture(picture, imageModifier) else if (app != null) AppIcon(app.packageName, imageModifier)
-                CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(LABEL_WEIGHT).fillMaxWidth())
-            } else {
-                if (isFolder) FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
-                CellLabel(label, LABEL_MAX_FONT_SIZE, Modifier)
-            }
+        if (layout.isWide && (picture != null || app != null || isFolder)) {
+            WideCellFace(label, picture, app, hasCornerMark, layout.contentPadding)
+        } else {
+            TallCellFace(label, picture, isFolder, app, hasCornerMark, layout.contentPadding)
         }
         val markModifier = Modifier
             .align(Alignment.TopStart)
-            .padding(CELL_CONTENT_PADDING)
+            .padding(layout.contentPadding)
             .size(CORNER_MARK_SIZE)
         if (app != null) {
             if (LocalAppAvailability.current(app) != AppAvailability.Available) UnavailableMark(markModifier)
-        } else if (isFolder && picture != null) {
+        } else if (hasFolderMark) {
             FolderIcon(markModifier.testTag(FOLDER_MARK_TEST_TAG))
         }
     }
+}
+
+@Composable
+private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, app: AppLink?, hasCornerMark: Boolean, contentPadding: Dp) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (picture != null || app != null) {
+            // Parts fixes : la taille adaptative du libellé ne peut pas écraser le picto,
+            // et la place est réservée avant même que l'image ne soit décodée.
+            val imageModifier = Modifier
+                .weight(PICTOGRAM_WEIGHT)
+                .fillMaxWidth()
+                .then(if (hasCornerMark) Modifier.clearOfCornerMark() else Modifier)
+            CellImage(picture, app, imageModifier)
+            CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(LABEL_WEIGHT).fillMaxWidth())
+        } else {
+            if (isFolder) FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
+            CellLabel(label, LABEL_MAX_FONT_SIZE, Modifier)
+        }
+    }
+}
+
+/**
+ * Case large : l'image carrée à gauche, à toute la hauteur, après la marque d'une case Appli (ou l'icône d'un
+ * dossier sans image) ; le libellé dans le reste. Dessus, l'icône ne laisserait presque rien au mot.
+ */
+@Composable
+private fun WideCellFace(label: String, picture: Picture?, app: AppLink?, hasCornerMark: Boolean, contentPadding: Dp) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .then(if (hasCornerMark) Modifier.padding(start = CORNER_MARK_SIZE) else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(contentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (picture != null || app != null) {
+            CellImage(picture, app, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+        } else {
+            FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
+        }
+        CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+/** Le picto ou la photo de la case, sinon l'icône de son appli. */
+@Composable
+private fun CellImage(picture: Picture?, app: AppLink?, modifier: Modifier) {
+    if (picture != null) CellPicture(picture, modifier) else if (app != null) AppIcon(app.packageName, modifier)
 }
 
 /** Comme un picto : place tenue avant le décodage, décodée à la demande. */
@@ -189,7 +254,7 @@ internal fun Pictogram(pictogramId: Long, modifier: Modifier) {
 
 /**
  * Descend l'image d'un dossier ou d'une tuile d'appli sous la marque du coin, seulement s'il la toucherait : dans une case
- * plate (téléphone couché), le picto carré centré passe à côté, et le descendre l'effaçait presque.
+ * plate (accueil d'une tablette couchée), le picto carré centré passe à côté, et le descendre l'effaçait presque.
  */
 private fun Modifier.clearOfCornerMark() = layout { measurable, constraints ->
     val mark = CORNER_MARK_SIZE.roundToPx()

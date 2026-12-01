@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.ui.board
 
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.speech.Speaker
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.speech.VoiceOption
@@ -9,7 +10,8 @@ class FakeSpeaker : Speaker {
     override val status = MutableStateFlow(SpeechStatus.Ready)
     override val voices = MutableStateFlow<List<VoiceOption>>(emptyList())
     val usedVoices = mutableListOf<String?>()
-    val previews = mutableListOf<Pair<String, String?>>()
+    val usedSpeechRates = mutableListOf<SpeechRate>()
+    val previews = mutableListOf<Triple<String, String?, SpeechRate>>()
     val spoken = mutableListOf<String>()
     val interruptions = mutableListOf<Boolean>()
     var recoverCount = 0
@@ -30,12 +32,16 @@ class FakeSpeaker : Speaker {
         usedVoices += name
     }
 
+    override fun useSpeechRate(rate: SpeechRate) {
+        usedSpeechRates += rate
+    }
+
     override fun refreshVoices() {
         refreshCount++
     }
 
-    override fun preview(text: String, voiceName: String?) {
-        previews += text to voiceName
+    override fun preview(text: String, voiceName: String?, rate: SpeechRate) {
+        previews += Triple(text, voiceName, rate)
     }
 
     override fun stop() {

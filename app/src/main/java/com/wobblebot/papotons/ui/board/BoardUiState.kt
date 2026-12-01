@@ -10,6 +10,7 @@ import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 /** La grille affichée, ses cases déjà rangées par position (`null` = emplacement libre). */
 @Immutable
@@ -24,7 +25,19 @@ data class DisplayedBoard(
     val rootId: Long = id,
     /** Les écrans de l'utilisateur, dans l'ordre des onglets ; arrivés avec la grille. */
     val screens: ImmutableList<Screen> = persistentListOf(),
-)
+    /** Names of the boards below this one in the stack, from the screen to the parent folder; they come with the board. */
+    val ancestors: ImmutableList<String> = persistentListOf(),
+) {
+    /** The breadcrumb, from the screen to this board. */
+    val path: ImmutableList<String> = (ancestors + name).toImmutableList()
+}
+
+/**
+ * Une séance du mode accompagnant. [caregiverId] : l'accompagnant qui a donné son code, `null` si le
+ * calcul l'a ouverte (aucun accompagnant). Il peut avoir été supprimé depuis : la séance continue.
+ */
+@Immutable
+data class CaregiverSession(val caregiverId: Long?)
 
 @Immutable
 data class BoardUiState(
@@ -39,9 +52,11 @@ data class BoardUiState(
     val isMuted: Boolean = false,
     /** Un appui sur « Son coupé » n'a pas pu monter le son : modale pour l'adulte. */
     val isVolumeLockedDialogOpen: Boolean = false,
-    /** Mode édition, ouvert par un adulte après le contrôle parental. */
+    /** Le mode accompagnant, ouvert par le contrôle des adultes ; `null` : le mode utilisateur. */
+    val caregiverSession: CaregiverSession? = null,
+    /** Mode édition, dans le mode accompagnant seulement. */
     val isEditing: Boolean = false,
-    /** La page des Réglages ouverte (par un adulte après le contrôle, ou depuis l'édition), `null` s'ils sont fermés. */
+    /** La page des Réglages ouverte (dans le mode accompagnant seulement), `null` s'ils sont fermés. */
     val settingsPage: SettingsPage? = null,
     /** Le dernier déplacement de case a échoué (en édition) : rien n'a bougé. */
     val hasMoveFailed: Boolean = false,
@@ -57,6 +72,8 @@ data class BoardUiState(
     val isAppsPageOpen: Boolean = false,
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
+
+    val isCaregiverMode: Boolean get() = caregiverSession != null
 
     val isKeyboardOpen: Boolean get() = keyboard != null
 

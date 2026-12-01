@@ -20,9 +20,12 @@ import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.KeyboardInput
+import com.wobblebot.papotons.domain.QUESTION_MARK
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
+import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.domain.endsWithQuestion
 import com.wobblebot.papotons.domain.isInside
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.domain.sentenceText
@@ -47,11 +50,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -69,6 +71,7 @@ internal const val OVERLAY_PAGE_START_WINDOW_MS = 5_000L
 private data class SecondaryState(
     val isMuted: Boolean,
     val isVolumeLockedDialogOpen: Boolean,
+    val caregiverSession: CaregiverSession?,
     val isEditing: Boolean,
     val settingsPage: SettingsPage?,
     val hasMoveFailed: Boolean,
@@ -76,8 +79,13 @@ private data class SecondaryState(
     val pictogramSearch: PictogramSearchState?,
 )
 
-/** Les deux zones réservées aux adultes. */
-private data class AdultState(val isEditing: Boolean, val settingsPage: SettingsPage?, val hasMoveFailed: Boolean)
+/** Le mode accompagnant et les deux zones qui lui sont réservées. */
+private data class AdultState(
+    val caregiverSession: CaregiverSession?,
+    val isEditing: Boolean,
+    val settingsPage: SettingsPage?,
+    val hasMoveFailed: Boolean,
+)
 internal const val NAVIGATION_KEY = "navigation"
 internal const val MESSAGE_KEY = "message"
 internal const val STOP_TIMEOUT_MS = 5_000L
@@ -109,9 +117,11 @@ class BoardViewModel @Inject constructor(
     private val isVolumeLockedDialogOpen = MutableStateFlow(false)
 
     /**
-     * Le mode édition, son éditeur et les Réglages, derrière le contrôle parental : jamais dans
-     * [savedState], pour qu'aucun ne se rouvre sans contrôle après la mort du processus.
+     * Le mode accompagnant, et ce qu'il est seul à ouvrir : le mode édition, son éditeur et les
+     * Réglages. Jamais dans [savedState], pour qu'aucun ne se rouvre sans contrôle après la mort du
+     * processus. Règle tenue par chaque entrée : [isEditing] ou [settingsPage] impliquent une séance.
      */
+    private val caregiverSession = MutableStateFlow<CaregiverSession?>(null)
     private val isEditing = MutableStateFlow(false)
     /**
      * La page des Réglages ouverte, `null` s'ils sont fermés. Ici et pas dans l'écran : gardée à la
@@ -158,37 +168,45 @@ class BoardViewModel @Inject constructor(
         elapsedRealtimeMs = { elapsedRealtimeMs() },
         openRootBoardId = { navigation.value.first() },
         folderSize = ::displayedFolderSize,
-        onPhotoTooLate = ::onStopEditing,
+        onPhotoTooLate = ::onAdultLeft,
     )
 
     /** Un choix de photo est en cours : l'appli passe par `ON_STOP` sans que l'adulte soit parti. */
     val isAwaitingPhoto: Boolean get() = cellEditing.isAwaitingPhoto
 
-    /** When Android's print dialog opened; `null` while none is open. */
-    private var printOpenedAtMs: Long? = null
+    /** When the adult opened the print dialog or the share sheet; `null` while none is open. */
+    private var otherAppOpenedAtMs: Long? = null
 
-    /** The print dialog covers the app: an `ON_STOP` meanwhile is no departure, within the photo's delay. */
-    val isAwaitingPrint: Boolean get() = printOpenedAtMs?.let { elapsedRealtimeMs() - it <= PHOTO_REQUEST_TIMEOUT_MS } == true
+    /** The print dialog or share sheet covers the app: an `ON_STOP` meanwhile is no departure, within the photo's delay. */
+    val isOtherAppOpen: Boolean get() = otherAppOpenedAtMs?.let { elapsedRealtimeMs() - it <= PHOTO_REQUEST_TIMEOUT_MS } == true
 
-    fun onPrintOpened() {
-        printOpenedAtMs = elapsedRealtimeMs()
+    fun onOtherAppOpened() {
+        otherAppOpenedAtMs = elapsedRealtimeMs()
     }
 
     /**
      * `ON_RESUME`, not `ON_START`: in dark mode the print dialog is translucent and never stops the app.
-     * Back too late, the adult has likely left and the child took the tablet: the edit ends, as for a photo.
+     * Back too late, the adult has likely left and the child took the tablet: the caregiver mode ends, as for a photo.
      */
     fun onResumed() {
-        val openedAtMs = printOpenedAtMs ?: return
-        printOpenedAtMs = null
+        val openedAtMs = otherAppOpenedAtMs ?: return
+        otherAppOpenedAtMs = null
         if (elapsedRealtimeMs() - openedAtMs > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Print dialog closed too late, edit mode ended")
-            onStopEditing()
+            Log.i(TAG, "Print dialog or share sheet closed too late")
+            onAdultLeft()
         }
     }
 
     /** Depuis quand la page d'Android « afficher par-dessus les autres applis » est demandée ; `null` sinon. */
     private var overlayPermissionRequestedAtMs: Long? = null
+
+    /**
+     * La page d'autorisation, demandée depuis les Réglages, fait passer Papotons par `ON_STOP` sans que
+     * l'adulte soit parti. Seulement dans [OVERLAY_PAGE_START_WINDOW_MS] : appli épinglée, elle peut ne
+     * jamais s'ouvrir, et un vrai départ plus tard doit terminer le mode accompagnant.
+     */
+    val isAwaitingOverlayPermission: Boolean
+        get() = overlayPermissionRequestedAtMs?.let { elapsedRealtimeMs() - it <= OVERLAY_PAGE_START_WINDOW_MS } == true
 
     fun onOverlayPermissionRequested() {
         overlayPermissionRequestedAtMs = elapsedRealtimeMs()
@@ -199,31 +217,16 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * Un départ de l'appli (`ON_STOP` hors rotation). L'édition se termine, sauf si l'adulte vient
-     * d'ouvrir une autre appli pour elle (photo, document [isAwaitingDocument], impression, page
-     * d'autorisation) ; les Réglages se ferment, sauf pour la page d'autorisation, demandée depuis eux.
-     * Cette page ne compte que si elle part dans [OVERLAY_PAGE_START_WINDOW_MS] : appli épinglée, elle
-     * peut ne jamais s'ouvrir, et un vrai départ plus tard ne doit pas laisser les Réglages ouverts.
-     */
-    fun onLeaving(isAwaitingDocument: Boolean) {
-        val isAwaitingOverlayPermission = overlayPermissionRequestedAtMs?.let { elapsedRealtimeMs() - it <= OVERLAY_PAGE_START_WINDOW_MS } == true
-        if (!isAwaitingOverlayPermission) overlayPermissionRequestedAtMs = null
-        if (!isAwaitingOverlayPermission && !isAwaitingPhoto && !isAwaitingDocument && !isAwaitingPrint) onStopEditing()
-        if (!isAwaitingOverlayPermission) onCloseSettings()
-    }
-
-    /**
      * `ON_START`. Attendu au retour plutôt qu'au résultat : la page d'Android peut s'ouvrir dans sa
      * propre tâche et rendre un résultat avant même que Papotons ne passe par `ON_STOP`. Revenu trop
-     * tard, l'adulte est peut-être parti : Réglages et édition se ferment, comme pour une photo.
+     * tard, comme une photo : le mode accompagnant se termine.
      */
     fun onReturnToForeground() {
         val requestedAt = overlayPermissionRequestedAtMs ?: return
         overlayPermissionRequestedAtMs = null
         if (elapsedRealtimeMs() - requestedAt > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Came back too late from the overlay permission page, settings and edit mode closed")
-            onCloseSettings()
-            onStopEditing()
+            Log.i(TAG, "Came back too late from the overlay permission page, caregiver mode ended")
+            onAdultLeft()
         }
     }
 
@@ -242,12 +245,19 @@ class BoardViewModel @Inject constructor(
             // Les onglets dans la même émission que la grille : jamais une grille qui glisse sous le doigt
             // quand ils arrivent ; et ceux de l'utilisateur de la pile, pas de l'utilisateur ouvert, qui
             // change avant elle.
+            // The path too. Only the boards below are observed: the shown board brings its own name, so
+            // deleting it does not wake this flow and `display` does not run its lost-board path twice.
+            // Distinct ids: a folder linking back to the home board stacks without end, past SQLite's
+            // 999 bound parameters on API < 31.
+            val ancestorIds = stack.removingAt(stack.lastIndex).distinct()
+            val ancestorNames = if (ancestorIds.isEmpty()) flowOf(emptyMap()) else repository.observeBoardNames(ancestorIds).distinctUntilChanged()
             combine(
                 repository.observeBoard(stack.last()),
                 repository.observeCoreBoardId(stack.first()).distinctUntilChanged(),
                 repository.observeScreensOfOwner(stack.first()).distinctUntilChanged(),
-            ) { board, rootCoreBoardId, screens -> Triple(board, rootCoreBoardId, screens) }
-                .mapNotNull { (board, rootCoreBoardId, screens) -> display(board, stack, rootCoreBoardId, screens) }
+                ancestorNames,
+            ) { board, rootCoreBoardId, screens, names -> display(board, stack, rootCoreBoardId, screens, names) }
+                .filterNotNull()
         }
     }
 
@@ -261,13 +271,14 @@ class BoardViewModel @Inject constructor(
             combine(
                 mediaVolume.isMuted,
                 isVolumeLockedDialogOpen,
-                combine(isEditing, settingsPage, hasMoveFailed, ::AdultState),
+                combine(caregiverSession, isEditing, settingsPage, hasMoveFailed, ::AdultState),
                 cellEditing.editor,
                 cellEditing.pictogramSearch,
             ) { isMuted, isDialogOpen, adult, editor, search ->
                 SecondaryState(
                     isMuted = isMuted,
                     isVolumeLockedDialogOpen = isMuted && isDialogOpen,
+                    caregiverSession = adult.caregiverSession,
                     isEditing = adult.isEditing,
                     settingsPage = adult.settingsPage,
                     hasMoveFailed = adult.hasMoveFailed,
@@ -283,6 +294,7 @@ class BoardViewModel @Inject constructor(
                 hasLostBoards = hasLostBoards,
                 isMuted = secondary.isMuted,
                 isVolumeLockedDialogOpen = secondary.isVolumeLockedDialogOpen,
+                caregiverSession = secondary.caregiverSession,
                 isEditing = secondary.isEditing,
                 settingsPage = secondary.settingsPage,
                 hasMoveFailed = secondary.hasMoveFailed,
@@ -324,13 +336,14 @@ class BoardViewModel @Inject constructor(
         viewModelScope.launch {
             repository.profileSwitches.drop(1).collect { onProfileSwitched() }
         }
-        viewModelScope.launch {
-            // La voix suit l'utilisateur ouvert, et le choix fait dans les Réglages. Un utilisateur pas
-            // encore lu (ou tout juste supprimé) ne remet pas la voix automatique.
-            combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
-                profiles.firstOrNull { it.id == openProfileId }
-            }.filterNotNull().map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice)
-        }
+        // La voix et la vitesse suivent l'utilisateur ouvert, et le choix fait dans les Réglages. Un
+        // utilisateur pas encore lu (ou tout juste supprimé) ne remet pas les réglages par défaut. Deux
+        // collecteurs : changer l'une ne repose pas l'autre.
+        val openProfile = combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
+            profiles.firstOrNull { it.id == openProfileId }
+        }.filterNotNull()
+        viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
+        viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
             // La page vaut pour la grille d'où elle a été ouverte : toute pile changée la referme
@@ -460,6 +473,14 @@ class BoardViewModel @Inject constructor(
         mediaVolume.refresh()
     }
 
+    /** Ends the sentence with « ? » (once) and says it, as a question. */
+    fun onAskQuestion() {
+        message.update { words ->
+            if (words.isEmpty() || endsWithQuestion(words)) words else words.adding(SentenceWord(QUESTION_MARK, category = null, picture = null))
+        }
+        onSpeakMessage()
+    }
+
     fun onDeleteLastWord() {
         message.update { words -> if (words.isEmpty()) words else words.removingAt(words.lastIndex) }
     }
@@ -470,8 +491,41 @@ class BoardViewModel @Inject constructor(
         message.value = persistentListOf()
     }
 
-    /** Après le contrôle parental. Les mots encore en file se taisent ; les Réglages se ferment sur la grille à modifier. */
+    /** The adults' gate passed: [caregiverId] gave their code, `null` for the calculation. */
+    fun onCaregiverSignedIn(caregiverId: Long?) {
+        Log.i(TAG, if (caregiverId == null) "Caregiver mode on, by calculation" else "Caregiver mode on, by code")
+        caregiverSession.value = CaregiverSession(caregiverId)
+    }
+
+    /** « Quitter le mode accompagnant » : l'édition se termine et les Réglages se ferment avec lui. */
+    fun onCaregiverSignedOut() {
+        endCaregiverMode("signed out")
+    }
+
+    /**
+     * Un vrai départ (écran éteint, autre appli, Bureau), ou une autre appli revenue trop tard :
+     * l'adulte est sans doute parti, la tablette rendue à l'enfant n'est jamais en mode accompagnant.
+     */
+    fun onAdultLeft() {
+        endCaregiverMode("app left")
+    }
+
+    private fun endCaregiverMode(reason: String) {
+        onStopEditing()
+        settingsPage.value = null
+        if (caregiverSession.value != null) Log.i(TAG, "Caregiver mode off: $reason")
+        caregiverSession.value = null
+    }
+
+    /**
+     * Dans le mode accompagnant seulement. Les mots encore en file se taisent ; les Réglages se
+     * ferment sur la grille à modifier.
+     */
     fun onStartEditing() {
+        if (caregiverSession.value == null) {
+            Log.w(TAG, "Edit mode requested outside the caregiver mode")
+            return
+        }
         speaker.stop()
         // Aussi appelé en pleine édition (Réglages > Modifier, Sauvegarde) : ce n'est pas une nouvelle édition.
         if (!isEditing.value) {
@@ -483,19 +537,17 @@ class BoardViewModel @Inject constructor(
         isEditing.value = true
     }
 
+    /** Read from the source: [uiState] stops following it a few seconds after the screen is left. */
+    val isCaregiverModeNow: Boolean get() = caregiverSession.value != null
+
     /**
-     * La roue dentée : en édition, l'adulte vient de passer le contrôle, les Réglages s'ouvrent tout
-     * de suite (vrai) ; sinon rien ne s'ouvre, le contrôle doit passer d'abord (faux).
+     * L'entrée Réglages du menu Plus : en mode accompagnant, les Réglages s'ouvrent (vrai) ; sinon rien ne s'ouvre,
+     * le contrôle doit passer d'abord (faux).
      */
     fun onSettingsRequested(): Boolean {
-        if (!isEditing.value) return false
-        onOpenSettings()
-        return true
-    }
-
-    /** Après le contrôle parental (ou depuis l'édition, par [onSettingsRequested]). */
-    fun onOpenSettings() {
+        if (caregiverSession.value == null) return false
         settingsPage.value = SettingsPage.Home
+        return true
     }
 
     /** Une sous-page, ou l'accueil ; sans effet si les Réglages sont fermés. */
@@ -503,12 +555,12 @@ class BoardViewModel @Inject constructor(
         settingsPage.update { current -> if (current == null) null else page }
     }
 
-    /** « Fermer », retour arrière, et tout départ de l'appli (`ON_STOP`). */
+    /** « Fermer » et retour arrière ; un départ de l'appli passe par [onAdultLeft]. */
     fun onCloseSettings() {
         settingsPage.value = null
     }
 
-    /** « Terminer », et tout départ de l'appli (`ON_STOP`) : la tablette rendue à l'enfant n'est jamais en édition. */
+    /** Ends editing, back to the caregiver mode. */
     fun onStopEditing() {
         isEditing.value = false
         hasMoveFailed.value = false
@@ -643,6 +695,10 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onAcknowledgeLostBoards() {
+        if (caregiverSession.value == null) {
+            Log.w(TAG, "Lost boards acknowledged outside the caregiver mode")
+            return
+        }
         viewModelScope.launch { repository.acknowledgeLostBoards() }
     }
 
@@ -657,9 +713,18 @@ class BoardViewModel @Inject constructor(
         mediaVolume.refresh()
     }
 
-    /** « Écouter » dans les Réglages : [text] dit avec la voix [voiceName], sans la choisir. */
-    fun onVoicePreview(text: String, voiceName: String?) {
-        speaker.preview(text, voiceName)
+    /** « Écouter » dans les Réglages : [text] dit avec la voix [voiceName] à la vitesse [rate], sans les choisir. */
+    fun onVoicePreview(text: String, voiceName: String?, rate: SpeechRate) {
+        speaker.preview(text, voiceName, rate)
+    }
+
+    /**
+     * « Écouter » dans l'éditeur : [spoken] dit comme le dira la case (voix et réglages de l'utilisateur
+     * ouvert, relance d'un moteur en panne), sans entrer dans la phrase de l'enfant.
+     */
+    fun onEditorListen(spoken: String) {
+        speaker.speak(spoken, interrupt = true)
+        mediaVolume.refresh()
     }
 
     /** Monte le son à un niveau audible ; s'il reste coupé, la modale pour l'adulte s'ouvre. */
@@ -739,7 +804,13 @@ class BoardViewModel @Inject constructor(
     private fun restoredMessage(): PersistentList<SentenceWord> =
         savedState.get<ArrayList<SavedWord>>(MESSAGE_KEY).orEmpty().map { it.toSentenceWord() }.toPersistentList()
 
-    private fun display(board: Board?, stack: PersistentList<Long>, rootCoreBoardId: Long?, screens: List<Screen>): DisplayedBoard? {
+    private fun display(
+        board: Board?,
+        stack: PersistentList<Long>,
+        rootCoreBoardId: Long?,
+        screens: List<Screen>,
+        ancestorNames: Map<Long, String>,
+    ): DisplayedBoard? {
         if (board == null) {
             // Un avertissement, pas une erreur : c'est aussi le chemin d'un écran supprimé dans les
             // Réglages pendant qu'il était affiché (la pile revient au premier écran).
@@ -763,6 +834,9 @@ class BoardViewModel @Inject constructor(
         board.cells.filterNot { it.isInside(board.rowCount, board.columnCount) }.forEach { cell ->
             Log.w(TAG, "Cell ${cell.id} at (${cell.row}, ${cell.column}) is outside a ${board.rowCount} x ${board.columnCount} grid")
         }
+        // A folder deleted lower in the stack is skipped: the shown board stays readable.
+        val ancestorIds = stack.removingAt(stack.lastIndex)
+        ancestorIds.filterNot { it in ancestorNames }.forEach { id -> Log.w(TAG, "Board $id below in stack $stack not found, left out of the path") }
         return DisplayedBoard(
             id = board.id,
             name = board.name,
@@ -771,6 +845,7 @@ class BoardViewModel @Inject constructor(
             rootCoreBoardId = rootCoreBoardId,
             rootId = stack.first(),
             screens = screens.toImmutableList(),
+            ancestors = ancestorIds.mapNotNull { ancestorNames[it] }.toImmutableList(),
         )
     }
 }

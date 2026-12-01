@@ -10,17 +10,22 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,8 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -54,9 +61,13 @@ import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.takeWhole
+import com.wobblebot.papotons.speech.SpeechStatus
+import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditFailure
 import com.wobblebot.papotons.ui.board.EditTarget
+import com.wobblebot.papotons.ui.board.TopBarAlert
+import com.wobblebot.papotons.ui.board.visibleAlerts
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -65,10 +76,14 @@ private val EDITOR_PADDING = 16.dp
 private val SECTION_SPACING = 16.dp
 internal val EDITOR_ITEM_SPACING = 8.dp
 private val CATEGORY_SWATCH_SIZE = 16.dp
+/** A Material button is only 40 dp tall: the listen button keeps a full target. */
+private val LISTEN_BUTTON_MIN_HEIGHT = 48.dp
 private const val MAX_SPOKEN_TEXT_LENGTH = 200
 
 /** Bien en dessous de ce qu'une sauvegarde accepte : un texte collé ne doit jamais rendre l'export impossible. */
 private const val MAX_LABEL_LENGTH = 200
+
+private val WHITESPACE_RUN = Regex("\\s+")
 
 private val NEW_CELL_KIND_LABELS = persistentListOf(
     NewCellKind.Word to R.string.editor_kind_word,
@@ -79,8 +94,8 @@ private val NEW_CELL_KIND_LABELS = persistentListOf(
 /**
  * L'éditeur d'une case, en plein écran. Le brouillon survit à la rotation (`rememberSaveable`), rangé
  * sous l'ouverture (`state.openingId`) : après la mort du processus, il n'est jamais repris par
- * l'éditeur d'une autre case. Son ouverture, elle, vient du ViewModel (jamais restaurée sans
- * contrôle parental).
+ * l'éditeur d'une autre case. Son ouverture, elle, vient du ViewModel (jamais restaurée hors du
+ * mode accompagnant).
  */
 @Composable
 fun CellEditorDialog(
@@ -95,9 +110,10 @@ fun CellEditorDialog(
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
     apps: EditorApps,
+    speech: EditorSpeech,
 ) {
     key(state.openingId) {
-        CellEditor(state, onSave, onDelete, onSearchPictogram, onRemovePictogram, onFolderChosen, onTakePhoto, onChoosePhoto, onClose, apps)
+        CellEditor(state, onSave, onDelete, onSearchPictogram, onRemovePictogram, onFolderChosen, onTakePhoto, onChoosePhoto, onClose, apps, speech)
     }
 }
 
@@ -107,6 +123,21 @@ class EditorApps(
     val canDrawOverlays: Boolean,
     val onAllowOverlay: () -> Unit,
 )
+
+/** Ce que l'éditeur d'une case Mot demande à la voix : faire entendre la case, et ce qui l'en empêcherait. */
+class EditorSpeech(
+    val status: SpeechStatus,
+    val isMuted: Boolean,
+    val onListen: (spoken: String) -> Unit,
+)
+
+/** Ce que la case dira : son texte parlé, ou son libellé s'il est vide, espaces ramenés comme à l'enregistrement. */
+internal fun spokenTextOf(label: String, spokenText: String): String = spokenText.collapseSpaces().ifEmpty { label.collapseSpaces() }
+
+/** Le texte parlé gardé par la case : `null` quand il est vide ou égal au libellé, la case dit alors son libellé. */
+internal fun savedSpokenText(label: String, spokenText: String): String? = spokenTextOf(label, spokenText).takeIf { it != label.collapseSpaces() }
+
+private fun String.collapseSpaces(): String = trim().replace(WHITESPACE_RUN, " ")
 
 /** Le genre d'une nouvelle case ; une case existante garde le sien. */
 private enum class NewCellKind { Word, Folder, App }
@@ -124,6 +155,7 @@ private fun CellEditor(
     onChoosePhoto: () -> Unit,
     onClose: () -> Unit,
     apps: EditorApps,
+    speech: EditorSpeech,
 ) {
     val existing = (state.target as? EditTarget.ExistingCell)?.cell
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
@@ -175,6 +207,7 @@ private fun CellEditor(
         // Bord à bord : safeDrawingPadding tient lui-même compte des barres et du clavier.
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -253,6 +286,7 @@ private fun CellEditor(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    ListenButton(spokenTextOf(label, spokenText), speech)
                 }
                 PictureSection(state, pictogramId, photoFile, pictureActions)
                 CategoryPicker(categoryName, onCategoryChange = { categoryName = it })
@@ -278,15 +312,14 @@ private fun CellEditor(
                     TextButton(onClick = onClose, enabled = !state.isWriting) { Text(stringResource(R.string.editor_cancel)) }
                     Button(
                         onClick = {
-                            val trimmed = label.trim().replace(Regex("\\s+"), " ")
+                            val trimmed = label.collapseSpaces()
                             isLabelMissing = trimmed.isEmpty()
                             val app = appPackage?.takeIf { isApp }?.let { AppLink(it, appMinutes) }
                             isAppMissing = isApp && app == null
                             if (isLabelMissing) {
                                 labelFocus.requestFocus()
                             } else if (!isAppMissing) {
-                                // Vide, ou égal au libellé : la case dit son libellé.
-                                val spoken = spokenText.trim().replace(Regex("\\s+"), " ").takeIf { it.isNotEmpty() && it != trimmed && !isFolder && !isApp }
+                                val spoken = savedSpokenText(label, spokenText).takeIf { !isFolder && !isApp }
                                 onSave(CellContent(trimmed, pictogramId, WordCategory.fromStoredName(categoryName), photoFile, spoken, app), isFolder)
                             }
                         },
@@ -328,6 +361,41 @@ private fun CellEditor(
         )
     }
 }
+
+/** Fait entendre [spoken] sans rien enregistrer ; grisé tant qu'il est vide. Ce qui empêcherait de l'entendre se dit dessous. */
+@Composable
+private fun ListenButton(spoken: String, speech: EditorSpeech) {
+    Column(verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING)) {
+        val description = stringResource(R.string.editor_listen_description)
+        OutlinedButton(
+            onClick = { speech.onListen(spoken) },
+            enabled = spoken.isNotEmpty(),
+            modifier = Modifier
+                .heightIn(min = LISTEN_BUTTON_MIN_HEIGHT)
+                .semantics { contentDescription = description },
+        ) {
+            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.editor_listen))
+        }
+        listenWarning(speech.status, speech.isMuted)?.let { warning ->
+            Text(
+                stringResource(warning),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/** La cause la plus importante, dans l'ordre de l'alerte de la grille. */
+@StringRes
+private fun listenWarning(status: SpeechStatus, isMuted: Boolean): Int? =
+    when (visibleAlerts(isBarWide = false, status, isMuted, hasLostBoards = false).firstOrNull()) {
+        TopBarAlert.Speech -> if (status == SpeechStatus.LanguageMissing) R.string.editor_listen_language_missing else R.string.editor_listen_unavailable
+        TopBarAlert.Muted -> R.string.editor_listen_muted
+        TopBarAlert.LostBoards, null -> null
+    }
 
 @Composable
 private fun DeleteConfirmDialog(label: String, isFolder: Boolean, isSharedFolder: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {

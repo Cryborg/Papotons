@@ -35,7 +35,7 @@ Le contenu fonctionnel ne change pas : mêmes actions, mêmes ViewModels, mêmes
 - Pages À propos et Sauvegarde intégrées : leurs modales existent et marchent ; les garder évite de dupliquer l'écran de sauvegarde (qui vit en mode édition).
 - Icônes `material-icons-extended` : une dépendance lourde pour huit icônes ; des drawables comme les existants.
 - Mot « Réglages » à côté de la roue : écarté par Franck.
-- Prénom cliquable dans la barre du bas : il ouvrirait le changement d'utilisateur à l'enfant.
+- Prénom cliquable dans la barre du bas : il ouvrirait le changement d'utilisateur à l'enfant (révisé par TODO-66 : il ouvre la liste des personnes, et changer d'enfant passe par le contrôle en mode utilisateur).
 - Barre en bas même en largeur : grandes cases sous 48 dp sur téléphone couché (voir plus haut).
 - Réduire la barre du haut (104 dp) pour compenser : autre sujet, qui toucherait la barre de la phrase.
 

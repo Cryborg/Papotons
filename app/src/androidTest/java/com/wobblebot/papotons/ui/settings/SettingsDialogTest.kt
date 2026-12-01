@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.ui.settings
 
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,11 +10,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -25,11 +26,14 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.board.CaregiverSession
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.speech.VoiceGender
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
@@ -37,6 +41,7 @@ import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,7 +59,10 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null), Profile(2, "Anna", isExitLocked = false, voiceName = null))
+    private var shareCount = 0
+    private var printCount = 0
+    private var signOutCount = 0
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
     private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
@@ -65,6 +73,10 @@ class SettingsDialogTest {
     private val acknowledgedResets = mutableListOf<PreferencesReset>()
     private val chosenVoices = mutableListOf<Pair<Long, String?>>()
     private val previewedVoices = mutableListOf<String?>()
+    private val chosenSpeechRates = mutableListOf<Pair<Long, SpeechRate>>()
+    private val chosenThemes = mutableListOf<Pair<Long, ThemeChoice>>()
+    private val previewedSpeechRates = mutableListOf<SpeechRate>()
+    private val previewedTexts = mutableListOf<String>()
     private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
 
     private fun show(
@@ -73,6 +85,8 @@ class SettingsDialogTest {
         profiles: ProfilesUiState = ProfilesUiState(leoAndAnna, openProfileId = 1),
         isAppPinned: Boolean = false,
         voices: ImmutableList<VoiceOption> = frenchVoices,
+        boardName: String? = null,
+        caregiverSession: CaregiverSession? = null,
     ) {
         shownScreens = screens
         composeRule.setContent {
@@ -80,6 +94,8 @@ class SettingsDialogTest {
                 SettingsDialog(
                     page = page,
                     content = SettingsContent(
+                        boardName = boardName,
+                        caregiverSession = caregiverSession,
                         screens = shownScreens,
                         screensState = screensState,
                         newScreenSize = BoardSize.STANDARD,
@@ -97,10 +113,19 @@ class SettingsDialogTest {
                         onRename = { _, _ -> },
                         onDelete = {},
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
+                        onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
                     screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
-                    voiceActions = VoiceActions(onChosen = { id, name -> chosenVoices += id to name }, onPreview = { previewedVoices += it }),
+                    voiceActions = VoiceActions(
+                        onChosen = { id, name -> chosenVoices += id to name },
+                        onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
+                        onPreview = { text, name, rate ->
+                            previewedTexts += text
+                            previewedVoices += name
+                            previewedSpeechRates += rate
+                        },
+                    ),
                     onPageChosen = { page = it },
                     onEditBoards = {},
                     onBackup = {},
@@ -111,6 +136,9 @@ class SettingsDialogTest {
                         preferencesReset = PreferencesReset.None
                     },
                     onClose = { closedCount++ },
+                    onShare = { shareCount++ },
+                    onPrint = { printCount++ },
+                    onSignOut = { signOutCount++ },
                 )
             }
         }
@@ -131,6 +159,59 @@ class SettingsDialogTest {
         assertEquals(listOf(2L to null), chosenVoices)
         assertEquals(listOf<String?>("fr-a"), previewedVoices)
         composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertDoesNotExist()
+    }
+
+    /**
+     * Anna, ouverte, parle lentement avec la seconde voix : l'accueil le résume, la page coche « Lente » seule,
+     * le choix vise Anna, et chaque essai (d'une voix à sa vitesse, d'un cran avec sa voix) dit sa phrase.
+     */
+    @Test
+    fun theSpeedSectionChoosesAndPlaysTheSpeedOfTheOpenProfile() {
+        val anna = leoAndAnna[1].copy(voiceName = "fr-b", speechRate = SpeechRate.SLOW)
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0], anna), openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.voice_summary_with_speech_rate, string(R.string.voice_numbered, 2), string(R.string.speech_rate_slow_in_summary)))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.speech_rate_slow)).performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.speech_rate_normal)).performScrollTo().assertIsNotSelected()
+        composeRule.onNodeWithText(string(R.string.speech_rate_fast)).performScrollTo().assertIsNotSelected().performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.voice_numbered, 1))).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.speech_rate_very_slow))).performScrollTo().performClick()
+
+        assertEquals(listOf(2L to SpeechRate.FAST), chosenSpeechRates)
+        assertEquals(listOf<String?>("fr-a", "fr-b"), previewedVoices)
+        assertEquals(listOf(SpeechRate.SLOW, SpeechRate.VERY_SLOW), previewedSpeechRates)
+        assertEquals(listOf(string(R.string.voice_sample), string(R.string.speech_rate_sample)), previewedTexts)
+    }
+
+    /** Anna, ouverte, est en sombre : l'accueil le résume, la page coche « Sombre » seul, et le choix vise Anna. */
+    @Test
+    fun theThemePageChoosesTheThemeOfTheOpenProfile() {
+        // « Comme la tablette » is offered from Android 10 only.
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val anna = leoAndAnna[1].copy(theme = ThemeChoice.DARK)
+        show(profiles = ProfilesUiState(persistentListOf(leoAndAnna[0], anna), openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.settings_theme)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.theme_dark)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.settings_theme_of, "Anna")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.theme_dark)).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.theme_light)).assertIsNotSelected().performClick()
+        composeRule.onNodeWithText(string(R.string.theme_system)).assertIsNotSelected().performClick()
+
+        assertEquals(listOf(2L to ThemeChoice.LIGHT, 2L to ThemeChoice.SYSTEM), chosenThemes)
+    }
+
+    /** Sans voix listée, la vitesse se choisit quand même, sans rien à écouter. */
+    @Test
+    fun withoutAnyVoiceListedTheSpeedIsChosenButNotPlayed() {
+        page = SettingsPage.Voice
+        show(voices = persistentListOf())
+
+        composeRule.onNodeWithText(string(R.string.speech_rate_very_fast)).performScrollTo().performClick()
+
+        assertEquals(listOf(1L to SpeechRate.VERY_FAST), chosenSpeechRates)
+        composeRule.onNodeWithContentDescription(string(R.string.voice_listen_description, string(R.string.speech_rate_very_fast))).assertDoesNotExist()
     }
 
     /** La voix choisie n'est plus installée : « Automatique », qui parle à sa place, est coché, et la page le dit. */
@@ -435,5 +516,55 @@ class SettingsDialogTest {
 
         composeRule.onNodeWithText(string(R.string.screen_edit_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.screen_delete)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theShownBoardCanBeSharedAndPrinted() {
+        show(boardName = "Maison", caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_section_this_board, "Maison")).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.share_open)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.print_open)).performScrollTo().performClick()
+
+        assertEquals(1, shareCount)
+        assertEquals(1, printCount)
+    }
+
+    @Test
+    fun beforeTheBoardIsReadNeitherShareNorPrintIsOffered() {
+        show(boardName = null, caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.share_open)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.print_open)).assertDoesNotExist()
+    }
+
+    /** Ids asymétriques : la carte nomme l'accompagnant de la séance, pas le premier de la liste. */
+    @Test
+    fun theCaregiverModeCardNamesWhoOpenedItAndLeavesTheMode() {
+        val paul = Caregiver(3, "Paul", codeResetAtMs = null)
+        val marie = Caregiver(7, "Marie", codeResetAtMs = null)
+        show(caregivers = persistentListOf(paul, marie), caregiverSession = CaregiverSession(marie.id))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by, marie.name)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.caregiver_mode_sign_out)).performClick()
+
+        assertEquals(1, signOutCount)
+    }
+
+    @Test
+    fun theCaregiverModeCardSaysWhenTheCalculationOpenedIt() {
+        show(caregiverSession = CaregiverSession(caregiverId = null))
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by_calculation)).assertExists()
+    }
+
+    @Test
+    fun aDeletedCaregiverLeavesTheCardWithoutAName() {
+        // Paul stays, Marie (7) is gone: the card must not fall back on whoever is left.
+        show(caregivers = persistentListOf(Caregiver(3, "Paul", codeResetAtMs = null)), caregiverSession = CaregiverSession(caregiverId = 7))
+
+        composeRule.onNodeWithText(context.getString(R.string.caregiver_mode_on)).assertExists()
+        composeRule.onNodeWithText("Paul", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_caregiver_mode_by_calculation)).assertDoesNotExist()
     }
 }

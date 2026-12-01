@@ -68,9 +68,7 @@ internal class BoardPrintAdapter(
         val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Any failure, not only I/O: unanswered, the print dialog waits forever.
             val failure: Throwable? = try {
-                val images = board.grid.flatten().mapNotNull { it?.picture }.distinct()
-                    .mapNotNull { picture -> decode(picture)?.let { picture to it } }
-                    .toMap()
+                val images = board.decodedImages(decode)
                 withContext(Dispatchers.Default) { write(pageAttributes, images, destination) }
                 null
             } catch (exception: CancellationException) {

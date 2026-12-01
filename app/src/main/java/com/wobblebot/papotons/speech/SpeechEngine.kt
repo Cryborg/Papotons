@@ -1,5 +1,7 @@
 package com.wobblebot.papotons.speech
 
+import com.wobblebot.papotons.domain.SpeechRate
+
 /**
  * Un moteur de synthèse vocale lié à l'appli. Couture de test : la logique de rétablissement
  * ([RecoveringSpeaker]) se teste sur la JVM avec un moteur factice.
@@ -20,15 +22,18 @@ interface SpeechEngine {
     /** Met la voix [name] pour les énoncés suivants, ou la voix automatique si elle n'est pas là (ou `null`). */
     fun useVoice(name: String?)
 
+    /** La vitesse des énoncés suivants (une proportion du débit de la tablette), voix locale ou non. */
+    fun useSpeechRate(rate: SpeechRate)
+
     /** Relit les voix au choix (une voix installée ou retirée depuis) et remet la voix de l'utilisateur. */
     fun refreshVoices(): List<VoiceOption>
 
     /**
-     * Dit [text] avec la voix [voiceName] (automatique si `null` ou absente), en coupant tout, puis
-     * remet la voix de l'utilisateur. Rien si la voix n'a pas pu être mise ; faux quand le moteur
-     * refuse l'énoncé. Une erreur pendant l'essai ne compte pas comme une panne.
+     * Dit [text] avec la voix [voiceName] (automatique si `null` ou absente) à la vitesse [rate], en
+     * coupant tout, puis remet la voix de l'utilisateur. Rien si la voix n'a pas pu être mise ; faux
+     * quand le moteur refuse l'énoncé. Une erreur pendant l'essai ne compte pas comme une panne.
      */
-    fun preview(text: String, voiceName: String?): Boolean
+    fun preview(text: String, voiceName: String?, rate: SpeechRate): Boolean
 
     fun shutdown()
 

@@ -210,7 +210,7 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
         cameraFile.parentFile?.mkdirs()
         // Certaines applis photo rendent « OK » sans écrire : jamais la photo d'avant.
         cameraFile.delete()
-        return FileProvider.getUriForFile(context, "${context.packageName}$CAMERA_AUTHORITY_SUFFIX", cameraFile)
+        return FileProvider.getUriForFile(context, fileProviderAuthority(context), cameraFile)
     }
 
     override fun discardCameraCapture() {
@@ -288,8 +288,8 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
     }
 }
 
-/** L'autorité du `FileProvider` de la prise de vue (manifeste : `${applicationId}.photos`). */
-private const val CAMERA_AUTHORITY_SUFFIX = ".photos"
+/** Le `FileProvider` de l'appli (manifeste : `${applicationId}.photos`) : prise de vue et grille partagée. */
+fun fileProviderAuthority(context: Context): String = "${context.packageName}.photos"
 
 /** Orientation EXIF appliquée, miroirs compris. */
 internal fun oriented(bitmap: Bitmap, orientation: Int): Bitmap {

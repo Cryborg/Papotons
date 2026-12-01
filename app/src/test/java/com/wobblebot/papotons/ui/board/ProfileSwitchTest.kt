@@ -9,6 +9,7 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.SpeechRate
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -92,7 +93,7 @@ class ProfileSwitchTest {
         val anna = createAnna()
         val viewModel = startViewModel()
         viewModel.tapFirstWord()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(6, 7)
         assertTrue(viewModel.state().message.isNotEmpty())
         assertNotNull(viewModel.state().editor)
@@ -103,6 +104,8 @@ class ProfileSwitchTest {
         assertEquals(homeOf(anna), viewModel.state().board?.id)
         assertTrue(viewModel.state().message.isEmpty())
         assertNull(viewModel.state().editor)
+        // L'adulte qui a changé d'enfant reste en mode accompagnant.
+        assertEquals(CaregiverSession(SIGNED_IN_CAREGIVER_ID), viewModel.state().caregiverSession)
         // La phrase de l'autre ne finit pas de se dire.
         assertEquals(stopsBefore + 1, speaker.stopCount)
     }
@@ -148,7 +151,7 @@ class ProfileSwitchTest {
         dao.cells.value -= freed
         val viewModel = startViewModel()
         viewModel.onScreenChosen(annaLarge)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.onEmptySlotClick(freed.row, freed.column)
         viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)
@@ -169,6 +172,21 @@ class ProfileSwitchTest {
         repository.switchProfile(anna)
 
         assertEquals(listOf(homeOf(anna)), viewModel.state().board?.screens?.map { it.id })
+    }
+
+    /** Données asymétriques : Léo parle lentement, Anna à la vitesse normale ; changer la vitesse ne repose pas la voix. */
+    @Test
+    fun `the speed follows the open profile, apart from the voice`() = runTest(dispatcher) {
+        val anna = createAnna()
+        repository.setSpeechRate(FIRST_PROFILE_ID, SpeechRate.SLOW)
+        startViewModel()
+
+        repository.switchProfile(anna)
+        repository.switchProfile(FIRST_PROFILE_ID)
+        repository.setSpeechRate(FIRST_PROFILE_ID, SpeechRate.FAST)
+
+        assertEquals(listOf(SpeechRate.SLOW, SpeechRate.NORMAL, SpeechRate.SLOW, SpeechRate.FAST), speaker.usedSpeechRates)
+        assertEquals(listOf<String?>(null), speaker.usedVoices)
     }
 
     /** Données asymétriques : Léo a une voix, Anna l'automatique. */

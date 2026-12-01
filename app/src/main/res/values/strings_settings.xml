@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Roue dentée de la barre des adultes (en bas) : le contrôle, puis les Réglages. -->
+    <!-- Entry of the bottom bar's More menu: the adults' check outside caregiver mode, then the settings. -->
     <string name="settings_open">Réglages</string>
     <string name="settings_title">Réglages</string>
     <string name="settings_close">Fermer</string>
@@ -11,13 +11,24 @@
     <string name="settings_change_profile_description">Changer d\'utilisateur</string>
     <!-- Notice at the top of the Settings home until acknowledged: an unreadable preferences file restarted empty. -->
     <string name="preferences_reset_title">Préférences remises à zéro</string>
-    <string name="preferences_reset_caregivers">Le fichier des accompagnants était abîmé et a dû repartir de zéro : les accompagnants et leurs codes ont été perdus. En attendant, le contrôle des adultes (Réglages, sortie de Papotons) n\'est plus qu\'un calcul. Recréez chaque accompagnant, avec son code, dans Personnes, Accompagnants.</string>
+    <string name="preferences_reset_caregivers">Le fichier des accompagnants était abîmé et a dû repartir de zéro : les accompagnants et leurs codes ont été perdus. En attendant, le contrôle du mode accompagnant n\'est plus qu\'un calcul. Recréez chaque accompagnant, avec son code, dans Personnes, Accompagnants.</string>
     <string name="preferences_reset_settings">Le fichier des préférences de l\'appli était abîmé et a dû repartir de zéro. Papotons a pu rouvrir sur un autre utilisateur : vérifiez l\'utilisateur ouvert.</string>
     <string name="preferences_reset_acknowledge">J\'ai compris</string>
     <!-- Barre des adultes, lu par TalkBack : %1$s est le prénom. -->
     <string name="adult_bar_profile_description">Utilisateur ouvert : %1$s</string>
+    <!-- Breadcrumb of the adult bar: between two boards, then before the first one after the profile name (the bar's spacing stands for the space). Quoted to keep the spaces. -->
+    <string name="adult_bar_path_separator">" › "</string>
+    <string name="adult_bar_path_leading">"› "</string>
+    <!-- Read by TalkBack: %1$s is the path, from the screen to the shown board. -->
+    <string name="adult_bar_path_description">Grille ouverte : %1$s</string>
+    <string name="adult_bar_path_spoken_separator">", "</string>
     <string name="adult_bar_leave">Quitter Papotons pour le bureau</string>
-    <string name="adult_bar_leave_gated">Quitter Papotons pour le bureau, réservé aux adultes</string>
+    <!-- Read by TalkBack after the Bureau entry when leaving goes through the adults' check. -->
+    <string name="adult_bar_leave_gated_state">Réservé aux adultes</string>
+    <!-- The bottom bar's More button, read by TalkBack, then its state; also the title of its menu. -->
+    <string name="adult_bar_more">Plus : réglages, bureau</string>
+    <string name="adult_bar_more_collapsed">Réduit</string>
+    <string name="adult_bar_more_expanded">Développé</string>
     <string name="settings_exit_lock">Protéger la sortie de l\'appli</string>
     <string name="settings_exit_lock_not_pinned">L\'appli n\'est pas épinglée pour l\'instant : Android le demande à chaque ouverture de Papotons.</string>
     <string name="settings_exit_lock_description">Quitter Papotons passe par le contrôle des adultes, et l\'appli demande à s\'épingler à l\'écran</string>
@@ -26,8 +37,10 @@
     <string name="settings_section_grids">Grilles</string>
     <string name="settings_section_people">Personnes</string>
     <string name="settings_section_app">Appli</string>
+    <!-- Section des Réglages sur la grille affichée derrière eux ; %1$s : son nom. -->
+    <string name="settings_section_this_board">Cette grille (%1$s)</string>
     <string name="settings_board_size_unknown">Taille non reconnue</string>
-    <string name="settings_caregivers_summary_none">Aucun : un calcul protège les Réglages</string>
+    <string name="settings_caregivers_summary_none">Aucun : un calcul protège le mode accompagnant</string>
     <string name="settings_backup_unsaved">Des changements ne sont pas sauvegardés</string>
     <string name="settings_backup_saved">Grilles sauvegardées</string>
     <!-- %1$s : la version, « 0.1.0 ». -->

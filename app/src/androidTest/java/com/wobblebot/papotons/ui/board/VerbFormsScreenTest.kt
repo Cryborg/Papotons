@@ -22,6 +22,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
@@ -42,6 +45,9 @@ import org.junit.runner.RunWith
 
 /** Un picto embarqué dans les assets. */
 private const val BUNDLED_PICTOGRAM_ID = 6632L
+private val LANDSCAPE_MEDIUM_PHONE_SIZE = DpSize(914.dp, 411.dp)
+private val LANDSCAPE_TABLET_SIZE = DpSize(1280.dp, 800.dp)
+private const val MIN_WIDE_PICTOGRAM_SHARE = 0.75f
 
 /** L'appui long d'une case verbe et la page des formes, à l'écran. */
 @RunWith(AndroidJUnit4::class)
@@ -119,6 +125,40 @@ class VerbFormsScreenTest {
         composeRule.onNodeWithContentDescription(context.getString(R.string.conjugation_infinitive_description, "avoir")).assertHasClickAction().performClick()
 
         assertEquals(listOf("avons eu", "avoir"), chosen)
+    }
+
+    /** Les cases de la page, larges et basses une fois couchée, mettent le picto de l'infinitif à côté du mot. */
+    private fun assertInfinitivePictureBesideItsWord(size: DpSize) {
+        val image = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
+        val pictured = verb.copy(pictogramId = BUNDLED_PICTOGRAM_ID)
+        composeRule.setContent {
+            SimulatedWindow(size) {
+                CompositionLocalProvider(LocalPictogramImages provides { image }) {
+                    PapotonsTheme { BoardScreen(state = homeState.copy(verbForms = VerbFormsPage(pictured, avoir)), actions = actions()) }
+                }
+            }
+        }
+
+        val infinitive = composeRule.onNodeWithContentDescription(context.getString(R.string.conjugation_infinitive_description, "avoir")).getBoundsInRoot()
+        // Its row, not the button: on a row lower than 48 dp, the button's touch target overflows what it draws.
+        val row = composeRule.onNodeWithText(context.getString(R.string.conjugation_tense_past_compound)).getBoundsInRoot()
+        val pictogram = composeRule.onNodeWithTag(PICTOGRAM_TEST_TAG, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(
+            "pictogram ${pictogram.height} in row ${row.height}",
+            pictogram.height.value >= row.height.value * MIN_WIDE_PICTOGRAM_SHARE,
+        )
+        // Le mot a la moitié droite : un picto au-dessus prendrait toute la largeur.
+        assertTrue("pictogram ends at ${pictogram.right} in ${infinitive.left}..${infinitive.right}", pictogram.right < (infinitive.left + infinitive.right) / 2)
+    }
+
+    @Test
+    fun onALandscapePhoneTheInfinitivePictureStandsBesideItsWord() {
+        assertInfinitivePictureBesideItsWord(LANDSCAPE_MEDIUM_PHONE_SIZE)
+    }
+
+    @Test
+    fun onALandscapeTabletTheInfinitivePictureStandsBesideItsWordToo() {
+        assertInfinitivePictureBesideItsWord(LANDSCAPE_TABLET_SIZE)
     }
 
     @Test

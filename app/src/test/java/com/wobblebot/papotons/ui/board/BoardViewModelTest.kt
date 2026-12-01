@@ -1,33 +1,35 @@
 package com.wobblebot.papotons.ui.board
 
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppTap
-import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
+import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.backup.BackupContent
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardRepository
-import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.AppLink
+import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.WordCategory
-import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import io.mockk.every
@@ -37,9 +39,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -51,13 +53,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import android.net.Uri
 import org.junit.Test
 import java.io.File
 import java.io.IOException
 
 /** Nom persisté du marqueur : le changer ferait passer toute installation existante pour neuve. */
 private val CORE_VOCABULARY_SEEDED = booleanPreferencesKey("core_vocabulary_seeded")
+
+/** A folder linking back to the home board, followed again and again: past SQLite's bound parameters. */
+private const val DEEP_STACK_LOOPS = 600
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModelTest {
@@ -158,6 +162,10 @@ class BoardViewModelTest {
         assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
         assertTrue(viewModel.state().hasLostBoards)
 
+        // La personne elle-même, en mode utilisateur : l'alerte destinée à l'adulte reste.
+        viewModel.onAcknowledgeLostBoards()
+        assertTrue(viewModel.state().hasLostBoards)
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
         viewModel.onAcknowledgeLostBoards()
 
         assertFalse(viewModel.state().hasLostBoards)
@@ -283,6 +291,63 @@ class BoardViewModelTest {
         assertEquals(false, viewModel.state().board?.canGoBack)
     }
 
+    /** Each shown board carries the path of its own stack, never one behind or ahead of it. */
+    @Test
+    fun `every shown board comes with the path of its own stack`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        val shown = mutableListOf<DisplayedBoard>()
+        backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
+
+        viewModel.tap("A")
+        viewModel.tap("B")
+        viewModel.onBack()
+        viewModel.onHome()
+
+        val expectedPaths = mapOf(
+            HOME_BOARD_ID to listOf("home"),
+            2L to listOf("home", "second"),
+            3L to listOf("home", "second", "third"),
+        )
+        assertEquals(expectedPaths.keys, shown.map { it.id }.toSet())
+        shown.forEach { board -> assertEquals(expectedPaths[board.id], board.path) }
+    }
+
+    /** Renaming the shown board would prove nothing: its name already comes with it. */
+    @Test
+    fun `a folder renamed below the shown board is renamed in the path`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.tap("A")
+        viewModel.tap("B")
+
+        dao.renameBoard(2, "renamed")
+
+        assertEquals(listOf("home", "renamed", "third"), viewModel.state().board?.path)
+    }
+
+    @Test
+    fun `a restored stack shows its path, without a board that no longer exists`() = runTest(dispatcher) {
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(HOME_BOARD_ID, 99, 3)))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(listOf("home", "third"), board?.path)
+    }
+
+    @Test
+    fun `a stack deeper than the database bound still shows its whole path`() = runTest(dispatcher) {
+        val loops = List(DEEP_STACK_LOOPS) { listOf(2L, HOME_BOARD_ID) }.flatten()
+        val stack = listOf(HOME_BOARD_ID) + loops + listOf(2L, 3L)
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to stack.toLongArray()))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(stack.size, board?.path?.size)
+        assertEquals(listOf("home", "second", "third"), board?.path?.takeLast(3))
+    }
+
     @Test
     fun `back on the home board stays there`() = runTest(dispatcher) {
         val viewModel = startViewModel()
@@ -376,6 +441,23 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `listening in the editor speaks the cell at once and leaves the sentence alone`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+        val refreshesBefore = volume.refreshCount
+
+        viewModel.onEditorListen("un verre d'eau")
+
+        assertEquals(listOf("un verre d'eau"), speaker.spoken)
+        // Un second appui remplace le premier au lieu d'attendre derrière lui.
+        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(refreshesBefore + 1, volume.refreshCount)
+        assertEquals(listOf("je"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `an empty sentence is never sent to the voice`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
@@ -425,6 +507,72 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the question button ends the sentence with a question mark and says it as a question`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "je", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux je\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a second question tap says the question again without a second question mark`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a sentence already ending with a question word is said again as it is`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("quoi\u00a0?", closesKeyboard = true)
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("quoi\u00a0?"), viewModel.messageTexts())
+        assertEquals(listOf("quoi\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `the question button on an empty sentence neither adds nor says anything`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onAskQuestion()
+
+        assertTrue(viewModel.state().message.isEmpty())
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
+    fun `delete removes the question mark like a word`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+
+        viewModel.onDeleteLastWord()
+
+        assertEquals(listOf("veux"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `clear empties the message`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.tap("veux")
@@ -457,6 +605,16 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the voice preview reaches the speaker with its text, voice and speed`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onVoicePreview("essai", "fr-b", SpeechRate.SLOW)
+
+        assertEquals(listOf(Triple("essai", "fr-b", SpeechRate.SLOW)), speaker.previews)
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
     fun `the voice is released with the view model`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         val store = ViewModelStore()
@@ -481,15 +639,18 @@ class BoardViewModelTest {
         first.tap("A")
         first.tap("B")
         first.tap("ai")
+        first.onAskQuestion()
 
         val second = startViewModel(savedState = first.dieAndKeep(savedState), voice = FakeSpeaker())
 
         // Pile de trois grilles : la troisième revient, pas l'accueil ni la deuxième.
         assertEquals(3L, second.state().board?.id)
         assertTrue(second.state().board?.canGoBack == true)
-        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot.
-        assertEquals(listOf("j'ai"), second.messageTexts())
-        assertEquals(listOf(listOf(10L, 80L)), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot ; le « ? » revient comme un mot.
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
+        assertEquals(listOf(listOf(10L, 80L), emptyList()), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        second.onAskQuestion()
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
     }
 
     @Test
@@ -789,7 +950,7 @@ class BoardViewModelTest {
         viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
         viewModel.tap("food")
         assertEquals(14L, viewModel.state().board?.id)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.onEmptySlotClick(1, 2)
         viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)
@@ -803,7 +964,7 @@ class BoardViewModelTest {
     private fun TestScope.editorInLargeFood(dao: FakeBoardDao): BoardViewModel = startViewModel(dao).also { viewModel ->
         viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
         viewModel.tap("food")
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
     }
 
@@ -897,7 +1058,7 @@ class BoardViewModelTest {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = startViewModel(dao)
         viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("food")
         viewModel.onEditFolder()
         assertFalse(checkNotNull(viewModel.state().editor).isSharedFolder)
@@ -949,7 +1110,7 @@ class BoardViewModelTest {
     @Test
     fun `a cell moved in edit mode swaps places with the one it lands on`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         // De (1, 0) vers (0, 1) : une ligne ou une colonne inversée en chemin se verrait.
         viewModel.onCellMoved(viewModel.cell("A"), 0, 1)
@@ -977,12 +1138,12 @@ class BoardViewModelTest {
     fun `a move failure stays through the settings and goes with the board`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         dao.cellPositionFailure = SQLiteException("disk full")
         viewModel.onCellMoved(viewModel.cell("je"), 1, 1)
         assertTrue(viewModel.state().hasMoveFailed)
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         assertTrue(viewModel.state().hasMoveFailed)
 
         viewModel.onCellClick(viewModel.cell("A"))
@@ -994,7 +1155,7 @@ class BoardViewModelTest {
     fun `a second move while the first is written is ignored`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         val je = viewModel.cell("je")
         val slowWrite = CompletableDeferred<Unit>()
         dao.cellPositionGate = slowWrite
@@ -1013,14 +1174,14 @@ class BoardViewModelTest {
     fun `a move that fails after the edit mode ended is not said in the next one`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         val slowWrite = CompletableDeferred<Unit>()
         dao.cellPositionGate = slowWrite
         dao.cellPositionFailure = SQLiteException("disk full")
 
         viewModel.onCellMoved(viewModel.cell("je"), 1, 1)
         viewModel.onStopEditing()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // L'échec arrive dans une autre édition que celle qui a lancé le geste.
         slowWrite.complete(Unit)
 
@@ -1031,7 +1192,7 @@ class BoardViewModelTest {
     fun `a move that cannot be written is said, until the next move or the end of the edit mode`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         dao.cellPositionFailure = SQLiteException("disk full")
 
         viewModel.onCellMoved(viewModel.cell("je"), 1, 1)
@@ -1055,14 +1216,14 @@ class BoardViewModelTest {
         val viewModel = startViewModel()
         assertFalse(viewModel.state().isSettingsOpen)
 
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
         assertTrue(viewModel.state().isSettingsOpen)
         viewModel.onCloseSettings()
         assertFalse(viewModel.state().isSettingsOpen)
 
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
         // Sinon la grille à modifier resterait cachée sous les Réglages.
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         assertFalse(viewModel.state().isSettingsOpen)
         assertTrue(viewModel.state().isEditing)
     }
@@ -1074,23 +1235,23 @@ class BoardViewModelTest {
         viewModel.onSettingsPageChosen(SettingsPage.Caregivers)
         assertNull(viewModel.state().settingsPage)
 
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
         viewModel.onSettingsPageChosen(SettingsPage.Caregivers)
         assertEquals(SettingsPage.Caregivers, viewModel.state().settingsPage)
         viewModel.onCloseSettings()
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
 
         assertEquals(SettingsPage.Home, viewModel.state().settingsPage)
     }
 
-    /** Une sous-page laissée ouverte ne revient pas : l'édition ferme les Réglages, la roue rouvre l'accueil. */
+    /** Une sous-page laissée ouverte ne revient pas : l'édition ferme les Réglages, l'entrée Réglages rouvre l'accueil. */
     @Test
     fun `editing closes the settings and the gear reopens their home`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
         viewModel.onSettingsPageChosen(SettingsPage.Profiles)
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         assertNull(viewModel.state().settingsPage)
         assertTrue(viewModel.onSettingsRequested())
 
@@ -1098,26 +1259,93 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `the gear opens the settings at once only while editing`() = runTest(dispatcher) {
+    fun `the gear opens the settings at once only in the caregiver mode`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
         assertFalse(viewModel.onSettingsRequested())
         assertFalse(viewModel.state().isSettingsOpen)
 
-        viewModel.onStartEditing()
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
         assertTrue(viewModel.onSettingsRequested())
         assertTrue(viewModel.state().isSettingsOpen)
     }
 
     @Test
-    fun `the settings never reopen after the process died`() = runTest(dispatcher) {
+    fun `outside the caregiver mode, the edit mode does not start`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onStartEditing()
+
+        assertFalse(viewModel.state().isEditing)
+    }
+
+    @Test
+    fun `the caregiver mode remembers who opened it and stays after the edit ends`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        assertFalse(viewModel.state().isCaregiverMode)
+
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+        assertEquals(CaregiverSession(SIGNED_IN_CAREGIVER_ID), viewModel.state().caregiverSession)
+        viewModel.onStartEditing()
+        viewModel.onStopEditing()
+
+        assertFalse(viewModel.state().isEditing)
+        assertTrue(viewModel.state().isCaregiverMode)
+        // Par le calcul, sans accompagnant : une séance sans prénom.
+        viewModel.onCaregiverSignedIn(caregiverId = null)
+        assertEquals(CaregiverSession(caregiverId = null), viewModel.state().caregiverSession)
+    }
+
+    /** Decisions taken after the screen is left (share sheet, gate) read the source, not the screen state. */
+    @Test
+    fun `the mode is read from its source`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+        assertTrue(viewModel.isCaregiverModeNow)
+        viewModel.onCaregiverSignedOut()
+        assertFalse(viewModel.isCaregiverModeNow)
+    }
+
+    @Test
+    fun `signing out ends the edit and closes the settings`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.openSettingsAsCaregiver()
+
+        viewModel.onCaregiverSignedOut()
+
+        assertFalse(viewModel.state().isSettingsOpen)
+        assertFalse(viewModel.state().isCaregiverMode)
+        viewModel.startEditingAsCaregiver()
+        viewModel.onCaregiverSignedOut()
+        assertFalse(viewModel.state().isEditing)
+        assertFalse(viewModel.state().isCaregiverMode)
+    }
+
+    /** Écran éteint, autre appli, Bureau : la tablette rendue à l'enfant n'est jamais en mode accompagnant. */
+    @Test
+    fun `a real departure ends the caregiver mode with its edit and settings`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.startEditingAsCaregiver()
+        assertTrue(viewModel.onSettingsRequested())
+
+        viewModel.onAdultLeft()
+
+        assertFalse(viewModel.state().isEditing)
+        assertFalse(viewModel.state().isSettingsOpen)
+        assertNull(viewModel.state().caregiverSession)
+    }
+
+    @Test
+    fun `neither the settings nor the caregiver mode reopen after the process died`() = runTest(dispatcher) {
         val savedState = SavedStateHandle()
         val first = startViewModel(savedState = savedState)
-        first.onOpenSettings()
+        first.openSettingsAsCaregiver()
 
         val second = startViewModel(savedState = first.dieAndKeep(savedState), voice = FakeSpeaker())
 
         assertFalse(second.state().isSettingsOpen)
+        assertFalse(second.state().isCaregiverMode)
     }
 
     /** Une grille d'une ligne : une case Appli en catégorie Verbe (« ai » a des formes), un mot. */
@@ -1155,7 +1383,7 @@ class BoardViewModelTest {
     @Test
     fun `while editing an app cell opens the editor, even when unavailable`() = runTest(dispatcher) {
         val viewModel = startViewModel(appBoardDao())
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         val tap = viewModel.onAppCellClick(viewModel.cell("ai"), AppAvailability.NotInstalled, isSessionRunning = false)
 
@@ -1178,7 +1406,7 @@ class BoardViewModelTest {
     @Test
     fun `coming back late from the overlay permission page ends the edit, in time keeps it`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onOverlayPermissionRequested()
         assertTrue(viewModel.isAwaitingOverlayPermission)
         nowMs += PHOTO_REQUEST_TIMEOUT_MS
@@ -1198,7 +1426,7 @@ class BoardViewModelTest {
     @Test
     fun `while editing a word opens the editor, a folder opens, nothing speaks`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.tap("je")
         assertEquals(EditTarget.ExistingCell(HOME_BOARD_ID, viewModel.cellNamed("je")), viewModel.state().editor?.target)
@@ -1219,7 +1447,7 @@ class BoardViewModelTest {
         viewModel.onEmptySlotClick(1, 2)
         assertNull(viewModel.state().editor)
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(1, 2)
         viewModel.onEditorSave(CellContent("eau", null, WordCategory.NOUN, null, null, app = null), asFolder = false)
 
@@ -1238,7 +1466,7 @@ class BoardViewModelTest {
     fun `a double tap on save writes once`() = runTest(dispatcher) {
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
         dao.insertGate = CompletableDeferred()
 
@@ -1257,7 +1485,7 @@ class BoardViewModelTest {
     fun `editing an existing cell changes it in place, deleting a folder removes its board`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("veux")
         // Une case existante garde son type, quoi que dise asFolder.
         viewModel.onEditorSave(CellContent("voudrais", null, WordCategory.VERB, null, null, app = null), asFolder = true)
@@ -1280,7 +1508,7 @@ class BoardViewModelTest {
     fun `a cell deleted meanwhile makes the save fail visibly`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("veux")
         dao.cells.value = dao.cells.value.filterNot { it.label == "veux" }
 
@@ -1292,7 +1520,7 @@ class BoardViewModelTest {
     @Test
     fun `a write that fails keeps the editor open with the failure`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // (1, 1) est déjà pris (« lost ») : un « + » affiché avant que la grille ne soit relue.
         viewModel.onEmptySlotClick(1, 1)
         viewModel.onEditorSave(CellContent("y", null, null, null, null, app = null), asFolder = false)
@@ -1306,13 +1534,13 @@ class BoardViewModelTest {
     fun `a write finishing after the editor was left touches no other editor`() = runTest(dispatcher) {
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         dao.insertGate = CompletableDeferred()
         viewModel.onEmptySlotClick(0, 0)
         viewModel.onEditorSave(CellContent("lent", null, null, null, null, app = null), asFolder = false)
 
         viewModel.onStopEditing()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(1, 1)
         checkNotNull(dao.insertGate).complete(Unit)
 
@@ -1322,7 +1550,7 @@ class BoardViewModelTest {
     @Test
     fun `stopping the edit closes everything, and starting it silences the voice`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         assertEquals(1, speaker.stopCount)
         assertTrue(viewModel.state().isEditing)
         viewModel.tap("je")
@@ -1337,7 +1565,7 @@ class BoardViewModelTest {
     fun `neither the edit mode nor the editor come back after the process death`() = runTest(dispatcher) {
         val savedState = SavedStateHandle()
         val first = startViewModel(savedState = savedState)
-        first.onStartEditing()
+        first.startEditingAsCaregiver()
         first.tap("je")
 
         val second = startViewModel(savedState = first.dieAndKeep(savedState), voice = FakeSpeaker())
@@ -1349,7 +1577,7 @@ class BoardViewModelTest {
     @Test
     fun `a folder tapped in edit mode opens and stays in edit mode`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.tap("A")
 
@@ -1361,7 +1589,7 @@ class BoardViewModelTest {
     @Test
     fun `the open folder is edited from inside, through its cell in the board above`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("A")
 
         viewModel.onEditFolder()
@@ -1378,7 +1606,7 @@ class BoardViewModelTest {
     fun `a folder whose board is lost comes back to its cell in the editor, to be deleted`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.tap("lost")
 
@@ -1392,7 +1620,7 @@ class BoardViewModelTest {
     fun `the folder editor stays closed when the adult leaves the folder or the edit, or opens the settings, during the read`() = runTest(dispatcher) {
         val dao = FakeBoardDao(boards, cells)
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("A")
 
         dao.areReadsHeld.value = true
@@ -1408,10 +1636,10 @@ class BoardViewModelTest {
         dao.areReadsHeld.value = false
         assertNull(viewModel.state().editor)
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         dao.areReadsHeld.value = true
         viewModel.onEditFolder()
-        viewModel.onOpenSettings()
+        viewModel.openSettingsAsCaregiver()
         dao.areReadsHeld.value = false
         assertNull(viewModel.state().editor)
     }
@@ -1419,7 +1647,7 @@ class BoardViewModelTest {
     @Test
     fun `a screen has no folder to edit, and outside edit mode nothing opens`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEditFolder()
         assertNull(viewModel.state().editor)
 
@@ -1436,7 +1664,7 @@ class BoardViewModelTest {
         File(filesDirectory, "corrupted-databases.edited/occupied").mkdirs()
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
 
         viewModel.onEditorSave(CellContent("eau", null, null, null, null, app = null), asFolder = false)
@@ -1451,7 +1679,7 @@ class BoardViewModelTest {
     fun `a pictogram picked in the search is kept on the device only when the cell is saved`() = runTest(dispatcher) {
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
 
         viewModel.onSearchOpen("pomme")
@@ -1477,7 +1705,7 @@ class BoardViewModelTest {
     fun `a pictogram that cannot be kept stops the save before the database`() = runTest(dispatcher) {
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
         viewModel.onSearchOpen("pomme")
         viewModel.onSearch("pomme")
@@ -1500,7 +1728,7 @@ class BoardViewModelTest {
     @Test
     fun `an offline search says so and can be retried`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("je")
         arasaac.isOffline = true
 
@@ -1516,7 +1744,7 @@ class BoardViewModelTest {
     @Test
     fun `an empty keyword is not sent and leaving the edit closes the search`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("je")
 
         viewModel.onSearchOpen(" ")
@@ -1531,7 +1759,7 @@ class BoardViewModelTest {
     private fun TestScope.editingEmptyHome(): Pair<BoardViewModel, FakeBoardDao> {
         val dao = FakeBoardDao(listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 2, columnCount = 3)), emptyList())
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
         return viewModel to dao
     }
@@ -1703,7 +1931,7 @@ class BoardViewModelTest {
     @Test
     fun `a save failing after the photo is committed reuses it on retry`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // (1, 1) est pris : l'écriture en base échoue après la validation de la photo.
         viewModel.onEmptySlotClick(1, 1)
         viewModel.onGalleryRequested()
@@ -1729,7 +1957,7 @@ class BoardViewModelTest {
             ),
         )
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("Mamie")
         viewModel.onEditorSave(CellContent("Mamie", 7, null, null, null, app = null), asFolder = false)
         assertEquals(listOf("old.jpg"), photos.deleted)
@@ -1740,7 +1968,7 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `a photo coming back too late ends the edit`() = runTest(dispatcher) {
+    fun `a photo coming back too late ends the caregiver mode`() = runTest(dispatcher) {
         val (viewModel, _) = editingEmptyHome()
         viewModel.onCameraRequested()
 
@@ -1748,26 +1976,29 @@ class BoardViewModelTest {
         viewModel.onCameraResult(isSaved = true)
 
         assertFalse(viewModel.state().isEditing)
+        assertFalse(viewModel.state().isCaregiverMode)
         assertFalse(viewModel.isAwaitingPhoto)
         assertEquals(0, photos.prepareCount)
         assertEquals(1, photos.cameraCaptureDiscarded)
     }
 
     @Test
-    fun `the print dialog keeps the edit within the photo's delay and ends it when closed later`() = runTest(dispatcher) {
+    fun `the print dialog or share sheet keeps the caregiver mode within the photo's delay and ends it when closed later`() = runTest(dispatcher) {
         val (viewModel, _) = editingEmptyHome()
-        viewModel.onPrintOpened()
+        viewModel.onOtherAppOpened()
         nowMs += PHOTO_REQUEST_TIMEOUT_MS
-        assertTrue(viewModel.isAwaitingPrint)
+        assertTrue(viewModel.isOtherAppOpen)
         viewModel.onResumed()
-        assertFalse(viewModel.isAwaitingPrint)
+        assertFalse(viewModel.isOtherAppOpen)
         assertTrue(viewModel.state().isEditing)
+        assertTrue(viewModel.state().isCaregiverMode)
 
-        viewModel.onPrintOpened()
+        viewModel.onOtherAppOpened()
         nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
-        assertFalse(viewModel.isAwaitingPrint)
+        assertFalse(viewModel.isOtherAppOpen)
         viewModel.onResumed()
         assertFalse(viewModel.state().isEditing)
+        assertFalse(viewModel.state().isCaregiverMode)
     }
 
     @Test
@@ -1820,7 +2051,7 @@ class BoardViewModelTest {
             listOf(CellEntity(id = 1, boardId = HOME_BOARD_ID, row = 0, column = 0, label = "Mamie", linkedBoardId = null, pictogramId = null, category = null, photoFile = "old.jpg", spokenText = null)),
         )
         val viewModel = startViewModel(dao)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("Mamie")
         return viewModel to dao
     }
@@ -1924,7 +2155,7 @@ class BoardViewModelTest {
     @Test
     fun `stopping the edit deletes the photo not yet saved`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("A")
         viewModel.onEditFolder()
         viewModel.onGalleryRequested()
@@ -1971,7 +2202,7 @@ class BoardViewModelTest {
     @Test
     fun `a write failing after the editor closed deletes its photo`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // (1, 1) est pris : l'écriture échoue après la validation.
         viewModel.onEmptySlotClick(1, 1)
         viewModel.onGalleryRequested()
@@ -2001,7 +2232,7 @@ class BoardViewModelTest {
     @Test
     fun `a write failing late never deletes the photo of an editor opened since`() = runTest(dispatcher) {
         val viewModel = startViewModel()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // A : (1, 1) est pris, l'écriture échouera ; retenue pendant qu'un autre éditeur s'ouvre.
         viewModel.onEmptySlotClick(1, 1)
         viewModel.onGalleryRequested()
@@ -2010,7 +2241,7 @@ class BoardViewModelTest {
         photos.commitGate = gateOfA
         viewModel.onEditorSave(CellContent("x", null, null, "photo1.jpg", null, app = null), asFolder = false)
         viewModel.onStopEditing()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         // B : son propre choix.
         viewModel.tap("je")
         photos.commitGate = null
@@ -2084,7 +2315,7 @@ class BoardViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.tap("A")
         viewModel.tap("B")
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("rouge")
         assertNotNull(viewModel.state().editor)
 
@@ -2104,7 +2335,7 @@ class BoardViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.tap("A")
         viewModel.tap("B")
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.tap("rouge")
         assertNotNull(viewModel.state().editor)
         assertFalse(viewModel.state().hasLostBoards)
@@ -2288,7 +2519,7 @@ class BoardViewModelTest {
         viewModel.onCellLongClick(viewModel.cell("ai"))
         assertNotNull(viewModel.state().verbForms)
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         assertNull(viewModel.state().verbForms)
 
@@ -2480,7 +2711,7 @@ class BoardViewModelTest {
         val viewModel = startViewModel()
         viewModel.onKeyboardClick()
 
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         assertFalse(viewModel.state().isKeyboardOpen)
 
@@ -2605,4 +2836,17 @@ class BoardViewModelTest {
         assertNull(viewModel.state().verbForms)
         assertEquals(2L, viewModel.state().board?.id)
     }
+}
+
+/** Id 2, not 1: a mix-up with the first profile's or board's id would go unseen. */
+internal const val SIGNED_IN_CAREGIVER_ID = 2L
+
+internal fun BoardViewModel.startEditingAsCaregiver() {
+    onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+    onStartEditing()
+}
+
+internal fun BoardViewModel.openSettingsAsCaregiver() {
+    onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+    check(onSettingsRequested()) { "The settings did not open in the caregiver mode" }
 }

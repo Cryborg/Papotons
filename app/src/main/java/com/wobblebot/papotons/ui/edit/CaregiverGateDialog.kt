@@ -68,23 +68,25 @@ import kotlinx.coroutines.withContext
 private val FIELD_SPACING = 8.dp
 
 /**
- * Le contrôle avant une zone réservée aux adultes : le code d'un accompagnant s'il en existe un, le
- * calcul sinon. Rien tant que le fichier des accompagnants n'est pas lu (quelques millisecondes) :
- * le calcul ne s'affiche jamais à tort.
+ * Le contrôle du mode accompagnant : le code d'un accompagnant s'il en existe un, le calcul sinon.
+ * Rien tant que le fichier des accompagnants n'est pas lu (quelques millisecondes) : le calcul ne
+ * s'affiche jamais à tort. [preselectedCaregiverId] : l'accompagnant touché dans la liste des
+ * personnes, seul proposé. [onPassed] reçoit l'accompagnant qui a donné son code, `null` pour le calcul.
  */
 @Composable
 fun AdultGateDialog(
     state: CaregiversUiState,
     onVerify: suspend (Long, String) -> Boolean,
     onRecover: suspend (Long, String) -> Boolean,
-    onPassed: () -> Unit,
+    onPassed: (caregiverId: Long?) -> Unit,
     onClose: () -> Unit,
+    preselectedCaregiverId: Long? = null,
 ) {
     val caregivers = state.caregivers ?: return
     if (caregivers.isEmpty()) {
-        ParentalGateDialog(onPassed = onPassed, onClose = onClose)
+        ParentalGateDialog(onPassed = { onPassed(null) }, onClose = onClose)
     } else {
-        CaregiverGateDialog(caregivers, onVerify, onRecover, onPassed, onClose)
+        CaregiverGateDialog(caregivers, preselectedCaregiverId, onVerify, onRecover, onPassed, onClose)
     }
 }
 
@@ -99,9 +101,10 @@ private enum class GateStep { Code, Recovery, NewCode }
 @Composable
 private fun CaregiverGateDialog(
     caregivers: ImmutableList<Caregiver>,
+    preselectedId: Long?,
     onVerify: suspend (Long, String) -> Boolean,
     onRecover: suspend (Long, String) -> Boolean,
-    onPassed: () -> Unit,
+    onPassed: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -111,8 +114,8 @@ private fun CaregiverGateDialog(
     val wrongAnswer = stringResource(R.string.caregiver_recovery_wrong)
     val notChanged = stringResource(R.string.caregiver_new_code_failed)
     var step by remember { mutableStateOf(GateStep.Code) }
-    // Présélectionné seulement s'il est seul : sinon un code serait vérifié, ou remis, chez un autre.
-    var chosenId by remember { mutableStateOf(caregivers.singleOrNull()?.id) }
+    // Présélectionné seulement s'il est seul ou touché dans la liste : sinon un code serait vérifié, ou remis, chez un autre.
+    var chosenId by remember { mutableStateOf(preselectedId ?: caregivers.singleOrNull()?.id) }
     var isChecking by remember { mutableStateOf(false) }
     val chosen = caregivers.firstOrNull { it.id == chosenId }
     // Disparu entre-temps : on ferme plutôt que d'écrire le code d'un autre.
@@ -129,6 +132,7 @@ private fun CaregiverGateDialog(
     when (step) {
         GateStep.Code -> CodeStep(
             caregivers = caregivers,
+            isPreselected = preselectedId != null,
             chosen = chosen,
             isChecking = isChecking,
             onChosen = { chosenId = it },
@@ -137,7 +141,7 @@ private fun CaregiverGateDialog(
                 if (chosen != null && !isChecking) {
                     isChecking = true
                     scope.launch(Dispatchers.Main) {
-                        if (onVerify(chosen.id, code)) onPassed() else closeWith(wrongCode)
+                        if (onVerify(chosen.id, code)) onPassed(chosen.id) else closeWith(wrongCode)
                         isChecking = false
                     }
                 }
@@ -160,7 +164,7 @@ private fun CaregiverGateDialog(
                     // même si la modale part (écran éteint pendant le hachage) : sinon le nouveau code se perd.
                     if (!withContext(NonCancellable) { onRecover(chosen.id, code) }) Toast.makeText(context, notChanged, Toast.LENGTH_LONG).show()
                     isChecking = false
-                    onPassed()
+                    onPassed(chosen.id)
                 }
             },
             onClose = onClose,
@@ -171,6 +175,7 @@ private fun CaregiverGateDialog(
 @Composable
 private fun CodeStep(
     caregivers: ImmutableList<Caregiver>,
+    isPreselected: Boolean,
     chosen: Caregiver?,
     isChecking: Boolean,
     onChosen: (Long) -> Unit,
@@ -182,13 +187,14 @@ private fun CodeStep(
     // Un seul caractère suffit : attendre une longueur minimale la trahirait. Un code vide (Entrée trop tôt) ne part pas.
     val canSubmit = chosen != null && code.isNotBlank() && !isChecking
     val submit = { if (canSubmit) onSubmit(code) }
+    val isChoosing = !isPreselected && caregivers.size > 1
     AlertDialog(
         onDismissRequest = onClose,
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.caregiver_gate_title)) },
+        title = { Text(if (isPreselected && chosen != null) stringResource(R.string.caregiver_gate_title_named, chosen.name) else stringResource(R.string.caregiver_gate_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(FIELD_SPACING)) {
-                if (caregivers.size > 1) {
+                if (isChoosing) {
                     Text(stringResource(R.string.caregiver_gate_who), modifier = Modifier.semantics { heading() })
                     Column(modifier = Modifier.selectableGroup()) {
                         for (caregiver in caregivers) {
@@ -208,7 +214,7 @@ private fun CodeStep(
                     onValueChange = { code = it },
                     label = stringResource(R.string.caregiver_code),
                     onDone = submit,
-                    requestsFocus = caregivers.size == 1,
+                    requestsFocus = !isChoosing,
                 )
                 TextButton(onClick = onForgotten, enabled = chosen != null && !isChecking) { Text(stringResource(R.string.caregiver_gate_forgotten)) }
             }

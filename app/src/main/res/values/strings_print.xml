@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="print_open">Imprimer cette grille</string>
+    <string name="print_open">Imprimer</string>
+    <string name="print_description">Sur une imprimante, ou enregistrée en PDF</string>
+    <string name="share_open">Partager</string>
+    <string name="share_description">En PDF, par une autre appli (courriel, messagerie)</string>
+    <string name="share_chooser_title">Partager la grille</string>
+    <string name="share_failed">La grille n\'a pas pu être préparée pour le partage. Réessayez.</string>
+    <string name="share_no_app">Aucune appli ne peut recevoir cette grille.</string>
     <!-- Nom du travail d'impression et du PDF enregistré ; %1$s : nom de la grille. -->
     <string name="print_document_name">Papotons %1$s</string>
     <string name="print_failed">La page n\'a pas pu être préparée. Réessayez.</string>

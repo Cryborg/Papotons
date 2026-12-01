@@ -12,4 +12,4 @@ import androidx.room.migration.AutoMigrationSpec
     DeleteColumn(tableName = "cells", columnName = "app_package"),
     DeleteColumn(tableName = "cells", columnName = "app_minutes"),
 )
-class Migration7To10 : AutoMigrationSpec
+class Migration9To10 : AutoMigrationSpec

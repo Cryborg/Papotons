@@ -1,6 +1,7 @@
 package com.wobblebot.papotons
 
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,14 +9,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -23,6 +28,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wobblebot.papotons.apps.InstalledApps
 import com.wobblebot.papotons.data.pictogram.PictogramImages
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.board.BoardRoute
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.data.photo.CellPhotos
@@ -36,9 +42,11 @@ import com.wobblebot.papotons.ui.board.LocalPhotoImages
 import com.wobblebot.papotons.ui.board.LocalPhotoLoader
 import com.wobblebot.papotons.ui.board.LocalPictogramImages
 import com.wobblebot.papotons.ui.board.LocalPictogramLoader
+import com.wobblebot.papotons.ui.applySystemBarAppearance
 import com.wobblebot.papotons.ui.hideNavigationBar
 import com.wobblebot.papotons.ui.splash.StudioSplashScreen
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
+import com.wobblebot.papotons.ui.theme.ThemeViewModel
 import com.wobblebot.papotons.update.InAppUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -63,6 +71,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var inAppUpdateManager: InAppUpdateManager
 
+    private val themeViewModel: ThemeViewModel by viewModels()
+
     private val updateResultLauncher: ActivityResultLauncher<IntentSenderRequest> =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { _ ->
             inAppUpdateManager.onUpdateFlowResult()
@@ -70,8 +80,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // AVANT super.onCreate, sinon le thème de splash reste en place.
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // The studio card already hides the theme on a cold start; this is for a return after process
+        // death (no card): the first frame is in the retained theme, not a flash of light.
+        val theme = themeViewModel.theme
+        splashScreen.setKeepOnScreenCondition { theme.value == null }
         // Chaque écran consomme ensuite ses insets (la grille : barre d'état et encoche seulement).
         enableEdgeToEdge()
         hideSystemNavigationBar()
@@ -79,7 +93,11 @@ class MainActivity : ComponentActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
         inAppUpdateManager = InAppUpdateManager(this)
         setContent {
-            PapotonsTheme {
+            val chosenTheme by theme.collectAsStateWithLifecycle()
+            val isDark = (chosenTheme ?: ThemeChoice.LIGHT).isDark(isSystemInDarkTheme())
+            val view = LocalView.current
+            SideEffect { applySystemBarAppearance(window, view, isDark) }
+            PapotonsTheme(isDark) {
                 CompositionLocalProvider(
                     LocalPictogramImages provides pictogramImages::image,
                     LocalPictogramLoader provides pictogramImages::ensureLoaded,
@@ -94,6 +112,7 @@ class MainActivity : ComponentActivity() {
                         inAppUpdateManager,
                         onStartUpdate = { inAppUpdateManager.startUpdate(updateResultLauncher) },
                         onPrintBoard = { board -> boardPrinter.print(this, board) },
+                        onWriteSharedBoard = boardPrinter::writeSharedPdf,
                     )
                 }
             }
@@ -120,7 +139,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: () -> Unit, onPrintBoard: (DisplayedBoard) -> Boolean) {
+private fun PapotonsApp(
+    inAppUpdateManager: InAppUpdateManager,
+    onStartUpdate: () -> Unit,
+    onPrintBoard: (DisplayedBoard) -> Boolean,
+    onWriteSharedBoard: suspend (DisplayedBoard) -> Uri,
+) {
     // rememberSaveable : une rotation ou un changement de langue ne rejoue pas le carton du studio.
     var isSplashFinished by rememberSaveable { mutableStateOf(false) }
     // La mise à jour ne se montre que dans les Réglages, jamais devant la grille de l'enfant.
@@ -138,6 +162,7 @@ private fun PapotonsApp(inAppUpdateManager: InAppUpdateManager, onStartUpdate: (
                 onStartUpdate = onStartUpdate,
                 onInstallUpdate = inAppUpdateManager::completeUpdate,
                 onPrintBoard = onPrintBoard,
+                onWriteSharedBoard = onWriteSharedBoard,
             )
         }
         // Dernier enfant de la Box : dessiné au-dessus, il reçoit les taps en premier.

@@ -4,9 +4,9 @@ Demande de Franck (2026-11-07) : une gestion des profils, pour les utilisateurs 
 
 Choix tranchés par Franck le 2026-11-07 :
 - chaque utilisateur a **ses propres grilles** (sa copie du vocabulaire de base, ses cases, ses photos, sa taille de cases, son écran de départ) ;
-- chaque accompagnant a un **code** pour ouvrir les Réglages (révisé le 2026-11-30 : de 4 à 10 caractères, lettres, chiffres et symboles du clavier, voir `CODE-ACCOMPAGNANT.md` ; d'abord 4 chiffres) ;
+- chaque accompagnant a un **code** pour ouvrir les Réglages (révisé par TODO-66 : il ouvre le mode accompagnant, depuis la liste du prénom ; révisé le 2026-11-30 : de 4 à 10 caractères, lettres, chiffres et symboles du clavier, voir `CODE-ACCOMPAGNANT.md` ; d'abord 4 chiffres) ;
 - **tous les accompagnants ont les mêmes droits** ;
-- au lancement, l'appli **rouvre le dernier utilisateur** ; changer d'utilisateur se fait dans les Réglages ;
+- au lancement, l'appli **rouvre le dernier utilisateur** ; changer d'utilisateur se fait dans les Réglages (révisé par TODO-66 : ou par la liste qu'ouvre le prénom de la barre du bas) ;
 - code oublié : **« Code oublié ? » ouvre une multiplication** (ex. 17 × 8) ; une bonne réponse permet de choisir un nouveau code pour cet accompagnant.
 
 L'appli n'est pas publiée (`versionCode = 1`) : les bases en version 3 et les sauvegardes au format 1 n'existent que sur les appareils de développement et de test. La migration et la lecture du format 1 restent (invariant 4), sans code de compatibilité au-delà.
