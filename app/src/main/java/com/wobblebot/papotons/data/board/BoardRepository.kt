@@ -365,11 +365,15 @@ class BoardRepository @Inject constructor(
         return deleted.photoFiles
     }
 
-    /** Un cran vers la fin des onglets ([offset] positif) ou vers le début ; sans voisin, rien. */
+    /**
+     * Un cran vers la fin des onglets ([offset] positif) ou vers le début. Sans voisin de ce côté, rien ne
+     * bouge et [ScreenNotMovedException] le dit : la page des écrans attend « déplacé ou échec » pour rendre ses flèches.
+     */
     suspend fun moveScreen(boardId: Long, offset: Int) {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
         val isMoved = write { boardDao.moveScreen(profileId, boardId, offset) }
-        if (isMoved) Log.i(TAG, "Screen $boardId of profile $profileId moved by $offset")
+        if (!isMoved) throw ScreenNotMovedException(boardId, offset)
+        Log.i(TAG, "Screen $boardId of profile $profileId moved by $offset")
     }
 
     /** `null` pour une grille de l'adulte : c'est par lui que l'écran connaît la taille de ses cases. */

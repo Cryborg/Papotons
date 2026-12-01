@@ -220,12 +220,24 @@ class BoardScreensTest {
         repository.moveScreen(house, -1)
         assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
 
-        repository.moveScreen(HOME_BOARD_ID, -1)
-        assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
-
         repository.moveScreen(HOME_BOARD_ID, 1)
         assertEquals(listOf(house, HOME_BOARD_ID, school), dao.screenIds())
         assertEquals(house, repository.ensureHomeBoard())
+    }
+
+    /** La page des écrans attend « déplacé ou échec » pour rendre ses flèches : un bord ne finit pas en silence. */
+    @Test
+    fun `a move past either end, or by nothing, fails and changes nothing`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val boards = dao.boards.value
+
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(HOME_BOARD_ID, -1) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 1) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 0) } }
+
+        assertEquals(boards, dao.boards.value)
     }
 
     @Test
@@ -293,7 +305,7 @@ class BoardScreensTest {
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.deleteScreen(leoHouse) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.moveScreen(leoHouse, -1) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.renameScreen(leoHouse, "Volé") } }
-        repository.moveScreen(annaHome, -1)
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(annaHome, -1) } }
 
         assertEquals(boards, dao.boards.value)
     }

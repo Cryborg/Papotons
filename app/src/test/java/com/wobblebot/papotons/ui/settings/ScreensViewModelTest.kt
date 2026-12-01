@@ -153,6 +153,20 @@ class ScreensViewModelTest {
         assertEquals(MAX_SCREENS, screenIds().size)
     }
 
+    /** Liste affichée en retard sur la base : la page rend ses flèches sur un échec, pas sur un déplacement muet. */
+    @Test
+    fun `a move without a neighbor is said as not moved`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val viewModel = viewModel()
+
+        viewModel.onMove(HOME_BOARD_ID, -1)
+
+        assertEquals(ScreenFailure.NotMoved, viewModel.uiState.value.failure)
+        assertFalse(viewModel.uiState.value.isWorking)
+        assertEquals(listOf(HOME_BOARD_ID, house), screenIds())
+    }
+
     /** Deux appuis sur « Monter » pendant une écriture lente : un seul échange, le second ne défait pas le premier. */
     @Test
     fun `a second move while the first is written is ignored`() = runTest(dispatcher) {
