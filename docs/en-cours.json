@@ -12,11 +12,6 @@
       "depuis": "2026-11-30"
     },
     {
-      "chemin": "docs/designs/TODO-67.md",
-      "reste": "Le bouton « ? » est livré ; reste la tranche 2, Partager la phrase, à reprendre contre la barre du bas une fois TODO-66 et TODO-68 fusionnés.",
-      "depuis": "2026-11-30"
-    },
-    {
       "chemin": "docs/designs/APPLIS.md",
       "reste": "Les cases Appli sont livrées ; TODO-68 revient dessus : lancer une appli depuis la barre du bas, et plus depuis une case de la grille.",
       "depuis": "2026-11-30"
@@ -73,6 +68,7 @@
     "docs/designs/TODO-3.md",
     "docs/designs/TODO-4.md",
     "docs/designs/TODO-6.md",
+    "docs/designs/TODO-67.md",
     "docs/designs/TODO-7.md",
     "docs/designs/TODO-8.md",
     "docs/designs/TODO-10.md",

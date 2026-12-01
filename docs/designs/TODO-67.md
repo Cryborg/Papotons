@@ -58,7 +58,9 @@ Instrumentés (`BoardScreenLayoutTest`, à lancer après les sessions, émulateu
 
 À la main : intonation de « ? » sur la tablette ; TalkBack sur « ? » et sur une phrase finie par « ? ».
 
-## Tranche 2 : Partager la phrase
+## Tranche 2 : Partager la phrase (écartée le 2026-12-01)
+
+**Décision de Franck (2026-12-01)** : pas de partage pour l'instant, trop complexe et trop risqué (voir `docs/TODO.md` § Décisions actées). Même avec des destinataires choisis par l'adulte et sous épinglage, l'appli de messages ouverte laisse l'enfant aller dans d'autres conversations ; Papotons ne peut pas envoyer seul. Le travail sur la barre du bas qui suit (mesures, règles de placement) sert à TODO-70, barre du bas avec menu Plus, décidée le même jour.
 
 Choix de Franck : **bouton de l'enfant**, dans la barre du bas à gauche (hors édition, après Clavier), **masquable par utilisateur** (montré par défaut), sans contrôle des adultes ni désépinglage. La feuille de partage, lancée sans `FLAG_ACTIVITY_NEW_TASK`, s'ouvre dans la tâche épinglée (comme l'appareil photo, `BARRE-BUREAU.md`).
 
