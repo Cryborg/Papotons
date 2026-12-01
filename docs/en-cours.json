@@ -2,18 +2,23 @@
   "regle": "Registre des documents en cours d'écriture, lu par Pupitre (onglet Documents). Un document qui demande encore du travail est dans en_cours, avec une phrase sur ce qui reste ; un document fini passe dans termines (un dossier se note avec une barre finale). Tout .md de docs/designs et docs/test-ferme est dans l'un ou l'autre : DocsRegistryTest échoue sinon.",
   "en_cours": [
     {
+      "chemin": "docs/designs/BAR-SHORTCUTS.md",
+      "reste": "Accompagnant nommé, raccourcis Modifier et « + », sauvegarde dans les Réglages, menu Applis à budget quotidien : codés et testés ; reste l'essai à la main sur la tablette (liste Applis, budget après minuit, « + » sur téléphone).",
+      "depuis": "2026-12-01"
+    },
+    {
       "chemin": "docs/designs/QUESTIONS.md",
       "reste": "Intonation des questions (montée locale et voix en ligne en option) : codé, testé sur la JVM et revu ; reste l'essai sur l'émulateur (montée mesurée, voix en ligne, mode avion) et à l'oreille sur la tablette.",
       "depuis": "2026-12-01"
     },
     {
       "chemin": "docs/designs/TODO-68.md",
-      "reste": "Applis lancées depuis le menu Plus et choisies dans Réglages > Applis : intégré dans main, essayé sur l'émulateur ; restent les tests Compose d'AppsPage et d'AppsSettingsPage, et l'essai sur la tablette.",
+      "reste": "Applis lancées depuis le menu Plus et choisies dans Réglages > Applis : intégré dans main, essayé sur l'émulateur ; restent les tests Compose d'AppsSettingsPage et l'essai sur la tablette (l'entrée Applis est devenue un bouton de la barre, BAR-SHORTCUTS).",
       "depuis": "2026-12-01"
     },
     {
       "chemin": "docs/designs/TODO-70.md",
-      "reste": "Barre du bas avec un menu Plus (Applis de TODO-68, Réglages, Bureau) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
+      "reste": "Barre du bas avec un menu Plus (Réglages, Bureau ; Applis en est sorti, BAR-SHORTCUTS) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
       "depuis": "2026-12-01"
     },
     {
@@ -28,7 +33,7 @@
     },
     {
       "chemin": "docs/designs/APPLIS.md",
-      "reste": "Révisé par TODO-68 (plus de case Appli, entrée Applis du menu Plus) : reste l'essai sur l'émulateur du lancement, de la bulle et du retour depuis le menu Plus.",
+      "reste": "Révisé par TODO-68 puis BAR-SHORTCUTS (bouton Applis de la barre du bas, budget par jour) : reste l'essai sur l'émulateur du lancement, de la bulle et du retour depuis la liste Applis.",
       "depuis": "2026-11-30"
     },
     {

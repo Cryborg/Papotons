@@ -1,5 +1,7 @@
 # TODO-68 : lancer une appli depuis la barre du bas
 
+> Révisé le 2026-12-01 par `docs/designs/BAR-SHORTCUTS.md` : l'entrée Applis du menu Plus et la page des applis (`AppsPage`) deviennent un bouton Applis à gauche de Clavier avec sa liste déroulante, et le temps de chaque appli un budget par jour.
+
 Décision de Franck (2026-11-30, retours de test) : on lance une appli depuis la barre du bas, et plus depuis une case de la grille. Elle revient sur « cases Appli » du même jour (`docs/designs/APPLIS.md`, livré : `apps/`, `ui/board/AppsViewModel.kt`, section Appli de l'éditeur, colonnes `cells.app_package` et `app_minutes`, schéma 7).
 
 Points tranchés par Franck le 2026-11-30 :

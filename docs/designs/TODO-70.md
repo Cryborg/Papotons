@@ -1,5 +1,7 @@
 # TODO-70 : barre du bas avec un menu Plus
 
+> Révisé le 2026-12-01 par `docs/designs/BAR-SHORTCUTS.md` : Applis quitte le menu Plus pour un bouton à gauche de Clavier ; le menu garde Réglages et Bureau.
+
 Décision du 2026-12-01 (`docs/TODO.md` § Décisions actées, « barre du bas : menu Plus ») : sur un téléphone tenu droit, Clavier, prénom, onglets et les deux boutons des adultes ne tiennent pas ensemble (à 360 dp, le second onglet est déjà coupé). Franck a validé la variante D étendue des maquettes (`docs/design/barre-du-bas/`) : Bureau et Réglages passent dans un menu Plus, partout. Le partage de la phrase est écarté ; TODO-68 ajoutera Applis à ce menu.
 
 ## Prémisse (2026-12-01, après fusion de TODO-66)
