@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import com.wobblebot.papotons.domain.GrammaticalPerson
 import com.wobblebot.papotons.domain.Tense
 import com.wobblebot.papotons.domain.VerbForms
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import com.wobblebot.papotons.ui.theme.wordCategoryBackground
 
 /** La page des formes ouverte par un appui long sur [cell] : ce qu'on y touche prend son image et sa catégorie. */
@@ -42,6 +44,9 @@ data class VerbFormsPage(val cell: Cell, val forms: VerbForms)
 
 /** Repère des tests : la page des formes. */
 const val VERB_FORMS_TEST_TAG = "verb_forms"
+
+// Une ligne d'en-têtes au-dessus des personnes, une colonne d'en-têtes devant les temps.
+private const val HEADER_COUNT = 1
 
 /** En-tête de chaque colonne, dans l'ordre de [Tense]. */
 @StringRes
@@ -73,34 +78,38 @@ private fun personName(person: GrammaticalPerson): Int = when (person) {
 fun VerbFormsGrid(page: VerbFormsPage, onFormClick: (String) -> Unit, modifier: Modifier = Modifier) {
     val forms = page.forms
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(
-            modifier = modifier.padding(GRID_PADDING),
-            verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
-        ) {
-            FormsRow {
-                val infinitiveDescription = stringResource(R.string.conjugation_infinitive_description, forms.infinitive)
-                FormButton(
-                    text = forms.infinitive,
-                    description = infinitiveDescription,
-                    cell = page.cell,
-                    showPicture = true,
-                    onChoose = { onFormClick(forms.infinitive) },
-                )
-                for (tense in Tense.entries) Header(stringResource(tenseName(tense)))
-            }
-            for (person in GrammaticalPerson.entries) {
-                val personText = stringResource(personName(person))
+        CellGridBox(GrammaticalPerson.entries.size + HEADER_COUNT, Tense.entries.size + HEADER_COUNT, modifier) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(GRID_PADDING),
+                verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
+            ) {
                 FormsRow {
-                    Header(personText)
-                    for (tense in Tense.entries) {
-                        val form = forms.form(tense, person)
-                        FormButton(
-                            text = form,
-                            description = stringResource(R.string.conjugation_form_description, personText, stringResource(tenseName(tense)), form),
-                            cell = page.cell,
-                            showPicture = false,
-                            onChoose = { onFormClick(form) },
-                        )
+                    val infinitiveDescription = stringResource(R.string.conjugation_infinitive_description, forms.infinitive)
+                    FormButton(
+                        text = forms.infinitive,
+                        description = infinitiveDescription,
+                        cell = page.cell,
+                        showPicture = true,
+                        onChoose = { onFormClick(forms.infinitive) },
+                    )
+                    for (tense in Tense.entries) Header(stringResource(tenseName(tense)))
+                }
+                for (person in GrammaticalPerson.entries) {
+                    val personText = stringResource(personName(person))
+                    FormsRow {
+                        Header(personText)
+                        for (tense in Tense.entries) {
+                            val form = forms.form(tense, person)
+                            FormButton(
+                                text = form,
+                                description = stringResource(R.string.conjugation_form_description, personText, stringResource(tenseName(tense)), form),
+                                cell = page.cell,
+                                showPicture = false,
+                                onChoose = { onFormClick(form) },
+                            )
+                        }
                     }
                 }
             }
@@ -137,27 +146,29 @@ private fun RowScope.Header(text: String) {
 
 @Composable
 private fun RowScope.FormButton(text: String, description: String, cell: Cell, showPicture: Boolean, onChoose: () -> Unit) {
-    Surface(
-        onClick = onChoose,
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            // Le clear efface aussi l'action de clic de Surface : redéclarée, sans quoi TalkBack, l'accès
-            // par contacteur et Voice Access ne pourraient pas activer la forme.
-            .clearAndSetSemantics {
-                role = Role.Button
-                contentDescription = description
-                onClick {
-                    onChoose()
-                    true
-                }
-            },
-        shape = BoardCardShape,
-        // Seul un verbe ouvre la page : toutes ses formes en prennent la couleur.
-        color = wordCategoryBackground(WordCategory.VERB),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
-    ) {
-        CellFace(text, cell.picture.takeIf { showPicture })
+    LightCellColors {
+        Surface(
+            onClick = onChoose,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // Le clear efface aussi l'action de clic de Surface : redéclarée, sans quoi TalkBack, l'accès
+                // par contacteur et Voice Access ne pourraient pas activer la forme.
+                .clearAndSetSemantics {
+                    role = Role.Button
+                    contentDescription = description
+                    onClick {
+                        onChoose()
+                        true
+                    }
+                },
+            shape = BoardCardShape,
+            // Seul un verbe ouvre la page : toutes ses formes en prennent la couleur.
+            color = wordCategoryBackground(WordCategory.VERB),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(BOARD_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outline),
+        ) {
+            CellFace(text, cell.picture.takeIf { showPicture })
+        }
     }
 }

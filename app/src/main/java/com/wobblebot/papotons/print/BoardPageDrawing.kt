@@ -17,7 +17,7 @@ import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.ui.board.DisplayedBoard
 import com.wobblebot.papotons.ui.board.cellBackground
-import com.wobblebot.papotons.ui.theme.PapotonsColorScheme
+import com.wobblebot.papotons.ui.theme.PapotonsLightColorScheme
 
 // Sizes in PDF points (1/72 inch).
 private const val TITLE_TEXT_SIZE = 20f
@@ -41,7 +41,7 @@ internal fun Canvas.drawBoardPage(board: DisplayedBoard, images: Map<Picture, Bi
     val rowCount = board.grid.size
     val columnCount = board.grid.firstOrNull()?.size ?: 0
     val page = printedPage(size, rowCount, columnCount)
-    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = PapotonsColorScheme.onSurface.toArgb() }
+    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = PapotonsLightColorScheme.onSurface.toArgb() }
     drawFittedLine(board.name, page.title, TITLE_TEXT_SIZE, TextPaint(textPaint).apply { typeface = Typeface.DEFAULT_BOLD }, Paint.Align.LEFT)
     for ((row, cells) in board.grid.withIndex()) {
         for ((column, cell) in cells.withIndex()) {
@@ -53,14 +53,14 @@ internal fun Canvas.drawBoardPage(board: DisplayedBoard, images: Map<Picture, Bi
 }
 
 private fun Canvas.drawEmptySlot(box: Rect) {
-    drawOutline(box, CELL_BORDER_WIDTH, PapotonsColorScheme.outlineVariant.toArgb())
+    drawOutline(box, CELL_BORDER_WIDTH, PapotonsLightColorScheme.outlineVariant.toArgb())
 }
 
 private fun Canvas.drawCell(cell: Cell, box: Rect, image: Bitmap?, textPaint: TextPaint) {
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cellBackground(cell, PapotonsColorScheme).toArgb() }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cellBackground(cell, PapotonsLightColorScheme).toArgb() }
     drawRoundRect(box.toAndroidRectF(), CELL_CORNER_RADIUS, CELL_CORNER_RADIUS, fill)
     val isFolder = cell.linkedBoardId != null
-    drawOutline(box, if (isFolder) FOLDER_BORDER_WIDTH else CELL_BORDER_WIDTH, PapotonsColorScheme.outline.toArgb())
+    drawOutline(box, if (isFolder) FOLDER_BORDER_WIDTH else CELL_BORDER_WIDTH, PapotonsLightColorScheme.outline.toArgb())
     if (image != null) {
         val target = fitCentered(pictureArea(box), Size(image.width.toFloat(), image.height.toFloat()))
         drawBitmap(image, null, target.toAndroidRectF(), Paint(Paint.FILTER_BITMAP_FLAG))

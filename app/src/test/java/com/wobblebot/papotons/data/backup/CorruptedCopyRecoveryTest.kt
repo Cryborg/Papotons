@@ -343,6 +343,46 @@ class CorruptedCopyRecoveryTest {
         assertEquals(listOf("fr-fr-x-frb-local", null, null), profiles.map { it.voiceName })
     }
 
+    /** Copie d'avant les thèmes (colonne absente), thème brouillé ou id relu deux fois : clair. */
+    @Test
+    fun `a known theme comes back, a missing, damaged or disputed one is light`() = runTest {
+        val profiles = recover(
+            tables(
+                profiles = listOf(
+                    profile(1) + ("theme" to "dark"),
+                    profile(2, "Marie"),
+                    profile(3, "Zoé") + ("theme" to "sombre"),
+                    profile(4, "Paul") + ("theme" to 2L),
+                    profile(5, "Lou") + ("theme" to "system"),
+                    profile(5, "double") + ("theme" to "system"),
+                ),
+                boards = listOf(1L, 2L, 3L, 4L, 5L).map { board(it * 10, profileId = it, screenPosition = 0) },
+            ),
+        )!!.content.profiles
+
+        assertEquals(listOf("dark", "light", "light", "light", "light"), profiles.map { it.theme })
+    }
+
+    /** Copie d'avant les vitesses (colonne absente), vitesse brouillée ou id relu deux fois : la vitesse normale. */
+    @Test
+    fun `a known speed comes back, a missing, damaged or disputed one is the normal speed`() = runTest {
+        val profiles = recover(
+            tables(
+                profiles = listOf(
+                    profile(1) + ("speech_rate_percent" to 75L),
+                    profile(2, "Marie"),
+                    profile(3, "Zoé") + ("speech_rate_percent" to 9_999L),
+                    profile(4, "Paul") + ("speech_rate_percent" to "lente"),
+                    profile(5, "Lou") + ("speech_rate_percent" to 150L),
+                    profile(5, "double") + ("speech_rate_percent" to 150L),
+                ),
+                boards = listOf(1L, 2L, 3L, 4L, 5L).map { board(it * 10, profileId = it, screenPosition = 0) },
+            ),
+        )!!.content.profiles
+
+        assertEquals(listOf(75, 100, 100, 100, 100), profiles.map { it.speechRatePercent })
+    }
+
     @Test
     fun `a profile whose screens are all lost opens on a board that no folder opens`() = runTest {
         val recovered = recover(

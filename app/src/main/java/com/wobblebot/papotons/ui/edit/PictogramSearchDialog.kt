@@ -44,9 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.ui.board.FoundPictogram
 import com.wobblebot.papotons.ui.board.PictogramSearchState
 import com.wobblebot.papotons.ui.board.SearchStatus
+import com.wobblebot.papotons.ui.theme.LightCellColors
 
 private val SEARCH_PADDING = 16.dp
 private val ITEM_SPACING = 8.dp
@@ -67,6 +69,7 @@ fun PictogramSearchDialog(
         // Bord à bord : safeDrawingPadding tient lui-même compte des barres et du clavier.
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -126,12 +129,15 @@ fun PictogramSearchDialog(
                                 pluralStringResource(R.plurals.search_found, state.results.size, state.results.size),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             )
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(RESULT_MIN_SIZE),
-                                horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                                verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
-                            ) {
-                                items(state.results, key = { it.id }) { result -> Result(result, onPick) }
+                            // Pictures on light, as in their cells.
+                            LightCellColors {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(RESULT_MIN_SIZE),
+                                    horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+                                    verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+                                ) {
+                                    items(state.results, key = { it.id }) { result -> Result(result, onPick) }
+                                }
                             }
                         }
                 }

@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.board.CellEditorState
 import com.wobblebot.papotons.ui.board.EditTarget
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
@@ -43,6 +44,7 @@ class CellEditorDraftTest {
                 onChoosePhoto = {},
                 onClose = {},
                 apps = EditorApps(loadApps = { persistentListOf() }, canDrawOverlays = true, onAllowOverlay = {}),
+                speech = EditorSpeech(SpeechStatus.Ready, isMuted = false, onListen = {}),
             )
         }
     }

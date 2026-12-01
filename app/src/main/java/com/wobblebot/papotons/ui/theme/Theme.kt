@@ -1,13 +1,16 @@
 package com.wobblebot.papotons.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.wobblebot.papotons.domain.WordCategory
 
 // Thème clair et contrasté : les grilles de communication se lisent mieux sur fond clair.
-internal val PapotonsColorScheme = lightColorScheme(
+internal val PapotonsLightColorScheme = lightColorScheme(
     primary = Color(0xFF1F5FAD),
     onPrimary = Color(0xFFFFFFFF),
     background = Color(0xFFFFFFFF),
@@ -44,6 +47,35 @@ internal val PapotonsColorScheme = lightColorScheme(
     outlineVariant = Color(0xFF7E8693),
 )
 
+// Same roles as the light one. What carries a pictogram stays light (LightCellColors): the black
+// strokes of the ARASAAC pictograms would vanish on a dark background.
+internal val PapotonsDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFA8C8F0),
+    onPrimary = Color(0xFF0B2E57),
+    background = Color(0xFF15181C),
+    onBackground = Color(0xFFE8EAED),
+    surface = Color(0xFF15181C),
+    onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF2B3038),
+    onSurfaceVariant = Color(0xFFC3C8D0),
+    outline = Color(0xFF8B95A2),
+    secondaryContainer = Color(0xFF5C4700),
+    onSecondaryContainer = Color(0xFFFFE7A8),
+    error = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFFFDAD6),
+    primaryContainer = Color(0xFF1F4673),
+    onPrimaryContainer = Color(0xFFDCE8F7),
+    tertiaryContainer = Color(0xFF463A72),
+    onTertiaryContainer = Color(0xFFE6DFF6),
+    surfaceContainerLowest = Color(0xFF101215),
+    surfaceContainerLow = Color(0xFF1A1D22),
+    surfaceContainer = Color(0xFF1E2227),
+    surfaceContainerHigh = Color(0xFF262A30),
+    surfaceContainerHighest = Color(0xFF30353C),
+    outlineVariant = Color(0xFF8B95A2),
+)
+
 // Code couleur de Goossens modifié (Fitzgerald) : un fond par catégorie de mot. Pastels clairs,
 // pour que le libellé (onSurface) reste au-dessus de 4,5:1 et le contour au-dessus de 3:1.
 private val PeopleBackground = Color(0xFFFFF1A8)
@@ -72,7 +104,22 @@ fun wordCategoryBackground(category: WordCategory): Color = when (category) {
     WordCategory.LITTLE_WORD -> LittleWordBackground
 }
 
+/** The app's theme is dark: read by the windows of full-screen dialogs for their system bar icons. */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
 @Composable
-fun PapotonsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = PapotonsColorScheme, content = content)
+fun PapotonsTheme(isDark: Boolean = false, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalIsDarkTheme provides isDark) {
+        MaterialTheme(colorScheme = if (isDark) PapotonsDarkColorScheme else PapotonsLightColorScheme, content = content)
+    }
+}
+
+/**
+ * The light colours for what carries a pictogram (cells, sentence, keyboard, preview), whatever the
+ * theme. Only acts on what reads the scheme inside it (background, label, outline): a pictogram drawn
+ * straight on the page stays on the dark background.
+ */
+@Composable
+fun LightCellColors(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = PapotonsLightColorScheme, content = content)
 }

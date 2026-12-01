@@ -74,6 +74,7 @@ import com.wobblebot.papotons.ui.backup.RecoveryChoiceDialog
 import com.wobblebot.papotons.ui.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
 import com.wobblebot.papotons.ui.edit.EditorApps
+import com.wobblebot.papotons.ui.edit.EditorSpeech
 import com.wobblebot.papotons.ui.edit.AdultGateDialog
 import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.CaregiverActions
@@ -132,6 +133,7 @@ data class BoardActions(
     val onTypedWord: (closesKeyboard: Boolean) -> Unit = {},
     /** With the layout the switch key showed. */
     val onSwitchKeyboardLayout: (shown: KeyboardLayout) -> Unit = {},
+    val onAskQuestion: () -> Unit = {},
 )
 
 /** Branche [BoardScreen] sur son ViewModel : retour arrière, premier plan, modale de la voix. */
@@ -203,6 +205,7 @@ fun BoardRoute(
             onBack = viewModel::onBack,
             onHome = viewModel::onHome,
             onSpeakMessage = viewModel::onSpeakMessage,
+            onAskQuestion = viewModel::onAskQuestion,
             onDeleteLastWord = viewModel::onDeleteLastWord,
             onClearMessage = viewModel::onClearMessage,
             onSpeechAlertClick = {
@@ -468,11 +471,15 @@ private fun BoardSettingsDialog(
             onRename = profilesViewModel::onRename,
             onDelete = profilesViewModel::onDelete,
             onExitLockChanged = profilesViewModel::onExitLockChanged,
+            onThemeChosen = profilesViewModel::onThemeChosen,
         )
     }
-    val voiceSample = stringResource(R.string.voice_sample)
-    val voiceActions = remember(profilesViewModel, viewModel, voiceSample) {
-        VoiceActions(onChosen = profilesViewModel::onVoiceChosen, onPreview = { viewModel.onVoicePreview(voiceSample, it) })
+    val voiceActions = remember(profilesViewModel, viewModel) {
+        VoiceActions(
+            onChosen = profilesViewModel::onVoiceChosen,
+            onSpeechRateChosen = profilesViewModel::onSpeechRateChosen,
+            onPreview = viewModel::onVoicePreview,
+        )
     }
     val screenActions = remember(screensViewModel) {
         ScreenActions(
@@ -549,6 +556,9 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, ap
             },
         )
     }
+    val editorSpeech = remember(viewModel, state.speechStatus, state.isMuted) {
+        EditorSpeech(status = state.speechStatus, isMuted = state.isMuted, onListen = viewModel::onEditorListen)
+    }
     val canTakePhoto = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCameraResult)
     val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), viewModel::onPhotoResult)
@@ -583,6 +593,7 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel, ap
             },
             onClose = viewModel::onEditorClose,
             apps = editorApps,
+            speech = editorSpeech,
         )
     }
     state.pictogramSearch?.let { search ->
@@ -659,7 +670,7 @@ fun BoardScreen(
                 onSpeechAlertClick = actions.onSpeechAlertClick,
                 onMutedAlertClick = actions.onMutedAlertClick,
                 onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
-            ) {
+            ) { hasQuestionButton ->
                 if (state.isEditing) {
                     EditBanner(
                         onDone = actions.onStopEditing,
@@ -674,6 +685,8 @@ fun BoardScreen(
                     MessageBar(
                         words = state.message,
                         onSpeak = actions.onSpeakMessage,
+                        onAskQuestion = actions.onAskQuestion,
+                        hasQuestionButton = hasQuestionButton,
                         onDeleteLastWord = actions.onDeleteLastWord,
                         onClear = actions.onClearMessage,
                         modifier = Modifier.weight(1f),
@@ -688,6 +701,7 @@ fun BoardScreen(
                 profileName = profileName,
                 isCaregiverMode = state.isCaregiverMode,
                 onProfileClick = actions.onProfileClick,
+                boardPath = board?.path ?: persistentListOf(),
                 isLeaveGated = isLeaveGated,
                 onLeaveClick = actions.onLeaveClick,
                 onSettingsClick = actions.onSettingsClick,

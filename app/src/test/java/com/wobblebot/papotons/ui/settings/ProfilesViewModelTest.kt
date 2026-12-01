@@ -10,6 +10,8 @@ import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.board.FakePhotoStore
 import io.mockk.every
 import io.mockk.mockk
@@ -156,6 +158,53 @@ class ProfilesViewModelTest {
         viewModel.onVoiceChosen(42, null)
         assertEquals(ProfileFailure.VoiceNotSaved, viewModel.uiState.value.failure)
         assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `the speed is saved for its profile only, and a refused write is reported`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
+        val viewModel = viewModel()
+
+        viewModel.onSpeechRateChosen(anna, SpeechRate.FAST)
+        assertEquals(listOf(SpeechRate.NORMAL, SpeechRate.FAST), viewModel.uiState.value.profiles.map { it.speechRate })
+
+        viewModel.onSpeechRateChosen(42, SpeechRate.SLOW)
+        assertEquals(ProfileFailure.SpeechRateNotSaved, viewModel.uiState.value.failure)
+        assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `the theme is saved for its profile only, a refused write is reported, the saved one again writes nothing`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
+        val viewModel = viewModel()
+
+        viewModel.onThemeChosen(anna, ThemeChoice.DARK)
+        assertEquals(listOf(ThemeChoice.LIGHT, ThemeChoice.DARK), viewModel.uiState.value.profiles.map { it.theme })
+
+        viewModel.onThemeChosen(42, ThemeChoice.SYSTEM)
+        assertEquals(ProfileFailure.ThemeNotSaved, viewModel.uiState.value.failure)
+        assertFalse(viewModel.uiState.value.isWorking)
+
+        val (_, count) = repository.snapshot()
+        repository.markSaved(count)
+        viewModel.onThemeChosen(anna, ThemeChoice.DARK)
+        viewModel.onThemeChosen(FIRST_PROFILE_ID, ThemeChoice.LIGHT)
+        assertFalse(repository.observeUnsavedChanges().first())
+    }
+
+    /** Toucher la vitesse déjà cochée ne doit pas allumer « non sauvegardé ». */
+    @Test
+    fun `choosing the saved speed again writes nothing`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
+        val viewModel = viewModel()
+        viewModel.onSpeechRateChosen(anna, SpeechRate.FAST)
+        val (_, count) = repository.snapshot()
+        repository.markSaved(count)
+
+        viewModel.onSpeechRateChosen(anna, SpeechRate.FAST)
+        viewModel.onSpeechRateChosen(FIRST_PROFILE_ID, SpeechRate.NORMAL)
+
+        assertFalse(repository.observeUnsavedChanges().first())
     }
 
     /** Toucher la voix déjà cochée ne doit pas allumer « non sauvegardé ». */

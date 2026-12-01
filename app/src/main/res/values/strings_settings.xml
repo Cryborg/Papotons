@@ -16,6 +16,12 @@
     <string name="preferences_reset_acknowledge">J\'ai compris</string>
     <!-- Barre des adultes, lu par TalkBack : %1$s est le prénom. -->
     <string name="adult_bar_profile_description">Utilisateur ouvert : %1$s</string>
+    <!-- Breadcrumb of the adult bar: between two boards, then before the first one after the profile name (the bar's spacing stands for the space). Quoted to keep the spaces. -->
+    <string name="adult_bar_path_separator">" › "</string>
+    <string name="adult_bar_path_leading">"› "</string>
+    <!-- Read by TalkBack: %1$s is the path, from the screen to the shown board. -->
+    <string name="adult_bar_path_description">Grille ouverte : %1$s</string>
+    <string name="adult_bar_path_spoken_separator">", "</string>
     <string name="adult_bar_leave">Quitter Papotons pour le bureau</string>
     <string name="adult_bar_leave_gated">Quitter Papotons pour le bureau, réservé aux adultes</string>
     <string name="settings_exit_lock">Protéger la sortie de l\'appli</string>

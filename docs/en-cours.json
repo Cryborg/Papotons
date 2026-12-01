@@ -1,0 +1,84 @@
+{
+  "regle": "Registre des documents en cours d'écriture, lu par Pupitre (onglet Documents). Un document qui demande encore du travail est dans en_cours, avec une phrase sur ce qui reste ; un document fini passe dans termines (un dossier se note avec une barre finale). Tout .md de docs/designs et docs/test-ferme est dans l'un ou l'autre : DocsRegistryTest échoue sinon.",
+  "en_cours": [
+    {
+      "chemin": "docs/designs/MVP-12.md",
+      "reste": "Plan revu, rien n'est codé : vocabulaire étendu à environ 1 000 mots, urgent avant d'envoyer le test fermé (MVP-6). Ordre : la mise à niveau des grilles installées, puis les tranches de mots.",
+      "depuis": "2026-11-30"
+    },
+    {
+      "chemin": "docs/designs/GRAMMAIRE.md",
+      "reste": "Plan en tranches, rien n'est codé : élisions et contractions, conjugaison selon le sujet, formes des noms et qualificatifs, accords, pronominaux, ergonomie de l'appui long.",
+      "depuis": "2026-11-30"
+    },
+    {
+      "chemin": "docs/designs/TODO-67.md",
+      "reste": "Le bouton « ? » est livré ; reste la tranche 2, Partager la phrase, à reprendre contre la barre du bas une fois TODO-66 et TODO-68 fusionnés.",
+      "depuis": "2026-11-30"
+    },
+    {
+      "chemin": "docs/designs/APPLIS.md",
+      "reste": "Les cases Appli sont livrées ; TODO-68 revient dessus : lancer une appli depuis la barre du bas, et plus depuis une case de la grille.",
+      "depuis": "2026-11-30"
+    },
+    {
+      "chemin": "docs/designs/IDEE-8.md",
+      "reste": "Étude préalable faite, rien n'est décidé : à Franck de dire si on va plus loin que la photo de case pour les signes de LSF, et par quelle piste.",
+      "depuis": "2026-11-30"
+    },
+    {
+      "chemin": "docs/test-ferme/README.md",
+      "reste": "Matériel du test fermé (MVP-6), à envoyer après MVP-12 : régénérer les grilles, puis choisir les orthophonistes et les familles à inviter.",
+      "depuis": "2026-11-07"
+    },
+    {
+      "chemin": "docs/test-ferme/invitation.md",
+      "reste": "Message d'invitation à adapter à chaque destinataire au moment de l'envoi, et à mettre à jour avec le vocabulaire étendu (MVP-12).",
+      "depuis": "2026-11-07"
+    },
+    {
+      "chemin": "docs/test-ferme/questionnaire.md",
+      "reste": "À recopier dans un formulaire avant l'envoi, et à compléter avec les questions sur le vocabulaire étendu (MVP-12).",
+      "depuis": "2026-11-07"
+    },
+    {
+      "chemin": "docs/TODO.md",
+      "reste": "Le backlog vivant : décisions actées, décisions à trancher, dette ouverte, feuille de route, idées.",
+      "depuis": "2026-11-06"
+    }
+  ],
+  "termines": [
+    "docs/designs/BARRE-BUREAU.md",
+    "docs/designs/CLAVIER.md",
+    "docs/designs/CODE-ACCOMPAGNANT.md",
+    "docs/designs/DOSSIER-PARTAGE.md",
+    "docs/designs/ECOUTER-CASE.md",
+    "docs/designs/ECRAN-VIDE.md",
+    "docs/designs/FIL-ARIANE.md",
+    "docs/designs/IDEE-1.md",
+    "docs/designs/IDEE-6-voix.md",
+    "docs/designs/IMPRESSION.md",
+    "docs/designs/MVP-1.md",
+    "docs/designs/MVP-2.md",
+    "docs/designs/MVP-3.md",
+    "docs/designs/MVP-4.md",
+    "docs/designs/MVP-5.md",
+    "docs/designs/MVP-7.md",
+    "docs/designs/MVP-8.md",
+    "docs/designs/MVP-9.md",
+    "docs/designs/MVP-11.md",
+    "docs/designs/PROFILS.md",
+    "docs/designs/REGLAGES-UI.md",
+    "docs/designs/TELEPHONE-PAYSAGE.md",
+    "docs/designs/TODO-3.md",
+    "docs/designs/TODO-4.md",
+    "docs/designs/TODO-6.md",
+    "docs/designs/TODO-7.md",
+    "docs/designs/TODO-8.md",
+    "docs/designs/TODO-10.md",
+    "docs/designs/TODO-16.md",
+    "docs/designs/TODO-65.md",
+    "docs/designs/TODO-66.md",
+    "docs/designs/VITESSE-PAROLE.md"
+  ]
+}

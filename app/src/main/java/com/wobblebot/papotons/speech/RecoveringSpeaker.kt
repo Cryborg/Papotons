@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.speech
 
 import android.util.Log
+import com.wobblebot.papotons.domain.SpeechRate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,8 @@ internal const val INIT_TIMEOUT_MS = 5_000L
  *   suit le chemin d'un mot refusé, sans rejeu. Un énoncé en échec avec une voix choisie met la voix
  *   automatique jusqu'au prochain moteur, au lieu de rendre la parole indisponible : une voix
  *   choisie qui casse ne doit jamais faire taire l'appli.
+ * - La vitesse voulue ([useSpeechRate]) est retenue et passée à chaque moteur dès sa configuration,
+ *   voix locale ou non, avant les mots en attente.
  * - Après [shutdown], plus rien ne crée de moteur.
  */
 class RecoveringSpeaker @Inject constructor(
@@ -46,6 +49,7 @@ class RecoveringSpeaker @Inject constructor(
     private val mutableVoices = MutableStateFlow<List<VoiceOption>>(emptyList())
     override val voices: StateFlow<List<VoiceOption>> = mutableVoices.asStateFlow()
     private var preferredVoice: String? = null
+    private var preferredRate = SpeechRate.NORMAL
 
     /** La voix choisie qui a fait échouer un énoncé de ce moteur. */
     private var failedVoice: String? = null
@@ -83,6 +87,13 @@ class RecoveringSpeaker @Inject constructor(
         if (!isShutDown && mutableStatus.value == SpeechStatus.Ready) engine?.useVoice(voiceToUse())
     }
 
+    override fun useSpeechRate(rate: SpeechRate) {
+        preferredRate = rate
+        // Pas encore configuré (ou en panne) : la prochaine init la passera.
+        val status = mutableStatus.value
+        if (!isShutDown && (status == SpeechStatus.Ready || status == SpeechStatus.LanguageMissing)) engine?.useSpeechRate(rate)
+    }
+
     override fun refreshVoices() {
         if (isShutDown || mutableStatus.value != SpeechStatus.Ready) return
         mutableVoices.value = engine?.refreshVoices() ?: return
@@ -93,9 +104,9 @@ class RecoveringSpeaker @Inject constructor(
 
     private fun voiceToUse(): String? = preferredVoice?.takeIf { it != failedVoice }
 
-    override fun preview(text: String, voiceName: String?) {
+    override fun preview(text: String, voiceName: String?, rate: SpeechRate) {
         if (isShutDown || mutableStatus.value != SpeechStatus.Ready) return
-        if (engine?.preview(text, voiceName) == true) {
+        if (engine?.preview(text, voiceName, rate) == true) {
             hasRecreatedAfterError = false
             return
         }
@@ -162,7 +173,10 @@ class RecoveringSpeaker @Inject constructor(
             return
         }
         val setup = try {
-            currentEngine.configure().also { if (it.hasLocalVoice) currentEngine.useVoice(voiceToUse()) }
+            currentEngine.configure().also { setup ->
+                currentEngine.useSpeechRate(preferredRate)
+                if (setup.hasLocalVoice) currentEngine.useVoice(voiceToUse())
+            }
         } catch (exception: RuntimeException) {
             // Un moteur tiers peut lever ici : sans ce garde, l'appli planterait à chaque lancement.
             Log.e(TAG, "Text-to-speech configuration failed", exception)

@@ -18,12 +18,14 @@ import com.wobblebot.papotons.data.pictogram.DOWNLOADED_PICTOGRAMS_DIRECTORY
 import com.wobblebot.papotons.data.pictogram.PICTOGRAM_FILE_EXTENSION
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.Board
+import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
-import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.domain.storableVoiceName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -166,8 +168,8 @@ class BoardRepository @Inject constructor(
      */
     suspend fun ensureHomeBoard(): Long {
         // L'alerte AVANT la réinsertion : un arrêt entre les deux ne doit pas la faire oublier.
-        // `countBoards` d'abord : première requête, c'est elle qui ouvre la base, et une base
-        // corrompue est copiée à ce moment-là, avant qu'on ne cherche les copies.
+        // `countBoards` d'abord : première requête de ce passage, la base est ouverte (et une base
+        // corrompue copiée) au plus tard là, avant qu'on ne cherche les copies.
         // Le compte du DÉBUT de ce passage : un remplacement pendant lui (grilles comptées dans
         // l'ancienne base, vocabulaire réinséré dans la neuve) sera vu par le suivant. Retenu
         // seulement une fois l'alerte levée : une lecture qui échoue avant ne le fait pas oublier.
@@ -233,7 +235,7 @@ class BoardRepository @Inject constructor(
         null
     }
 
-    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName) } }
+    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName, SpeechRate.fromPercent(it.speechRatePercent), ThemeChoice.fromStored(it.theme)) } }
 
     /** Un nouvel utilisateur avec un vocabulaire de base neuf, en taille standard ; il ne devient pas l'utilisateur ouvert. */
     suspend fun createProfile(name: String): Long {
@@ -254,6 +256,18 @@ class BoardRepository @Inject constructor(
     suspend fun setVoice(profileId: Long, voiceName: String?) {
         require(voiceName == storableVoiceName(voiceName)) { "Voice name not storable" }
         val count = write { boardDao.setVoice(profileId, voiceName) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : la vitesse part dans la sauvegarde. */
+    suspend fun setSpeechRate(profileId: Long, rate: SpeechRate) {
+        val count = write { boardDao.setSpeechRate(profileId, rate.percent) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : le thème part dans la sauvegarde. */
+    suspend fun setTheme(profileId: Long, theme: ThemeChoice) {
+        val count = write { boardDao.setTheme(profileId, theme.storedValue) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 
@@ -297,6 +311,10 @@ class BoardRepository @Inject constructor(
     fun observeScreensOfOwner(boardId: Long): Flow<List<Screen>> = databases.observe { it.observeScreensOfOwner(boardId) }.map { screens ->
         screens.map { Screen(it.id, it.name, BoardSize.withHome(it.coreBoardId)) }
     }
+
+    /** The name of each board of [boardIds] that exists, by id. */
+    fun observeBoardNames(boardIds: List<Long>): Flow<Map<Long, String>> =
+        databases.observe { it.observeBoards(boardIds) }.map { boards -> boards.associate { it.id to it.name } }
 
     /**
      * Un nouvel écran de l'utilisateur ouvert, rangé en dernier ; il ne s'ouvre pas. Vide, sauf

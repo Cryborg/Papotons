@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
+/** SQLite's default bound before 3.32, still the one of API < 31: Room binds one parameter per list element. */
+private const val SQLITE_MAX_BOUND_PARAMETERS = 999
+
 /**
  * Hérite des corps des transactions (`seedIfEmpty`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
  * `insertProfileWithCoreVocabulary`, `deleteProfile`), sans leur annulation en cas d'échec.
@@ -297,6 +300,10 @@ class FakeBoardDao(
 
     override suspend fun setVoice(profileId: Long, voiceName: String?): Int = updateProfile(profileId) { it.copy(voiceName = voiceName) }
 
+    override suspend fun setSpeechRate(profileId: Long, percent: Int): Int = updateProfile(profileId) { it.copy(speechRatePercent = percent) }
+
+    override suspend fun setTheme(profileId: Long, theme: String): Int = updateProfile(profileId) { it.copy(theme = theme) }
+
     private fun updateProfile(profileId: Long, change: (ProfileEntity) -> ProfileEntity): Int {
         val before = profiles.value
         profiles.value = before.map { if (it.id == profileId) change(it) else it }
@@ -344,6 +351,12 @@ class FakeBoardDao(
                 all.filter { it.profileId == profileId && it.screenPosition != null }.sortedBy { it.screenPosition }
             }
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeBoards(boardIds: List<Long>): Flow<List<BoardEntity>> = areReadsHeld.flatMapLatest { isHeld ->
+        require(boardIds.size <= SQLITE_MAX_BOUND_PARAMETERS) { "too many SQL variables: ${boardIds.size}" }
+        if (isHeld) emptyFlow() else boards.map { all -> all.filter { it.id in boardIds } }
     }
 
     /** Retient la prochaine écriture de rang d'écran tant qu'il n'est pas complété, une seule fois. */

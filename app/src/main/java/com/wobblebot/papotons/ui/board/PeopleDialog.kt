@@ -32,6 +32,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.settings.BadgeColors
 import com.wobblebot.papotons.ui.settings.NAME_MAX_LINES
 import com.wobblebot.papotons.ui.settings.NameBadge
@@ -166,7 +168,10 @@ private fun PersonRow(name: String, badgeColors: BadgeColors, mark: String?, onC
 @Composable
 private fun PeopleDialogPreview() {
     PeopleDialog(
-        profiles = persistentListOf(Profile(id = 1, name = "Léo", isExitLocked = true, voiceName = null), Profile(id = 2, name = "Emma", isExitLocked = false, voiceName = null)),
+        profiles = persistentListOf(
+            Profile(id = 1, name = "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT),
+            Profile(id = 2, name = "Emma", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT),
+        ),
         openProfileId = 1,
         caregivers = persistentListOf(Caregiver(id = 1, name = "Marie", codeResetAtMs = null)),
         session = CaregiverSession(caregiverId = 1),

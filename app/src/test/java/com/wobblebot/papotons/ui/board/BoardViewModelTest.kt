@@ -1,33 +1,35 @@
 package com.wobblebot.papotons.ui.board
 
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppTap
-import com.wobblebot.papotons.data.backup.BackupContent
 import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
+import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import com.wobblebot.papotons.apps.AppAvailability
+import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.backup.BackupContent
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardRepository
-import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.TestDatabases
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.AppLink
+import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.ConjugationTable
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.WordCategory
-import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.KeyboardInput
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SentenceWord
+import com.wobblebot.papotons.domain.SpeechRate
+import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import io.mockk.every
@@ -37,9 +39,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -51,13 +53,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import android.net.Uri
 import org.junit.Test
 import java.io.File
 import java.io.IOException
 
 /** Nom persisté du marqueur : le changer ferait passer toute installation existante pour neuve. */
 private val CORE_VOCABULARY_SEEDED = booleanPreferencesKey("core_vocabulary_seeded")
+
+/** A folder linking back to the home board, followed again and again: past SQLite's bound parameters. */
+private const val DEEP_STACK_LOOPS = 600
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModelTest {
@@ -287,6 +291,63 @@ class BoardViewModelTest {
         assertEquals(false, viewModel.state().board?.canGoBack)
     }
 
+    /** Each shown board carries the path of its own stack, never one behind or ahead of it. */
+    @Test
+    fun `every shown board comes with the path of its own stack`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        val shown = mutableListOf<DisplayedBoard>()
+        backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
+
+        viewModel.tap("A")
+        viewModel.tap("B")
+        viewModel.onBack()
+        viewModel.onHome()
+
+        val expectedPaths = mapOf(
+            HOME_BOARD_ID to listOf("home"),
+            2L to listOf("home", "second"),
+            3L to listOf("home", "second", "third"),
+        )
+        assertEquals(expectedPaths.keys, shown.map { it.id }.toSet())
+        shown.forEach { board -> assertEquals(expectedPaths[board.id], board.path) }
+    }
+
+    /** Renaming the shown board would prove nothing: its name already comes with it. */
+    @Test
+    fun `a folder renamed below the shown board is renamed in the path`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.tap("A")
+        viewModel.tap("B")
+
+        dao.renameBoard(2, "renamed")
+
+        assertEquals(listOf("home", "renamed", "third"), viewModel.state().board?.path)
+    }
+
+    @Test
+    fun `a restored stack shows its path, without a board that no longer exists`() = runTest(dispatcher) {
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(HOME_BOARD_ID, 99, 3)))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(listOf("home", "third"), board?.path)
+    }
+
+    @Test
+    fun `a stack deeper than the database bound still shows its whole path`() = runTest(dispatcher) {
+        val loops = List(DEEP_STACK_LOOPS) { listOf(2L, HOME_BOARD_ID) }.flatten()
+        val stack = listOf(HOME_BOARD_ID) + loops + listOf(2L, 3L)
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to stack.toLongArray()))
+
+        val board = startViewModel(savedState = savedState).state().board
+
+        assertEquals(3L, board?.id)
+        assertEquals(stack.size, board?.path?.size)
+        assertEquals(listOf("home", "second", "third"), board?.path?.takeLast(3))
+    }
+
     @Test
     fun `back on the home board stays there`() = runTest(dispatcher) {
         val viewModel = startViewModel()
@@ -380,6 +441,23 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `listening in the editor speaks the cell at once and leaves the sentence alone`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+        val refreshesBefore = volume.refreshCount
+
+        viewModel.onEditorListen("un verre d'eau")
+
+        assertEquals(listOf("un verre d'eau"), speaker.spoken)
+        // Un second appui remplace le premier au lieu d'attendre derrière lui.
+        assertEquals(listOf(true), speaker.interruptions)
+        assertEquals(refreshesBefore + 1, volume.refreshCount)
+        assertEquals(listOf("je"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `an empty sentence is never sent to the voice`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
@@ -429,6 +507,72 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the question button ends the sentence with a question mark and says it as a question`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.tap("je")
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "je", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux je\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a second question tap says the question again without a second question mark`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("veux", "?"), viewModel.messageTexts())
+        assertEquals(listOf("veux\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `a sentence already ending with a question word is said again as it is`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("quoi\u00a0?", closesKeyboard = true)
+        speaker.spoken.clear()
+        speaker.interruptions.clear()
+
+        viewModel.onAskQuestion()
+
+        assertEquals(listOf("quoi\u00a0?"), viewModel.messageTexts())
+        assertEquals(listOf("quoi\u00a0?"), speaker.spoken)
+        assertEquals(listOf(true), speaker.interruptions)
+    }
+
+    @Test
+    fun `the question button on an empty sentence neither adds nor says anything`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onAskQuestion()
+
+        assertTrue(viewModel.state().message.isEmpty())
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
+    fun `delete removes the question mark like a word`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("veux")
+        viewModel.onAskQuestion()
+
+        viewModel.onDeleteLastWord()
+
+        assertEquals(listOf("veux"), viewModel.messageTexts())
+    }
+
+    @Test
     fun `clear empties the message`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.tap("veux")
@@ -461,6 +605,16 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `the voice preview reaches the speaker with its text, voice and speed`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+
+        viewModel.onVoicePreview("essai", "fr-b", SpeechRate.SLOW)
+
+        assertEquals(listOf(Triple("essai", "fr-b", SpeechRate.SLOW)), speaker.previews)
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
     fun `the voice is released with the view model`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         val store = ViewModelStore()
@@ -485,15 +639,18 @@ class BoardViewModelTest {
         first.tap("A")
         first.tap("B")
         first.tap("ai")
+        first.onAskQuestion()
 
         val second = startViewModel(savedState = first.dieAndKeep(savedState), voice = FakeSpeaker())
 
         // Pile de trois grilles : la troisième revient, pas l'accueil ni la deuxième.
         assertEquals(3L, second.state().board?.id)
         assertTrue(second.state().board?.canGoBack == true)
-        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot.
-        assertEquals(listOf("j'ai"), second.messageTexts())
-        assertEquals(listOf(listOf(10L, 80L)), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        // « j'ai » se refait : la catégorie du verbe est revenue avec le mot ; le « ? » revient comme un mot.
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
+        assertEquals(listOf(listOf(10L, 80L), emptyList()), second.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        second.onAskQuestion()
+        assertEquals(listOf("j'ai", "?"), second.messageTexts())
     }
 
     @Test

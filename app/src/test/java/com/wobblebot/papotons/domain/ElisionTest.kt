@@ -133,4 +133,25 @@ class ElisionTest {
 
         assertEquals(listOf(listOf(Picture.Photo("moi.jpg"), Picture.Pictogram(20))), tokens.map { it.pictures })
     }
+
+    @Test
+    fun `a question mark is joined to the word before it by a no-break space, other words by a space`() {
+        val question = listOf(word("tu"), verb("veux"), word(QUESTION_MARK))
+
+        assertEquals("tu veux\u00a0?", sentenceText(sentenceTokens(question)))
+        assertEquals("tu veux", sentenceText(sentenceTokens(question.dropLast(1))))
+        assertEquals(QUESTION_MARK, sentenceText(sentenceTokens(listOf(word(QUESTION_MARK)))))
+    }
+
+    @Test
+    fun `a sentence ends with a question when its last word ends with a question mark`() {
+        assertEquals(false, endsWithQuestion(emptyList()))
+        assertEquals(false, endsWithQuestion(listOf(verb("manger"))))
+        assertEquals(true, endsWithQuestion(listOf(verb("manger"), word(QUESTION_MARK))))
+        assertEquals(true, endsWithQuestion(listOf(word("quoi\u00a0?"))))
+        assertEquals(true, endsWithQuestion(listOf(word("là ?\u00a0 "))))
+        // Only the end counts: a « ? » inside the last word, or in an earlier word, is not a question.
+        assertEquals(false, endsWithQuestion(listOf(word("quoi\u00a0? oui"))))
+        assertEquals(false, endsWithQuestion(listOf(word("quoi\u00a0?"), verb("manger"))))
+    }
 }

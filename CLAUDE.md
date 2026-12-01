@@ -58,6 +58,10 @@ Numérotés, jamais renumérotés (des agents et des tests les citent par numér
 - Clôture d'une feature : skill `socle:review-and-fix`.
 - Une correction de Franck ou un piège découvert : skill `socle:lessons`.
 
+## Registre des docs
+
+`docs/en-cours.json`, lu par Pupitre (onglet Documents). Créer un `.md` dans `docs/designs` ou `docs/test-ferme` l'ajoute à `en_cours` (avec `reste`, une phrase sur ce qui demande encore du travail) ou à `termines`, dans le même commit ; finir un document le fait passer de l'un à l'autre, le supprimer le retire. `DocsRegistryTest` échoue sur un document non classé ou un chemin disparu.
+
 ## Carte des docs
 
 | Quand | Lire |

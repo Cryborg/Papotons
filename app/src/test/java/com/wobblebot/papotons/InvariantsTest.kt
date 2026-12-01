@@ -1,5 +1,6 @@
 package com.wobblebot.papotons
 
+import com.wobblebot.papotons.data.backup.RECOVERABLE_SCHEMAS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,11 +70,15 @@ class InvariantsTest {
 
     @Test
     fun `invariant 4 - every database version has its exported schema`() {
-        val database = File("src/main/java/com/wobblebot/papotons/data/PapotonsDatabase.kt").readText()
-        val version = checkNotNull(Regex("""version = (\d+)""").find(database)).groupValues[1].toInt()
+        val version = databaseVersion()
         val schemas = File("schemas/com.wobblebot.papotons.data.PapotonsDatabase")
 
         for (each in 1..version) assertTrue("schema $each.json missing", File(schemas, "$each.json").isFile)
+    }
+
+    @Test
+    fun `invariant 4 - the corrupted copy recovery reads the current schema`() {
+        assertEquals(databaseVersion(), RECOVERABLE_SCHEMAS.last)
     }
 
     @Test
@@ -86,4 +91,9 @@ class InvariantsTest {
 
     private fun withoutComments(file: File, marker: String): String =
         file.readLines().joinToString("\n") { it.substringBefore(marker) }.lowercase()
+
+    private fun databaseVersion(): Int {
+        val database = File("src/main/java/com/wobblebot/papotons/data/PapotonsDatabase.kt").readText()
+        return checkNotNull(Regex("""version = (\d+)""").find(database)).groupValues[1].toInt()
+    }
 }
