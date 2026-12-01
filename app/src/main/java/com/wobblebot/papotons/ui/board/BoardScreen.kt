@@ -1,5 +1,16 @@
 package com.wobblebot.papotons.ui.board
 
+import com.wobblebot.papotons.caregiver.AdultGateDialog
+import com.wobblebot.papotons.caregiver.CaregiverActions
+import com.wobblebot.papotons.caregiver.CaregiversUiState
+import com.wobblebot.papotons.caregiver.CaregiversViewModel
+import com.wobblebot.papotons.keyboard.KEYBOARD_TEST_TAG
+import com.wobblebot.papotons.keyboard.KeyboardInput
+import com.wobblebot.papotons.keyboard.KeyboardLayout
+import com.wobblebot.papotons.keyboard.KeyboardPage
+import com.wobblebot.papotons.keyboard.KeyboardViewModel
+import com.wobblebot.papotons.speech.SpeechUnavailableDialog
+import com.wobblebot.papotons.speech.VolumeLockedDialog
 import com.wobblebot.papotons.update.UpdateStatus
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -63,8 +74,6 @@ import com.wobblebot.papotons.apps.AppTap
 import com.wobblebot.papotons.data.backup.PendingRestore
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
-import com.wobblebot.papotons.domain.KeyboardInput
-import com.wobblebot.papotons.domain.KeyboardLayout
 import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.speech.SpeechStatus
@@ -76,11 +85,7 @@ import com.wobblebot.papotons.ui.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
 import com.wobblebot.papotons.ui.edit.EditorApps
 import com.wobblebot.papotons.ui.edit.EditorSpeech
-import com.wobblebot.papotons.ui.edit.AdultGateDialog
 import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
-import com.wobblebot.papotons.ui.settings.CaregiverActions
-import com.wobblebot.papotons.ui.settings.CaregiversUiState
-import com.wobblebot.papotons.ui.settings.CaregiversViewModel
 import com.wobblebot.papotons.ui.settings.OnlineQuestionsSetting
 import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
 import com.wobblebot.papotons.ui.settings.ProfileFailure

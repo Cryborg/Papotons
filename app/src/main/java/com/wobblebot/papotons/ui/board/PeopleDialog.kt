@@ -29,8 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.wobblebot.papotons.caregiver.Caregiver
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.domain.Caregiver
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
