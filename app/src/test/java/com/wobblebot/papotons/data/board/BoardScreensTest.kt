@@ -10,6 +10,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.Picture
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -142,6 +143,18 @@ class BoardScreensTest {
 
         assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
         assertEquals(boardCount, dao.boards.value.size)
+    }
+
+    @Test
+    fun `deleting a screen never gives to delete a photo a word of the sentence still shows`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = false)
+        repository.addWord(house, 0, 0, CellContent("Mamie", null, null, "mamie.jpg", null))
+        repository.addWord(house, 0, 1, CellContent("Papi", null, null, "papi.jpg", null))
+        repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg")))
+
+        assertEquals(listOf("papi.jpg"), repository.deleteScreen(house))
     }
 
     @Test

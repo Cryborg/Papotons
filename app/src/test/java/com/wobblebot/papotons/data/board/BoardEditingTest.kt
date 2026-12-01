@@ -8,6 +8,7 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.WordCategory
 import io.mockk.every
 import io.mockk.mockk
@@ -17,6 +18,7 @@ import android.database.sqlite.SQLiteConstraintException
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -255,6 +257,27 @@ class BoardEditingTest {
         val photos = repository.deleteCell(folderCell, HOME_BOARD_ID, HOME_BOARD_ID)
 
         assertEquals(setOf("folder.jpg", "mamie.jpg"), photos.toSet())
+    }
+
+    @Test
+    fun `a photo a word of the sentence still shows is never given to delete`() = runTest {
+        val dao = FakeBoardDao(
+            listOf(home),
+            listOf(
+                cell(1, HOME_BOARD_ID, 0, 0, "Mamie").copy(photoFile = "mamie.jpg"),
+                cell(2, HOME_BOARD_ID, 0, 1, "Papi").copy(photoFile = "papi.jpg"),
+                cell(3, HOME_BOARD_ID, 0, 2, "Tata").copy(photoFile = "tata.jpg"),
+                cell(4, HOME_BOARD_ID, 1, 0, "Tonton").copy(photoFile = "tonton.jpg"),
+            ),
+        )
+        val repository = repository(dao)
+        repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg"), Picture.Photo("tata.jpg")))
+        val cells = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.associateBy { it.label }
+
+        assertNull(repository.updateCell(cells.getValue("Mamie"), CellContent("Mamie", null, null, null, null)))
+        assertEquals("papi.jpg", repository.updateCell(cells.getValue("Papi"), CellContent("Papi", null, null, null, null)))
+        assertEquals(emptyList<String>(), repository.deleteCell(cells.getValue("Tata"), HOME_BOARD_ID, HOME_BOARD_ID))
+        assertEquals(listOf("tonton.jpg"), repository.deleteCell(cells.getValue("Tonton"), HOME_BOARD_ID, HOME_BOARD_ID))
     }
 
     @Test
