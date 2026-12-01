@@ -53,7 +53,8 @@ private val LOW_CELL_MAX_HEIGHT = 56.dp
 private const val WIDE_CELL_RATIO = 2f
 private val PHOTO_SHAPE = RoundedCornerShape(6.dp)
 // Dossier : icône au-dessus du libellé (texte seul, devant lui en case large) ou marque dans le coin,
-// au-dessus du picto qui descend d'autant (une marque devant le libellé ne laissait rien au mot sur téléphone).
+// au-dessus du picto qui descend d'autant. En case large, pas de marque : le contour épais suffit, et la
+// marque devant le picto prenait au libellé le quart de sa largeur : « Nourriture » y rapetissait nettement.
 private val FOLDER_ICON_SIZE = 20.dp
 // Une case Appli a toujours sa marque dans le coin : elle a toujours une image (la sienne ou l'icône de l'appli).
 private val CORNER_MARK_SIZE = 16.dp
@@ -101,8 +102,9 @@ internal val LocalCellFaceLayout = staticCompositionLocalOf { CellFaceLayout(isW
  */
 @Composable
 internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false, app: AppLink? = null) {
-    val hasCornerMark = app != null || (isFolder && picture != null)
     val layout = LocalCellFaceLayout.current
+    val hasFolderMark = isFolder && picture != null && !layout.isWide
+    val hasCornerMark = app != null || hasFolderMark
     // fillMaxSize : sans lui, le contenu d'une case en texte seul se colle en haut à gauche.
     Box(modifier = Modifier.fillMaxSize()) {
         if (layout.isWide && (picture != null || app != null || isFolder)) {
@@ -116,7 +118,7 @@ internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = fals
             .size(CORNER_MARK_SIZE)
         if (app != null) {
             AppMark(isAvailable = LocalAppAvailability.current(app) == AppAvailability.Available, markModifier)
-        } else if (isFolder && picture != null) {
+        } else if (hasFolderMark) {
             FolderIcon(markModifier.testTag(FOLDER_MARK_TEST_TAG))
         }
     }
@@ -148,7 +150,7 @@ private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, ap
 }
 
 /**
- * Case large : l'image carrée à gauche, à toute la hauteur, après la marque du coin (ou l'icône d'un
+ * Case large : l'image carrée à gauche, à toute la hauteur, après la marque d'une case Appli (ou l'icône d'un
  * dossier sans image) ; le libellé dans le reste. Dessus, l'icône ne laisserait presque rien au mot.
  */
 @Composable

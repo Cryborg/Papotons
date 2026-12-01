@@ -37,6 +37,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -124,6 +126,9 @@ private val COMPACT_SENTENCE_CARD_HEIGHT = 48.dp
 // Barre de 104 dp moins ses marges de 6 et 20 dp.
 private val REGULAR_SENTENCE_CARD_HEIGHT = 78.dp
 private const val MIN_WIDE_PICTOGRAM_SHARE = 0.75f
+// Assez long pour rapetisser dans une case de téléphone couché, même sans marque.
+private const val LONG_LABEL = "Nourriture"
+private const val LINE_HEIGHT_TOLERANCE_PX = 0.5f
 
 private val isScreenTabRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 
@@ -244,11 +249,15 @@ class BoardScreenLayoutTest {
         // Des jambages (g, j, p) : ce sont eux qui sortaient de la case.
         showInWindow(LANDSCAPE_TABLET_SIZE, homeWithPictograms { index -> if (index == 1) "manger" else "jeu$index" }, fontScale = TABLET_FONT_SCALE)
 
-        val layouts = mutableListOf<TextLayoutResult>()
-        val getLayout = composeRule.onNodeWithText("manger", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
-        checkNotNull(getLayout.action)(layouts)
+        val layout = textLayoutOf(composeRule.onNodeWithText("manger", useUnmergedTree = true))
 
-        assertFalse("text of ${layouts.single().multiParagraph.height} px in ${layouts.single().size}", layouts.single().hasVisualOverflow)
+        assertFalse("text of ${layout.multiParagraph.height} px in ${layout.size}", layout.hasVisualOverflow)
+    }
+
+    private fun textLayoutOf(text: SemanticsNodeInteraction): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        checkNotNull(text.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action)(layouts)
+        return layouts.single()
     }
 
     private fun bundledPictogramImage() = context.assets.open("pictograms/$BUNDLED_PICTOGRAM_ID.png").use(BitmapFactory::decodeStream).asImageBitmap()
@@ -305,9 +314,18 @@ class BoardScreenLayoutTest {
             )
             assertTrue("label at ${label.left}, pictogram ends at ${pictogram.right}", label.left >= pictogram.right && label.right <= cell.right)
         }
-        // La marque du dossier reste devant le picto, pas dessus.
-        val mark = composeRule.onNodeWithTag(FOLDER_MARK_TEST_TAG, useUnmergedTree = true).getBoundsInRoot()
-        assertTrue("mark ends at ${mark.right}", mark.right <= pictograms[0].getBoundsInRoot().left)
+    }
+
+    /** Une marque devant le picto prenait au libellé de quoi écrire « Nourriture » en 12 sp près du même mot en 16. */
+    @Test
+    fun aLandscapePhoneWritesAFolderNameAsLargeAsTheSameWord() {
+        showInWindow(LANDSCAPE_MEDIUM_PHONE_SIZE, homeWithPictograms { index -> if (index <= 1) LONG_LABEL else "mot$index" })
+
+        val labels = composeRule.onAllNodesWithText(LONG_LABEL, useUnmergedTree = true)
+        val (folderLine, wordLine) = (0..1).map { index -> textLayoutOf(labels[index]).let { it.getLineBottom(0) - it.getLineTop(0) } }
+        assertEquals(wordLine, folderLine, LINE_HEIGHT_TOLERANCE_PX)
+        // Le contour épais dit le dossier.
+        composeRule.onNodeWithTag(FOLDER_MARK_TEST_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
