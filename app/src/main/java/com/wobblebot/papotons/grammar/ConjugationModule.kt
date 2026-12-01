@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.data.conjugation
+package com.wobblebot.papotons.grammar
 
 import dagger.Binds
 import dagger.Module

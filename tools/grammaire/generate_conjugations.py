@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Génère la table de conjugaison de Papotons (app/src/main/assets/conjugations.tsv) à partir de
-la liste des verbes (tools/conjugaison/verbs.txt). Le fichier produit est versionné tel quel et
+la liste des verbes (tools/grammaire/verbs.txt). Le fichier produit est versionné tel quel et
 jamais édité à la main.
 
 Formes produites par verbecc 2.0.3 (LGPL-3.0, gabarits issus de Verbiste), à installer dans un
@@ -8,12 +8,12 @@ venv à part : il ne sert qu'ici, sur le poste, jamais dans l'appli (invariant 1
 
 Usage :
   python3 -m venv /tmp/venv-verbecc && /tmp/venv-verbecc/bin/pip install verbecc==2.0.3
-  /tmp/venv-verbecc/bin/python -I tools/conjugaison/generate_conjugations.py
+  /tmp/venv-verbecc/bin/python -I tools/grammaire/generate_conjugations.py
 
 Format : une ligne par verbe, colonnes séparées par une tabulation : l'infinitif, puis chaque forme,
 temps par temps (TENSES), personne par personne (PERSONS). Formes sans pronom (« allais »),
 passé composé au masculin (« suis allé »), futur proche = présent d'« aller » + infinitif.
-L'ordre des colonnes est un contrat avec domain/Conjugation.kt : le changer casse l'appli.
+L'ordre des colonnes est un contrat avec grammar/Conjugation.kt : le changer casse l'appli.
 """
 import logging
 import os

@@ -35,8 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.domain.SentenceToken
-import com.wobblebot.papotons.domain.sentenceText
+import com.wobblebot.papotons.grammar.SentenceToken
+import com.wobblebot.papotons.grammar.sentenceText
 import com.wobblebot.papotons.ui.theme.LightCellColors
 import kotlinx.collections.immutable.ImmutableList
 

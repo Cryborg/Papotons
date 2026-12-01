@@ -70,9 +70,9 @@ import com.wobblebot.papotons.keyboard.KeyboardLayout
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.Picture
-import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.WordCategory
 import com.wobblebot.papotons.domain.layoutGrid
+import com.wobblebot.papotons.grammar.SentenceToken
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import kotlinx.collections.immutable.persistentListOf

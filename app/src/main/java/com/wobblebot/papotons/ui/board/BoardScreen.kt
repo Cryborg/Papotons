@@ -85,8 +85,10 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.isAppsEntryShown
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
-import com.wobblebot.papotons.domain.SentenceToken
 import com.wobblebot.papotons.domain.layoutGrid
+import com.wobblebot.papotons.grammar.SentenceToken
+import com.wobblebot.papotons.grammar.VERB_FORMS_TEST_TAG
+import com.wobblebot.papotons.grammar.VerbFormsGrid
 import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.edit.CellEditorDialog
 import com.wobblebot.papotons.ui.edit.EditorSpeech

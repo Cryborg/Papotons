@@ -1,7 +1,5 @@
-package com.wobblebot.papotons.ui.board
+package com.wobblebot.papotons.grammar
 
-import com.wobblebot.papotons.data.conjugation.Conjugations
-import com.wobblebot.papotons.domain.ConjugationTable
 import java.io.File
 
 /** La vraie table embarquée, lue sur la JVM (les tests tournent depuis le dossier du module). */
