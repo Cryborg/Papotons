@@ -18,7 +18,7 @@
     },
     {
       "chemin": "docs/designs/MVP-12.md",
-      "reste": "Plan revu, rien n'est codé : vocabulaire étendu à environ 1 000 mots, urgent avant d'envoyer le test fermé (MVP-6). Ordre : la mise à niveau des grilles installées, puis les tranches de mots.",
+      "reste": "Plan revu, rien n'est codé : vocabulaire étendu, urgent avant d'envoyer le test fermé (MVP-6). Ordre : la mise à niveau des grilles installées, puis le lot 1 (noyau et cinq dossiers existants) ; les nouveaux thèmes attendent le test fermé.",
       "depuis": "2026-11-30"
     },
     {

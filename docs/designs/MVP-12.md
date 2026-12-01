@@ -1,6 +1,6 @@
 # MVP-12 : vocabulaire étendu
 
-État : **plan, rien n'est codé** (2026-11-30, revu le même jour contre le code). Urgent : à livrer avant d'envoyer le test fermé (MVP-6), qui doit valider le vocabulaire étendu, pas l'actuel. La grammaire qui va avec est dans `GRAMMAIRE.md` : G1 et G6a accompagnent le lot 1.
+État : **plan, rien n'est codé** (2026-11-30, revu le même jour contre le code ; lot 1 réduit le 2026-12-01, § 2). Urgent : à livrer avant d'envoyer le test fermé (MVP-6), qui doit valider le vocabulaire étendu, pas l'actuel. La grammaire qui va avec est dans `GRAMMAIRE.md` : G1 et G6a accompagnent le lot 1.
 
 ## 1. Le constat (mesuré le 2026-11-30)
 
@@ -10,10 +10,12 @@
 
 ## 2. Ce qu'on vise
 
-Environ **1 000 mots** dans la taille standard, en deux lots :
+Environ **1 000 mots** à terme dans la taille standard, en deux lots :
 
-- **Lot 1, avant le test fermé** (environ 500 mots) : le noyau complet (page « Plus de mots ») et les thèmes du quotidien d'un enfant.
-- **Lot 2, pendant le test fermé** (environ 500 mots), selon les retours : il arrive chez les testeurs par la mise à niveau (§ 8), dans des places réservées dès le lot 1, sans réinstaller.
+- **Lot 1, avant le test fermé** : le noyau complet (ligne 6 de l'accueil, page « Plus de mots » et ses dossiers de verbes et de qualificatifs) et les cinq dossiers existants (Nourriture, Jeux, Personnes, Émotions, Lieux), enrichis et agrandis (§ 5).
+- **Lot 2, après les retours du test fermé** : les nouveaux thèmes (§ 5), choisis selon ce que les testeurs réclament. Il arrive chez eux par la mise à niveau (§ 8), dans des places réservées dès le lot 1, sans réinstaller.
+
+Pourquoi ce partage (Franck, 2026-12-01) : l'adulte n'ajoute pas les mots-outils (« sur », « parce que »), qui font l'essentiel de ce qui se dit ; les noms d'un thème, il les trouve lui-même, et le test fermé dira quels thèmes manquent. Reprendre un mot existant en créant une case (MVP-14) rendra ces noms plus faciles à poser.
 
 ## 3. L'accueil standard (7 × 8) : la ligne 6
 
@@ -36,14 +38,14 @@ La page 2 du noyau garde le sens des colonnes de l'accueil : la main cherche un 
 - colonne 4 : le, la, les, un, une, de, à, dans, sur, sous, et, mais, parce que, pour ;
 - colonne 5 : qualificatifs fréquents, et le dossier **Qualificatifs** ;
 - colonne 6 : bonjour, au revoir, pardon, quand ?, comment ?, pourquoi ?, combien ? ;
-- colonne 7 : six thèmes (Animaux, Vêtements, Corps, Temps, École, Activités) et **Autres thèmes**.
+- colonne 7 : six thèmes (Animaux, Vêtements, Corps, Temps, École, Activités) et **Autres thèmes**, tous du lot 2 : la colonne reste libre au lot 1, réservée.
 
 ## 5. Les dossiers de thèmes
 
-- Existants, enrichis : Nourriture, Jeux, Personnes, Émotions, Lieux.
-- Nouveaux : Animaux, Vêtements, Corps, Temps (jours, moments, météo, saisons), École, Activités et sports, et derrière « Autres thèmes » : Couleurs et formes, Nombres, Transports, Maison et objets, Nature, Soins et hygiène, Fêtes. « Autres thèmes » garde des places libres pour les thèmes du lot 2.
+- Existants, enrichis au lot 1 : Nourriture, Jeux, Personnes, Émotions, Lieux.
+- Nouveaux, au lot 2 (liste à revoir avec les retours du test fermé) : Animaux, Vêtements, Corps, Temps (jours, moments, météo, saisons), École, Activités et sports, et derrière « Autres thèmes » : Couleurs et formes, Nombres, Transports, Maison et objets, Nature, Soins et hygiène, Fêtes. « Autres thèmes » garde des places libres pour les thèmes du lot 2.
 - Dans un dossier, d'abord les verbes et qualificatifs du thème (Nourriture : couper, goûter, bon, pas bon), puis les noms. Les sous-dossiers d'un thème trop large (Nourriture : Fruits et légumes, Repas, Boissons, Desserts) sont créés au lot 1 : un dossier publié ne pourra plus se partager.
-- **Places réservées au lot 2** : la dernière ligne de chaque dossier standard reste vide au lot 1. C'est là, et dans les places libres d'« Autres thèmes », que le lot 2 pose ses mots.
+- **Places réservées au lot 2** : la dernière ligne de chaque dossier standard reste vide au lot 1. C'est là, et dans la colonne 7 de « Plus de mots » (ses thèmes), que le lot 2 pose ses mots.
 
 **Taille des dossiers** : en standard et en moyennes, un dossier prend la taille de l'accueil de son jeu (7 × 8, 5 × 6), dossiers créés par l'adulte compris. Les dossiers existants 4 × 6 et 3 × 4 grandissent une dernière fois, à la refonte. Pourquoi : une seule taille de case par jeu, la main garde ses repères, et 56 places au lieu de 24. Les grandes cases gardent leurs dossiers en 2 × 3.
 
@@ -109,7 +111,7 @@ Réglages > À propos affiche la version du vocabulaire et, s'il y en a, le nomb
 
 1. **Mise à niveau des installations** (§ 8) : Room, générateur (`since` déduit, version 0), lancement, sauvegarde (format 4), récupération, À propos. Livrable seul : `CORE_VOCABULARY_VERSION = 0`, aucun mot nouveau, et ses tests tournent sur des graines synthétiques.
 2. **Refonte et lot 1** (§ 3 à 7, 9), avec G1 et G6a : passe à la version 1. Réécrit l'instantané une dernière fois. Les installations d'avant restent en version 0 ; pour voir le lot 1 sur tes appareils, créer un écran neuf ou vider les données.
-3. **Envoi du test fermé** (MVP-6), puis **lot 2** en version 2, par la mise à niveau.
+3. **Envoi du test fermé** (MVP-6), puis **lot 2** (nouveaux thèmes) en version 2, par la mise à niveau.
 
 ## 11. Invariants
 
@@ -126,7 +128,7 @@ Réglages > À propos affiche la version du vocabulaire et, s'il y en a, le nomb
 ## 13. Envisagé et écarté
 
 - **Accueil en 7 × 11, comme Crescendo** : 21 places de plus à l'accueil, mais des cases plus petites (environ 72 dp de large sur une tablette 10 pouces debout), un plan moteur standard à refaire et trois tailles à réaccorder. À reprendre si le test fermé montre que la page 2 ne suffit pas.
-- **Quatrième taille « avancée »** (8 × 11) : un jeu complet de plus à tenir. Plus tard, si on la demande.
+- **Quatrième taille « avancée »** (8 × 11) : un jeu complet de plus à tenir. Demandée le 2026-12-01 pour les grands écrans : c'est MVP-13, hors de ce plan.
 - **Vocabulaire en asset lu au lancement** (comme la conjugaison) : il perd les ressources `R.string` (la traduction future) et oblige à charger avant toute graine. Une fonction par grille règle la limite de taille.
 - **`since` en colonne de `cells`** : une copie qui en hériterait ferait revenir les cases supprimées ; la version par grille suffit.
 - **Mettre à niveau le vocabulaire d'avant la refonte** (version 0) : ses dimensions et ses positions diffèrent ; le traduire coûterait plus que de créer un écran neuf.
