@@ -2,6 +2,11 @@
   "regle": "Registre des documents en cours d'écriture, lu par Pupitre (onglet Documents). Un document qui demande encore du travail est dans en_cours, avec une phrase sur ce qui reste ; un document fini passe dans termines (un dossier se note avec une barre finale). Tout .md de docs/designs et docs/test-ferme est dans l'un ou l'autre : DocsRegistryTest échoue sinon.",
   "en_cours": [
     {
+      "chemin": "docs/designs/TODO-70.md",
+      "reste": "Barre du bas avec un menu Plus (Réglages, Bureau, puis Applis de TODO-68) : codé et relu ; reste l'essai sur l'émulateur (360 dp, police agrandie, TalkBack, clavier, rotation) et les tests instrumentés après intégration.",
+      "depuis": "2026-12-01"
+    },
+    {
       "chemin": "docs/designs/MVP-12.md",
       "reste": "Plan revu, rien n'est codé : vocabulaire étendu à environ 1 000 mots, urgent avant d'envoyer le test fermé (MVP-6). Ordre : la mise à niveau des grilles installées, puis les tranches de mots.",
       "depuis": "2026-11-30"
@@ -9,11 +14,6 @@
     {
       "chemin": "docs/designs/GRAMMAIRE.md",
       "reste": "Plan en tranches, rien n'est codé : élisions et contractions, conjugaison selon le sujet, formes des noms et qualificatifs, accords, pronominaux, ergonomie de l'appui long.",
-      "depuis": "2026-11-30"
-    },
-    {
-      "chemin": "docs/designs/TODO-67.md",
-      "reste": "Le bouton « ? » est livré ; reste la tranche 2, Partager la phrase, à reprendre contre la barre du bas une fois TODO-66 et TODO-68 fusionnés.",
       "depuis": "2026-11-30"
     },
     {
@@ -73,6 +73,7 @@
     "docs/designs/TODO-3.md",
     "docs/designs/TODO-4.md",
     "docs/designs/TODO-6.md",
+    "docs/designs/TODO-67.md",
     "docs/designs/TODO-7.md",
     "docs/designs/TODO-8.md",
     "docs/designs/TODO-10.md",

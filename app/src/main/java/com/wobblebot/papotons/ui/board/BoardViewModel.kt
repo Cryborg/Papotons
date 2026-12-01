@@ -507,7 +507,7 @@ class BoardViewModel @Inject constructor(
     val isCaregiverModeNow: Boolean get() = caregiverSession.value != null
 
     /**
-     * La roue dentée : en mode accompagnant, les Réglages s'ouvrent (vrai) ; sinon rien ne s'ouvre,
+     * L'entrée Réglages du menu Plus : en mode accompagnant, les Réglages s'ouvrent (vrai) ; sinon rien ne s'ouvre,
      * le contrôle doit passer d'abord (faux).
      */
     fun onSettingsRequested(): Boolean {

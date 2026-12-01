@@ -1244,7 +1244,7 @@ class BoardViewModelTest {
         assertEquals(SettingsPage.Home, viewModel.state().settingsPage)
     }
 
-    /** Une sous-page laissée ouverte ne revient pas : l'édition ferme les Réglages, la roue rouvre l'accueil. */
+    /** Une sous-page laissée ouverte ne revient pas : l'édition ferme les Réglages, l'entrée Réglages rouvre l'accueil. */
     @Test
     fun `editing closes the settings and the gear reopens their home`() = runTest(dispatcher) {
         val viewModel = startViewModel()

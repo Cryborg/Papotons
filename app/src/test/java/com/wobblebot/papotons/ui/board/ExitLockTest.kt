@@ -21,7 +21,7 @@ class ExitLockTest {
         assertTrue(needsGateToLeave(isExitLocked = null, isCaregiverMode = false))
     }
 
-    /** En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour la roue. */
+    /** En mode accompagnant, l'adulte est déjà passé par le contrôle, comme pour Réglages. */
     @Test
     fun `in caregiver mode, even a locked profile leaves directly`() {
         assertFalse(needsGateToLeave(isExitLocked = true, isCaregiverMode = true))

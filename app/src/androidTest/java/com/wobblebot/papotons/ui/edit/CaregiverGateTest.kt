@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wobblebot.papotons.MainActivity
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.ui.board.clickAdultMenuEntry
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.ui.refusePinConfirmation
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
@@ -29,7 +30,7 @@ private const val CODE = "Lune 7!"
 private const val OTHER_CHILD = "Zoé test"
 
 /**
- * Dès qu'un accompagnant existe, la roue dentée demande son code, plus le calcul. L'accompagnant est
+ * Dès qu'un accompagnant existe, l'entrée Réglages du menu Plus demande son code, plus le calcul. L'accompagnant est
  * créé dans le vrai fichier de l'appli, puis retiré : EditEntryTest attend le calcul.
  */
 @RunWith(AndroidJUnit4::class)
@@ -76,7 +77,7 @@ class CaregiverGateTest {
     private fun openGate() {
         composeRule.waitUntil(SPLASH_TIMEOUT_MS) {
             try {
-                composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
+                composeRule.clickAdultMenuEntry(R.string.settings_open)
                 composeRule.onAllNodesWithText(string(R.string.caregiver_gate_title)).fetchSemanticsNodes().isNotEmpty()
             } catch (exception: IllegalStateException) {
                 false
@@ -136,13 +137,13 @@ class CaregiverGateTest {
 
     /** Passed once, the gate opens the mode: the wheel then opens the Settings straight away. */
     @Test
-    fun theRightCodeOpensTheModeAndTheWheelNoLongerAsks() {
+    fun theRightCodeOpensTheModeAndSettingsNoLongerAsk() {
         openGate()
         typeCode(CODE)
         composeRule.runOnUiThread { board.onCloseSettings() }
 
         assertTrue(isCaregiverMode())
-        composeRule.onNodeWithContentDescription(string(R.string.settings_open)).performClick()
+        composeRule.clickAdultMenuEntry(R.string.settings_open)
         composeRule.onNodeWithText(string(R.string.caregiver_gate_title)).assertDoesNotExist()
         assertTrue(isSettingsOpen())
     }

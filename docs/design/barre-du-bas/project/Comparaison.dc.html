@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre du bas, comparaison</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F5FAD}a:hover{color:#14427A}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1240px; box-sizing: border-box; padding: 56px; background: #F4F5F7; color: #1A1A1A; font-family: Roboto, sans-serif; display: flex; flex-direction: column; gap: 32px">
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700">Comparaison des quatre variantes</h1>
+<p style="margin: 0; font-size: 18px; color: #4A4A4A">Téléphone tenu droit, deux écrans (« Maison » ≈ 78 dp, « École » ≈ 70 dp), Clavier, Applis et Partager activés dans les Réglages. Appuis comptés depuis la grille.</p>
+</header>
+
+<table style="border-collapse: collapse; font-size: 14px; line-height: 20px; width: 1328px; table-layout: fixed">
+<thead>
+<tr style="background: #E2E7EE">
+<th scope="col" style="text-align: left; padding: 12px 14px; font-weight: 700; width: 196px"></th>
+<th scope="col" style="text-align: left; padding: 12px 14px; font-weight: 700">A : seuils de largeur</th>
+<th scope="col" style="text-align: left; padding: 12px 14px; font-weight: 700">B : écrans repliés</th>
+<th scope="col" style="text-align: left; padding: 12px 14px; font-weight: 700">C : un bouton Plus</th>
+<th scope="col" style="text-align: left; padding: 12px 14px; font-weight: 700">D : écrans repliés et Plus</th>
+</tr>
+</thead>
+<tbody>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Changer d'écran</th>
+<td style="padding: 12px 14px"><strong>1 appui</strong> ; sous 404 dp, la rangée défile</td>
+<td style="padding: 12px 14px"><strong>2 appuis</strong> tenu droit, 1 couché</td>
+<td style="padding: 12px 14px"><strong>1 appui</strong> ; sous 404 dp, la rangée défile</td>
+<td style="padding: 12px 14px"><strong>2 appuis</strong> tenu droit, 1 couché</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Ouvrir le clavier</th>
+<td style="padding: 12px 14px"><strong>1 appui</strong></td>
+<td style="padding: 12px 14px"><strong>1 appui</strong></td>
+<td style="padding: 12px 14px"><strong>2 appuis</strong> tenu droit, 1 couché</td>
+<td style="padding: 12px 14px"><strong>1 appui</strong></td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Partager la phrase</th>
+<td style="padding: 12px 14px">Impossible tenu droit (dès 516 dp)</td>
+<td style="padding: 12px 14px">Impossible sous 408 dp, 1 appui au-delà</td>
+<td style="padding: 12px 14px">2 appuis tenu droit, 1 couché</td>
+<td style="padding: 12px 14px">2 appuis tenu droit, 1 couché</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Ouvrir les applis</th>
+<td style="padding: 12px 14px">Impossible tenu droit (dès 460 dp)</td>
+<td style="padding: 12px 14px">1 appui</td>
+<td style="padding: 12px 14px">2 appuis tenu droit, 1 couché</td>
+<td style="padding: 12px 14px">2 appuis tenu droit, 1 couché</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">À 360 dp</th>
+<td style="padding: 12px 14px">Ni Applis ni Partager ; « École » coupé, la rangée défile</td>
+<td style="padding: 12px 14px">Partager retiré ; bouton des écrans de 48 dp, sans le nom</td>
+<td style="padding: 12px 14px">Rien de retiré ; « École » coupé, la rangée défile</td>
+<td style="padding: 12px 14px">Rien de retiré, rien ne défile ; bouton des écrans de 48 dp, sans le nom</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">À 412 dp</th>
+<td style="padding: 12px 14px">Clavier seul ; deux onglets entiers</td>
+<td style="padding: 12px 14px">Les trois boutons ; bouton des écrans de 48 dp, sans le nom</td>
+<td style="padding: 12px 14px">Deux onglets entiers</td>
+<td style="padding: 12px 14px">Tout présent ; le bouton des écrans porte « Maison »</td>
+</tr>
+<tr style="background: #FFFFFF; border-bottom: 1px solid #D5DBE3; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Cibles qui apparaissent</th>
+<td style="padding: 12px 14px">Aucune</td>
+<td style="padding: 12px 14px">La liste des écrans</td>
+<td style="padding: 12px 14px">Le plateau</td>
+<td style="padding: 12px 14px">La liste des écrans et le plateau</td>
+</tr>
+<tr style="background: #FFFFFF; vertical-align: top">
+<th scope="row" style="text-align: left; padding: 12px 14px; font-weight: 500">Risque pour la planification motrice</th>
+<td style="padding: 12px 14px"><strong>Moyen</strong> sous 404 dp : changer d'écran fait glisser les onglets (comme aujourd'hui) ; faible au-delà</td>
+<td style="padding: 12px 14px"><strong>Moyen</strong> : chaque changement d'écran passe par une liste ; rien ne défile</td>
+<td style="padding: 12px 14px"><strong>Moyen</strong> : défilement sous 404 dp, et la première case change de rôle entre droit et couché</td>
+<td style="padding: 12px 14px"><strong>Faible à moyen</strong> : rien ne défile, Clavier à la même place partout ; deux menus à apprendre</td>
+</tr>
+</tbody>
+</table>
+
+<section style="display: flex; gap: 32px; align-items: flex-start">
+<div style="flex: 3; min-width: 0; box-sizing: border-box; padding: 24px 28px; background: #FFFFFF; border: 1px solid #5F6875; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">Recommandation : D sous 516 dp, tout déplié au-delà</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px">Au-delà de 516 dp (tablette, téléphone couché), la barre est celle de A : trois boutons, onglets entiers, un appui pour tout. En dessous, D est la seule variante où, à 360, rien n'est retiré, rien ne défile et aucun nom n'est coupé. Clavier reste à un appui et à la même place sur tous les appareils.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px"><strong>Le prix.</strong> Tenu droit, changer d'écran demande deux appuis, Applis et Partager aussi. Le nom de l'écran ouvert n'apparaît sur le bouton qu'à partir d'environ 400 dp.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px"><strong>Règles communes.</strong> Les seuils se calculent sur le nombre de boutons prévus (largeur et réglages), jamais sur la largeur mesurée du prénom ou du fil d'Ariane ; en édition, les onglets gardent la place de l'usage.</p>
+</div>
+<div style="flex: 2; min-width: 0; box-sizing: border-box; padding: 24px 28px; background: #E2E7EE; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Les autres</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px"><strong>A</strong>, si Applis et Partager peuvent attendre la tablette ou le téléphone couché : aucun menu, mais tenu droit il ne reste que Clavier, et sous 404 dp la rangée d'onglets défile comme aujourd'hui.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px"><strong>B</strong> retire Partager à 360 et ne montre jamais le nom de l'écran tenu droit, sans rien gagner sur D.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px"><strong>C</strong> met le clavier à deux appuis et garde le défilement sous 404 dp.</p>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

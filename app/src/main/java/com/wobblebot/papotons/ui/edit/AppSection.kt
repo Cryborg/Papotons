@@ -109,7 +109,7 @@ internal fun AppSection(packageName: String?, minutes: Int, isAppMissing: Boolea
         Column(verticalArrangement = Arrangement.spacedBy(EDITOR_ITEM_SPACING)) {
             Text(stringResource(R.string.editor_app_permission))
             Button(onClick = actions.onAllowOverlay) { Text(stringResource(R.string.editor_app_permission_button)) }
-            Text(stringResource(R.string.editor_app_permission_fallback), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.editor_app_permission_fallback, stringResource(R.string.adult_bar_leave)), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
