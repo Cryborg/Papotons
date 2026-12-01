@@ -9,10 +9,17 @@
 - `SentenceWord.isConjugated` : posé pour une forme de la page, pas pour l'infinitif du coin (`BoardViewModel.onVerbFormClick`).
 - Principe tenu depuis MVP-2 : **la voix dit ce que la barre affiche** ; une transformation n'invente jamais un mot, elle ne change que la forme d'un mot touché.
 
+## Où vit le code
+
+Toute la grammaire dans le paquet `grammar/`, à plat (comme `speech/`) : règles pures (élision, conjugaison, accords, formes des mots, la fonction qui calcule la phrase), chargement des tables et son module Hilt, page des formes. Le reste de l'appli n'y entre que par cette fonction, la table et la page. Tests dans le paquet `grammar/` de `test/`. Outils dans `tools/grammaire/` (générateurs, listes d'entrée, oracle). Les assets restent dans `assets/`, Android l'impose.
+
+**Tranche G0, avant G1** : déplacer l'existant sans rien changer d'autre : `domain/Elision.kt`, `domain/Conjugation.kt`, `data/conjugation/`, `ui/board/VerbFormsGrid.kt` et leurs tests ; `tools/conjugaison/` vers `tools/grammaire/` (chemins de CLAUDE.md et de `generate_conjugations.py` à suivre). À faire une fois fusionnées les branches qui touchent `BoardViewModel`, `BoardScreen` et `CommunicationGrid`, dont les imports changent.
+
 ## Ordre recommandé
 
 | Tranche | Quoi | Quand |
 |---|---|---|
+| G0 | Regrouper le code existant dans `grammar/` | avant G1, branches voisines fusionnées |
 | G1 | Élisions, contractions et formes de liaison dans la phrase | avec le lot 1 de MVP-12 |
 | G6a | Verbes impersonnels (falloir, pleuvoir) | avant le lot 1 (« faut » y entre) |
 | G4a | Pas de page des formes sur une locution négative | n'importe quand, avant G3 |
@@ -37,7 +44,7 @@ Le lot 1 apporte le, la, les, un, une, de, à, mon, ma, mes, « parce que » : s
 - **Qui change** : seulement un mot des catégories mots-outils, pronoms ou négation. Une case « la » rangée en nom (la note de musique) ne bouge pas.
 - La capitale du premier mot reste (« Au parc », « L'eau »). L'apostrophe typographique tapée par l'adulte (’) vaut l'apostrophe droite.
 - Un mot fusionné garde les images de chaque case touchée (comme « j'ai ») ; « Effacer le dernier mot » retire toujours le dernier mot touché.
-- Fichiers : `domain/Elision.kt` et ses tests ; `ConjugationTableTest` lit la liste des h aspirés au lieu de figer « tout h est muet ».
+- Fichiers : `grammar/Elision.kt` et ses tests ; `ConjugationTableTest` lit la liste des h aspirés au lieu de figer « tout h est muet ».
 
 ## G6a : verbes impersonnels
 
