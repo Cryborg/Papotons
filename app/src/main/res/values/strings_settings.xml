@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Roue dentée de la barre des adultes (en bas) : le contrôle, puis les Réglages. -->
+    <!-- Roue dentée de la barre des adultes (en bas) : le contrôle hors du mode accompagnant, puis les Réglages. -->
     <string name="settings_open">Réglages</string>
     <string name="settings_title">Réglages</string>
     <string name="settings_close">Fermer</string>
@@ -11,7 +11,7 @@
     <string name="settings_change_profile_description">Changer d\'utilisateur</string>
     <!-- Notice at the top of the Settings home until acknowledged: an unreadable preferences file restarted empty. -->
     <string name="preferences_reset_title">Préférences remises à zéro</string>
-    <string name="preferences_reset_caregivers">Le fichier des accompagnants était abîmé et a dû repartir de zéro : les accompagnants et leurs codes ont été perdus. En attendant, le contrôle des adultes (Réglages, sortie de Papotons) n\'est plus qu\'un calcul. Recréez chaque accompagnant, avec son code, dans Personnes, Accompagnants.</string>
+    <string name="preferences_reset_caregivers">Le fichier des accompagnants était abîmé et a dû repartir de zéro : les accompagnants et leurs codes ont été perdus. En attendant, le contrôle du mode accompagnant n\'est plus qu\'un calcul. Recréez chaque accompagnant, avec son code, dans Personnes, Accompagnants.</string>
     <string name="preferences_reset_settings">Le fichier des préférences de l\'appli était abîmé et a dû repartir de zéro. Papotons a pu rouvrir sur un autre utilisateur : vérifiez l\'utilisateur ouvert.</string>
     <string name="preferences_reset_acknowledge">J\'ai compris</string>
     <!-- Barre des adultes, lu par TalkBack : %1$s est le prénom. -->
@@ -32,8 +32,10 @@
     <string name="settings_section_grids">Grilles</string>
     <string name="settings_section_people">Personnes</string>
     <string name="settings_section_app">Appli</string>
+    <!-- Section des Réglages sur la grille affichée derrière eux ; %1$s : son nom. -->
+    <string name="settings_section_this_board">Cette grille (%1$s)</string>
     <string name="settings_board_size_unknown">Taille non reconnue</string>
-    <string name="settings_caregivers_summary_none">Aucun : un calcul protège les Réglages</string>
+    <string name="settings_caregivers_summary_none">Aucun : un calcul protège le mode accompagnant</string>
     <string name="settings_backup_unsaved">Des changements ne sont pas sauvegardés</string>
     <string name="settings_backup_saved">Grilles sauvegardées</string>
     <!-- %1$s : la version, « 0.1.0 ». -->

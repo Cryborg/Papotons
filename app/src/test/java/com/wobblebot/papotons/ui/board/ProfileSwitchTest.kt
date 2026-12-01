@@ -93,7 +93,7 @@ class ProfileSwitchTest {
         val anna = createAnna()
         val viewModel = startViewModel()
         viewModel.tapFirstWord()
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(6, 7)
         assertTrue(viewModel.state().message.isNotEmpty())
         assertNotNull(viewModel.state().editor)
@@ -104,6 +104,8 @@ class ProfileSwitchTest {
         assertEquals(homeOf(anna), viewModel.state().board?.id)
         assertTrue(viewModel.state().message.isEmpty())
         assertNull(viewModel.state().editor)
+        // L'adulte qui a changé d'enfant reste en mode accompagnant.
+        assertEquals(CaregiverSession(SIGNED_IN_CAREGIVER_ID), viewModel.state().caregiverSession)
         // La phrase de l'autre ne finit pas de se dire.
         assertEquals(stopsBefore + 1, speaker.stopCount)
     }
@@ -149,7 +151,7 @@ class ProfileSwitchTest {
         dao.cells.value -= freed
         val viewModel = startViewModel()
         viewModel.onScreenChosen(annaLarge)
-        viewModel.onStartEditing()
+        viewModel.startEditingAsCaregiver()
 
         viewModel.onEmptySlotClick(freed.row, freed.column)
         viewModel.onEditorSave(CellContent("Animaux", null, null, null, null, app = null), asFolder = true)

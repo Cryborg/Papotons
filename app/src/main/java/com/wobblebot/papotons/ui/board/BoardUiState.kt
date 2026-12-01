@@ -32,6 +32,13 @@ data class DisplayedBoard(
     val path: ImmutableList<String> = (ancestors + name).toImmutableList()
 }
 
+/**
+ * Une séance du mode accompagnant. [caregiverId] : l'accompagnant qui a donné son code, `null` si le
+ * calcul l'a ouverte (aucun accompagnant). Il peut avoir été supprimé depuis : la séance continue.
+ */
+@Immutable
+data class CaregiverSession(val caregiverId: Long?)
+
 @Immutable
 data class BoardUiState(
     /** `null` tant que l'accueil n'est pas lu (au premier lancement, le temps d'insérer le vocabulaire de base). */
@@ -45,9 +52,11 @@ data class BoardUiState(
     val isMuted: Boolean = false,
     /** Un appui sur « Son coupé » n'a pas pu monter le son : modale pour l'adulte. */
     val isVolumeLockedDialogOpen: Boolean = false,
-    /** Mode édition, ouvert par un adulte après le contrôle parental. */
+    /** Le mode accompagnant, ouvert par le contrôle des adultes ; `null` : le mode utilisateur. */
+    val caregiverSession: CaregiverSession? = null,
+    /** Mode édition, dans le mode accompagnant seulement. */
     val isEditing: Boolean = false,
-    /** La page des Réglages ouverte (par un adulte après le contrôle, ou depuis l'édition), `null` s'ils sont fermés. */
+    /** La page des Réglages ouverte (dans le mode accompagnant seulement), `null` s'ils sont fermés. */
     val settingsPage: SettingsPage? = null,
     /** Le dernier déplacement de case a échoué (en édition) : rien n'a bougé. */
     val hasMoveFailed: Boolean = false,
@@ -61,6 +70,8 @@ data class BoardUiState(
     val keyboard: KeyboardInput? = null,
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
+
+    val isCaregiverMode: Boolean get() = caregiverSession != null
 
     val isKeyboardOpen: Boolean get() = keyboard != null
 

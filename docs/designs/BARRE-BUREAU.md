@@ -1,5 +1,7 @@
 # BARRE-BUREAU : barre des adultes en bas partout, barre système masquée, bouton Bureau, épinglage
 
+Révisé par TODO-66 : en mode accompagnant, Bureau protégé s'ouvre sans contrôle (ni grisé) ; le contrôle ne reste qu'en mode utilisateur, où il quitte sans ouvrir le mode.
+
 Demande de Franck (2026-11-07) :
 - la barre des adultes (prénom, Réglages) reste en bas, même en paysage (plus de rail) ;
 - la barre de navigation du système se cache automatiquement ;

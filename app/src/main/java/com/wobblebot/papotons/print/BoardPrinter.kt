@@ -4,11 +4,16 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.util.Log
+import androidx.compose.ui.geometry.Size
+import androidx.core.content.FileProvider
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.photo.CELL_PHOTOS_DIRECTORY
+import com.wobblebot.papotons.data.photo.fileProviderAuthority
 import com.wobblebot.papotons.data.pictogram.PictogramImages
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.ui.board.DisplayedBoard
@@ -18,14 +23,22 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "BoardPrinter"
 
+/** In the cache, exposed by `res/xml/file_paths.xml`. */
+private const val SHARED_DIRECTORY = "shared"
+
+/** Older shared files are deleted at the next share: an app that reads its copy later than that loses it. */
+private const val SHARED_FILE_MAX_AGE_MS = 60 * 60 * 1000L
+private const val SHARED_PAGE_NUMBER = 1
+
 /**
- * Prints a grid through Android's print service (a printer, or "Save as PDF"): the app only writes
- * the page, nothing leaves it on its own (invariant 1).
+ * Prints a grid through Android's print service (a printer, or "Save as PDF"), or writes it as a PDF
+ * for Android's share sheet: the app only writes the page, nothing leaves it on its own (invariant 1).
  */
 @Singleton
 class BoardPrinter @Inject constructor(
@@ -47,6 +60,45 @@ class BoardPrinter @Inject constructor(
         val job = printManager.print(documentName, BoardPrintAdapter(context, board, documentName, ::decode), PrintAttributes.Builder().setMediaSize(paper).build())
         if (job == null) Log.w(TAG, "The print dialog did not open")
         return job != null
+    }
+
+    /**
+     * The printed page of [board] as a PDF of its own in the cache, readable through the app's
+     * `FileProvider`. Throws when the file cannot be written, leaving no partial file.
+     */
+    suspend fun writeSharedPdf(board: DisplayedBoard): Uri {
+        val images = board.decodedImages(::decode)
+        val documentName = context.getString(R.string.print_document_name, board.name)
+        val credit = context.getString(R.string.about_arasaac_credit)
+        val file = withContext(Dispatchers.IO) {
+            val directory = File(context.cacheDir, SHARED_DIRECTORY)
+            if (!directory.isDirectory && !directory.mkdirs()) throw IOException("The shared directory could not be created")
+            deleteOldSharedFiles(directory)
+            val file = File(directory, sharedPdfFileName(documentName, LocalDateTime.now()))
+            val pageSize = sharedPageSize(rowCount = board.grid.size, columnCount = board.grid.firstOrNull()?.size ?: 0)
+            val document = PdfDocument()
+            var isWritten = false
+            try {
+                val page = document.startPage(PdfDocument.PageInfo.Builder(pageSize.width, pageSize.height, SHARED_PAGE_NUMBER).create())
+                page.canvas.drawBoardPage(board, images, credit, Size(pageSize.width.toFloat(), pageSize.height.toFloat()))
+                document.finishPage(page)
+                file.outputStream().use(document::writeTo)
+                isWritten = true
+            } finally {
+                document.close()
+                // Whatever the failure: a partial file is never shared.
+                if (!isWritten && file.exists() && !file.delete()) Log.w(TAG, "A partial shared file could not be deleted")
+            }
+            file
+        }
+        return FileProvider.getUriForFile(context, fileProviderAuthority(context), file)
+    }
+
+    private fun deleteOldSharedFiles(directory: File) {
+        val oldest = System.currentTimeMillis() - SHARED_FILE_MAX_AGE_MS
+        directory.listFiles()?.filter { it.lastModified() < oldest }?.forEach { old ->
+            if (!old.delete()) Log.w(TAG, "An old shared file could not be deleted")
+        }
     }
 
     /**
@@ -94,3 +146,9 @@ class BoardPrinter @Inject constructor(
         is Picture.Photo -> "A cell photo"
     }
 }
+
+/** Each picture of the board decoded once; the ones [decode] could not read are left out. */
+internal suspend fun DisplayedBoard.decodedImages(decode: suspend (Picture) -> Bitmap?): Map<Picture, Bitmap> =
+    grid.flatten().mapNotNull { it?.picture }.distinct()
+        .mapNotNull { picture -> decode(picture)?.let { picture to it } }
+        .toMap()

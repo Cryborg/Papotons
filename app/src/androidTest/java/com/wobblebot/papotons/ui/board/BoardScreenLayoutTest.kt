@@ -435,22 +435,34 @@ class BoardScreenLayoutTest {
         assertEquals((cell.top + cell.bottom).value / 2, (label.top + label.bottom).value / 2, CENTER_TOLERANCE_DP)
     }
 
+    /**
+     * Le prénom est un bouton, qui dit le mode et ouvre la liste des personnes ; entrer dans le mode
+     * accompagnant ou en sortir ne déplace ni case ni onglet (invariant 3).
+     */
     @Test
-    fun onlyEditingPrintsAndItPrintsTheDisplayedBoard() {
-        val printed = mutableListOf<DisplayedBoard>()
-        var state by mutableStateOf(homeState)
-        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onPrint = { printed += it })) } }
-        val print = context.getString(R.string.print_open)
+    fun theFirstNameOpensThePeopleListAndTellsTheModeWithoutMovingACellOrATab() {
+        var profileClicks = 0
+        val screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
+        val userMode = homeState.copy(board = checkNotNull(homeState.board).copy(screens = screens))
+        val caregiverMode = userMode.copy(caregiverSession = CaregiverSession(caregiverId = 2))
+        var state by mutableStateOf(userMode)
+        composeRule.setContent {
+            PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onProfileClick = { profileClicks++ }), profileName = "Léo") }
+        }
+        fun layout() = listOf(cellBounds("je"), cellBounds("Manger"), composeRule.onNode(isScreenTabRow).getBoundsInRoot())
+        val original = layout()
+        val name = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, "Léo"))
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_off)))
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 
-        // Out of editing, the child's screen has no way to print.
-        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
-        // Nothing to print while the grid loads.
-        state = homeState.copy(isEditing = true, board = null)
-        composeRule.onNodeWithContentDescription(print).assertDoesNotExist()
-        state = homeState.copy(isEditing = true)
-        composeRule.onNodeWithContentDescription(print).performClick()
+        name.performClick()
+        assertEquals(1, profileClicks)
+        state = caregiverMode
 
-        assertEquals(listOf(state.board), printed)
+        name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_on)))
+        assertEquals("caregiver mode", original, layout())
+        state = userMode
+        assertEquals("back to the user mode", original, layout())
     }
 
     @Test
