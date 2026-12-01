@@ -24,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Screen
 import kotlinx.collections.immutable.ImmutableList
 
@@ -33,14 +35,21 @@ private val TAB_MAX_WIDTH = 200.dp
 private val TAB_HORIZONTAL_PADDING = 16.dp
 
 /**
- * Les écrans de l'enfant, dans la barre du bas ([BoardAdultBar] les place) : en toucher un ouvre cet écran. Celui de
- * l'écran ouvert ([selectedId], même depuis un de ses dossiers) est plein, les autres ont un contour.
- * Chaque pastille est sa cible entière, sur toute l'épaisseur de la barre, à [TARGET_SPACING] de la
- * voisine ; la rangée défile quand ils ne tiennent pas, et ramène toujours l'écran ouvert en vue
- * (zoom, police agrandie) ; un nom long finit par des points de suspension.
+ * The child's screens, in the bottom bar ([BoardAdultBar] places them): touching one opens that
+ * screen. The open screen's ([selectedId], even from one of its folders) is filled, the others are
+ * outlined. Each chip is its whole target, across the bar's full thickness, [TARGET_SPACING] from the
+ * next; the row scrolls when they do not fit, and always brings the open screen into view (zoom,
+ * enlarged font); a long name ends with an ellipsis. [onAdd], in caregiver mode, ends the row
+ * with « + ».
  */
 @Composable
-fun ScreenTabs(screens: ImmutableList<Screen>, selectedId: Long, onChosen: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun ScreenTabs(
+    screens: ImmutableList<Screen>,
+    selectedId: Long,
+    onChosen: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    onAdd: (() -> Unit)? = null,
+) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
         verticalAlignment = Alignment.CenterVertically,
@@ -52,6 +61,7 @@ fun ScreenTabs(screens: ImmutableList<Screen>, selectedId: Long, onChosen: (Long
         for (screen in screens) {
             ScreenTab(screen.name, isSelected = screen.id == selectedId, onClick = { onChosen(screen.id) })
         }
+        if (onAdd != null) BarCardButton(R.drawable.ic_add, stringResource(R.string.screen_add), isOpen = false, onClick = onAdd)
     }
 }
 

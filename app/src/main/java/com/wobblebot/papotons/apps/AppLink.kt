@@ -15,15 +15,10 @@ private const val MAX_APP_PACKAGE_LENGTH = 255
 
 private val APP_PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
-/**
- * The apps page is a fixed grid whatever the screen, so an app keeps its place from one screen to
- * another. It holds a user's whole list.
- */
-const val APPS_PAGE_ROWS = 3
-const val APPS_PAGE_COLUMNS = 4
-const val MAX_APPS_PER_PROFILE = APPS_PAGE_ROWS * APPS_PAGE_COLUMNS
+/** A short list the child takes in at a glance; the backups refuse more. */
+const val MAX_APPS_PER_PROFILE = 12
 
-/** An app (its package) the child can open from the bottom bar, for [minutes]. */
+/** An app (its package) the child opens from the bottom bar, for [minutes] a day spread over several launches. */
 @Immutable
 data class AppLink(val packageName: String, val minutes: Int)
 

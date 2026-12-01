@@ -154,9 +154,6 @@ class BoardViewModel @Inject constructor(
      */
     private val keyboard = MutableStateFlow<KeyboardInput?>(null)
 
-    /** The apps page, in place of the grid; never saved either. */
-    private val isAppsPageOpen = MutableStateFlow(false)
-
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
     private var conjugationTable = ConjugationTable.EMPTY
 
@@ -319,8 +316,8 @@ class BoardViewModel @Inject constructor(
                 editor = secondary.editor,
                 pictogramSearch = secondary.pictogramSearch,
             )
-        }.combine(combine(verbForms, keyboard, isAppsPageOpen, ::Triple)) { state, (page, typing, isAppsOpen) ->
-            state.copy(verbForms = page, keyboard = typing, isAppsPageOpen = isAppsOpen)
+        }.combine(combine(verbForms, keyboard, ::Pair)) { state, (page, typing) ->
+            state.copy(verbForms = page, keyboard = typing)
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
 
@@ -414,13 +411,13 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * Appui long sur un verbe (jamais un dossier, jamais en édition) : la page de ses formes. Un verbe
-     * hors de la table parle comme un appui simple. Un appui parti pendant le chargement d'une autre
-     * grille, ou juste avant l'ouverture du clavier ou des applis, reste sans effet.
+     * Long press on a verb (never a folder, never while editing): its forms page. A verb missing from
+     * the table speaks like a simple press. A press sent while another board loads, or just before
+     * the keyboard opens, has no effect.
      */
     fun onCellLongClick(cell: Cell) {
         // Comme un dossier : un appui parti pendant qu'une autre grille se charge ne vise plus rien.
-        if (isEditing.value || keyboard.value != null || isAppsPageOpen.value || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
+        if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
         val forms = if (cell.category == WordCategory.VERB) conjugationTable.formsOf(cell.spoken) else null
         if (forms == null) {
             // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
@@ -444,29 +441,12 @@ class BoardViewModel @Inject constructor(
     fun onKeyboardClick() {
         if (isEditing.value) return
         verbForms.value = null
-        isAppsPageOpen.value = false
         keyboard.update { typing -> if (typing == null) KeyboardInput() else null }
-    }
-
-    /**
-     * The More menu's Apps entry opens their page in place of the grid and closes the other pages.
-     * Never in editing. Not a toggle: the page closes through its own exits.
-     */
-    fun onAppsClick() {
-        if (isEditing.value) return
-        verbForms.value = null
-        keyboard.value = null
-        isAppsPageOpen.value = true
     }
 
     /** An app opens: back, the child finds the grid again. */
     fun onAppLaunching() {
         closePages()
-    }
-
-    /** The list emptied in the Settings: an apps page with nothing on it would stay open. */
-    fun onNoApps() {
-        isAppsPageOpen.value = false
     }
 
     /**
@@ -493,7 +473,7 @@ class BoardViewModel @Inject constructor(
 
     fun onBack() {
         // A page in place of the grid closes first, like a folder: the grid below does not move.
-        if (verbForms.value != null || keyboard.value != null || isAppsPageOpen.value) {
+        if (verbForms.value != null || keyboard.value != null) {
             closePages()
             return
         }
@@ -573,7 +553,7 @@ class BoardViewModel @Inject constructor(
             return
         }
         speaker.stop()
-        // Aussi appelé en pleine édition (Réglages > Modifier, Sauvegarde) : ce n'est pas une nouvelle édition.
+        // Also called mid-editing (Settings > Modifier): this is not a new edit.
         if (!isEditing.value) {
             editSession++
             hasMoveFailed.value = false
@@ -788,11 +768,10 @@ class BoardViewModel @Inject constructor(
         mediaVolume.release()
     }
 
-    /** The forms page, the keyboard and the apps page, shown in place of the grid: the grid comes back. */
+    /** The forms page and the keyboard, shown in place of the grid: the grid comes back. */
     private fun closePages() {
         verbForms.value = null
         keyboard.value = null
-        isAppsPageOpen.value = false
     }
 
     private fun isShowingTopOf(stack: PersistentList<Long>): Boolean = uiState.value.board?.id == stack.lastOrNull()

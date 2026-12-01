@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Entrée Applis du menu Plus et page des applis : chacune s'ouvre pour un temps, puis Papotons revient. -->
-    <string name="apps_page_title">Applis</string>
-    <string name="apps_tile_unavailable_description">%1$s, indisponible</string>
+    <!-- Bouton Applis de la barre du bas et sa liste : chacune s'ouvre pour le temps qui lui reste aujourd'hui, puis Papotons revient. -->
+    <string name="apps_menu_title">Applis</string>
+    <string name="apps_open">Ouvrir la liste des applis</string>
+    <string name="apps_close">Fermer la liste des applis</string>
+    <string name="apps_menu_unavailable">Indisponible</string>
+    <string name="apps_menu_no_time_left">Fini pour aujourd\'hui</string>
     <!-- Réglages > Applis, la liste de l'utilisateur ouvert. -->
     <string name="settings_apps">Applis</string>
     <string name="settings_apps_of">Applis (%1$s)</string>
     <string name="settings_apps_none">Aucune</string>
-    <string name="apps_explanation">Les applis que %1$s ouvre depuis le bouton Plus (⋮) de la barre du bas, chacune pour un temps. À la fin du temps, Papotons revient.</string>
+    <string name="apps_explanation">Les applis que %1$s ouvre depuis le bouton Applis de la barre du bas. Chacune a un temps par jour, utilisable en plusieurs fois et rendu à minuit. À la fin du temps, Papotons revient.</string>
     <string name="apps_add">Ajouter une appli</string>
     <plurals name="apps_full">
         <item quantity="one">%1$d appli au plus.</item>
@@ -16,8 +19,8 @@
     </plurals>
     <string name="apps_remove">Retirer</string>
     <string name="apps_remove_description">Retirer %1$s</string>
-    <string name="apps_minutes">Temps d\'utilisation</string>
-    <string name="apps_minutes_description">Temps d\'utilisation de %1$s</string>
+    <string name="apps_minutes">Temps par jour</string>
+    <string name="apps_minutes_description">Temps par jour de %1$s</string>
     <string name="apps_minutes_value">%1$d min</string>
     <string name="apps_one_hour">1 h</string>
     <string name="apps_not_saved">L\'appli n\'a pas pu être enregistrée.</string>

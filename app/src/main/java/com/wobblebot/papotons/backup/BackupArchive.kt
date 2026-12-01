@@ -202,7 +202,7 @@ fun validate(content: BackupContent) {
     if (imageCount > MAX_IMAGES) refuse(RefusalReason.TooLarge, "$imageCount images")
 }
 
-/** Ce que la base refuserait (index unique, clé étrangère) ou que la page des applis ne peut pas montrer. */
+/** What the database would refuse (unique index, foreign key) or the apps list refuses (`MAX_APPS_PER_PROFILE`). */
 private fun validateApps(apps: List<ProfileAppEntity>, profileIds: Set<Long>) {
     val appPlaces = HashSet<Pair<Long, String>>()
     for (app in apps) {

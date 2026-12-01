@@ -27,6 +27,7 @@ import java.io.File
 
 private val PAINT = AppLink("org.zebra.paint", 5)
 private val GAME = AppLink("com.example.game", 20)
+private const val TODAY = 20_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppsViewModelTest {
@@ -48,7 +49,9 @@ class AppsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(): AppsViewModel = AppsViewModel(repository, mockk(relaxed = true), AppSession()).also { viewModel ->
+    private val usage = AppUsageStore(FakePreferences())
+
+    private fun TestScope.viewModel(): AppsViewModel = AppsViewModel(repository, mockk(relaxed = true), usage, AppSession(usage)).also { viewModel ->
         backgroundScope.launch { viewModel.uiState.collect {} }
     }
 
@@ -126,32 +129,85 @@ class AppsViewModelTest {
         assertNull(viewModel.uiState.value.failure)
     }
 
-    private fun TestScope.launcher(availabilityOfEveryApp: AppAvailability, intent: Intent, session: AppSession = AppSession()): AppsViewModel {
+    private suspend fun TestScope.launcher(availabilityOfEveryApp: AppAvailability, intent: Intent, session: AppSession = AppSession(usage)): AppsViewModel {
+        repository.ensureHomeBoard()
+        repository.addApp(FIRST_PROFILE_ID, GAME)
         val installedApps = mockk<InstalledApps> {
             every { availability(any()) } returns availabilityOfEveryApp
             every { launchIntent(any()) } returns intent
         }
-        return AppsViewModel(repository, installedApps, session).also { viewModel -> backgroundScope.launch { viewModel.uiState.collect {} } }
+        return AppsViewModel(repository, installedApps, usage, session).also { viewModel ->
+            viewModel.currentDay = { TODAY }
+            viewModel.onMenuOpened()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+        }
     }
 
     @Test
-    fun `an available app opens when no session runs`() = runTest(dispatcher) {
+    fun `an available app opens when no session runs, for its whole daily time`() = runTest(dispatcher) {
         val intent = mockk<Intent>()
 
-        assertSame(intent, launcher(AppAvailability.Available, intent).launchIntent(GAME))
+        val planned = launcher(AppAvailability.Available, intent).plannedLaunch(GAME)
+
+        assertSame(intent, planned?.intent)
+        assertEquals(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY), planned?.launch)
+        assertEquals(GAME.minutes * MILLIS_PER_MINUTE, planned?.durationMs)
+    }
+
+    @Test
+    fun `an app opens for the time it has left today, shown in the menu too`() = runTest(dispatcher) {
+        val viewModel = launcher(AppAvailability.Available, mockk())
+        usage.reserve(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY), durationMs = 6 * MILLIS_PER_MINUTE)
+
+        assertEquals(14 * MILLIS_PER_MINUTE, viewModel.plannedLaunch(GAME)?.durationMs)
+        assertEquals(14 * MILLIS_PER_MINUTE, viewModel.uiState.value.remainingMs(GAME))
+    }
+
+    @Test
+    fun `an app without time left today does not open`() = runTest(dispatcher) {
+        val viewModel = launcher(AppAvailability.Available, mockk())
+        usage.reserve(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY), durationMs = GAME.minutes * MILLIS_PER_MINUTE)
+
+        assertNull(viewModel.plannedLaunch(GAME))
+    }
+
+    @Test
+    fun `past midnight, the time is back without any write`() = runTest(dispatcher) {
+        val viewModel = launcher(AppAvailability.Available, mockk())
+        usage.reserve(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY), durationMs = GAME.minutes * MILLIS_PER_MINUTE)
+        assertEquals(0L, viewModel.uiState.value.remainingMs(GAME))
+
+        viewModel.currentDay = { TODAY + 1 }
+        viewModel.onMenuOpened()
+
+        assertEquals(GAME.minutes * MILLIS_PER_MINUTE, viewModel.uiState.value.remainingMs(GAME))
+        assertEquals(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY + 1), viewModel.plannedLaunch(GAME)?.launch)
+    }
+
+    /** The menu stayed open across midnight: the launch reads the day again, not the one shown. */
+    @Test
+    fun `past midnight with the menu still open, the launch gets the new day's whole time`() = runTest(dispatcher) {
+        val viewModel = launcher(AppAvailability.Available, mockk())
+        usage.reserve(AppLaunch(FIRST_PROFILE_ID, GAME.packageName, TODAY), durationMs = GAME.minutes * MILLIS_PER_MINUTE)
+
+        viewModel.currentDay = { TODAY + 1 }
+        val planned = viewModel.plannedLaunch(GAME)
+
+        assertEquals(GAME.minutes * MILLIS_PER_MINUTE, planned?.durationMs)
+        assertEquals(TODAY + 1, planned?.launch?.day)
     }
 
     @Test
     fun `no app opens while a session runs`() = runTest(dispatcher) {
-        val session = AppSession().apply { start(minutes = 5, nowMs = 0) }
+        val session = AppSession(usage).apply { start(AppLaunch(FIRST_PROFILE_ID, PAINT.packageName, TODAY), durationMs = MILLIS_PER_MINUTE, nowMs = 0) }
 
-        assertNull(launcher(AppAvailability.Available, mockk(), session).launchIntent(GAME))
+        assertNull(launcher(AppAvailability.Available, mockk(), session).plannedLaunch(GAME))
     }
 
     @Test
     fun `an unavailable app never opens, whatever the reason`() = runTest(dispatcher) {
         AppAvailability.entries.filter { it != AppAvailability.Available }.forEach { reason ->
-            assertNull(reason.name, launcher(reason, mockk()).launchIntent(GAME))
+            assertNull(reason.name, launcher(reason, mockk()).plannedLaunch(GAME))
         }
     }
 }

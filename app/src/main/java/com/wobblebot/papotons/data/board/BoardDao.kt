@@ -73,7 +73,7 @@ class TooManyCellsException : SQLiteException("Too many cells")
 /** Un paquet mal formé ou un temps hors bornes : la sauvegarde le refuserait (invariant 4). */
 class InvalidAppException(packageName: String) : SQLiteException("Invalid app $packageName")
 
-/** Déjà [MAX_APPS_PER_PROFILE] applis : la page n'a plus de place et la sauvegarde refuserait la suivante. */
+/** Already [MAX_APPS_PER_PROFILE] apps: the backup would refuse the next one. */
 class TooManyAppsException : SQLiteException("Too many apps")
 
 /** Toute la base, lue d'un coup : une sauvegarde cohérente. */

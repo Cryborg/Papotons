@@ -1482,114 +1482,13 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `an emptied app list closes the apps page`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.onAppsClick()
-
-        viewModel.onNoApps()
-
-        assertFalse(viewModel.state().isAppsPageOpen)
-    }
-
-    @Test
-    fun `the apps entry opens the page in place of the forms, and a second tap leaves it open`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.openVerbBoard()
-        viewModel.onCellLongClick(viewModel.cell("ai"))
-
-        viewModel.onAppsClick()
-
-        assertTrue(viewModel.state().isAppsPageOpen)
-        assertNull(viewModel.state().verbForms)
-
-        viewModel.onAppsClick()
-
-        assertTrue(viewModel.state().isAppsPageOpen)
-        assertEquals(3L, viewModel.state().board?.id)
-    }
-
-    @Test
-    fun `the apps entry closes the keyboard, and the keyboard opened over the page closes it`() = runTest(dispatcher) {
+    fun `an app launching closes the keyboard, back the child finds the grid`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.onKeyboardClick()
-
-        viewModel.onAppsClick()
-
-        assertFalse(viewModel.state().isKeyboardOpen)
-        assertTrue(viewModel.state().isAppsPageOpen)
-
-        viewModel.onKeyboardClick()
-
-        assertTrue(viewModel.state().isKeyboardOpen)
-        assertFalse(viewModel.state().isAppsPageOpen)
-    }
-
-    @Test
-    fun `back closes the apps page first, even on the home board, without leaving the folder`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.onAppsClick()
-        // Sur l'accueil, le retour doit rester dans l'appli pour fermer la page.
-        assertTrue(viewModel.state().canGoBack)
-        viewModel.onBack()
-        assertFalse(viewModel.state().isAppsPageOpen)
-        viewModel.openVerbBoard()
-        viewModel.onAppsClick()
-
-        viewModel.onBack()
-
-        assertFalse(viewModel.state().isAppsPageOpen)
-        assertEquals(3L, viewModel.state().board?.id)
-    }
-
-    @Test
-    fun `home, a tab or the start of editing close the apps page`() = runTest(dispatcher) {
-        val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
-        val closings: List<() -> Unit> = listOf(
-            { viewModel.onHome() },
-            { viewModel.onScreenChosen(HOME_BOARD_ID) },
-            { viewModel.startEditingAsCaregiver() },
-        )
-        for ((index, closing) in closings.withIndex()) {
-            viewModel.onAppsClick()
-            assertTrue("closing $index", viewModel.state().isAppsPageOpen)
-
-            closing()
-
-            assertFalse("closing $index", viewModel.state().isAppsPageOpen)
-        }
-    }
-
-    @Test
-    fun `an app launching closes the apps page`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.onAppsClick()
 
         viewModel.onAppLaunching()
 
-        assertFalse(viewModel.state().isAppsPageOpen)
-    }
-
-    @Test
-    fun `the apps entry opens nothing while editing`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.startEditingAsCaregiver()
-
-        viewModel.onAppsClick()
-
-        assertFalse(viewModel.state().isAppsPageOpen)
-    }
-
-    @Test
-    fun `a long press started just before the apps page opened does nothing`() = runTest(dispatcher) {
-        val viewModel = startViewModel()
-        viewModel.openVerbBoard()
-        viewModel.onAppsClick()
-
-        viewModel.onCellLongClick(viewModel.cell("ai"))
-
-        assertNull(viewModel.state().verbForms)
-        assertEquals(emptyList<String>(), speaker.spoken)
-        assertTrue(viewModel.state().isAppsPageOpen)
+        assertFalse(viewModel.state().isKeyboardOpen)
     }
 
     @Test

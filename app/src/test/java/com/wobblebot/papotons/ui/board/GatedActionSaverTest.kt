@@ -17,7 +17,6 @@ class GatedActionSaverTest {
         val actions = listOf(
             GatedAction.OpenSettings,
             GatedAction.AcknowledgeLostBoards,
-            GatedAction.RestoreBackup,
             GatedAction.LeaveApp,
             GatedAction.SignIn(caregiverId = 2),
             GatedAction.SignIn(caregiverId = null),

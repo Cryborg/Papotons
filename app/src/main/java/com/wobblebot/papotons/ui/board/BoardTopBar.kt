@@ -48,9 +48,23 @@ internal val BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH = 416.dp
 internal val QUESTION_BUTTON_MIN_BAR_WIDTH = 360.dp
 
 /**
+ * Taken from the width the thresholds above see: in caregiver mode, home, « ? » and the written alerts
+ * go sooner, and the sentence keeps the room they give it. Written, the shortcut is wider, but only far
+ * above them.
+ */
+private val EDIT_SHORTCUT_RESERVE = CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING
+
+/**
+ * Below (zoomed phone), no edit shortcut: in a folder with an alert, the sentence would be narrower
+ * than a target. The Settings keep « Modifier les grilles ».
+ */
+internal val EDIT_SHORTCUT_MIN_BAR_WIDTH = QUESTION_BUTTON_MIN_BAR_WIDTH
+
+/**
  * The only bar above the grid: navigation, alerts and the current sentence ([message], which shows « ? »
  * when the width allows). Settings are not here, next to the child's buttons, but in the adults' bar
- * ([BoardAdultBar]). No written title: every line saved goes to the cells.
+ * ([BoardAdultBar]). No written title: every line saved goes to the cells. [onStartEditing], set in
+ * caregiver mode only, adds the edit shortcut at the end, where editing shows « Terminer ».
  */
 @Composable
 fun BoardTopBar(
@@ -64,6 +78,7 @@ fun BoardTopBar(
     onMutedAlertClick: () -> Unit,
     onLostBoardsAlertClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartEditing: (() -> Unit)? = null,
     message: @Composable RowScope.(hasQuestionButton: Boolean) -> Unit,
 ) {
     val barMetrics = childBarMetrics()
@@ -73,12 +88,16 @@ fun BoardTopBar(
             .height(barMetrics.height)
             .padding(horizontal = BAR_HORIZONTAL_PADDING),
     ) {
-        val isBarWide = maxWidth >= WRITTEN_ALERT_MIN_BAR_WIDTH
-        val isAlertWritten = isBarWide && !barMetrics.isCompact
-        // Set by the width (window minus side insets), never by the state: nothing moves under the finger.
+        // Set by the width (window minus side insets), never by what the child does: nothing moves under
+        // their finger. Only the adult entering or leaving the caregiver mode changes the reserve.
         // In pixels: in dp, rounding the padding would miss the threshold at some densities.
         val density = LocalDensity.current
-        val outerBarWidth = constraints.maxWidth + with(density) { BAR_HORIZONTAL_PADDING.roundToPx() } * 2
+        val fullBarWidth = constraints.maxWidth + with(density) { BAR_HORIZONTAL_PADDING.roundToPx() * 2 }
+        val hasEditShortcut = onStartEditing != null && fullBarWidth >= with(density) { EDIT_SHORTCUT_MIN_BAR_WIDTH.roundToPx() }
+        val editReserve = if (hasEditShortcut) EDIT_SHORTCUT_RESERVE else 0.dp
+        val isBarWide = maxWidth - editReserve >= WRITTEN_ALERT_MIN_BAR_WIDTH
+        val isAlertWritten = isBarWide && !barMetrics.isCompact
+        val outerBarWidth = fullBarWidth - with(density) { editReserve.roundToPx() }
         val hasHomeButton = outerBarWidth >= with(density) { BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH.roundToPx() }
         val hasQuestionButton = outerBarWidth >= with(density) { QUESTION_BUTTON_MIN_BAR_WIDTH.roundToPx() }
         Row(
@@ -114,7 +133,21 @@ fun BoardTopBar(
                 }
             }
             message(hasQuestionButton)
+            if (hasEditShortcut && onStartEditing != null) EditShortcut(isWritten = isAlertWritten, onClick = onStartEditing)
         }
+    }
+}
+
+@Composable
+private fun EditShortcut(isWritten: Boolean, onClick: () -> Unit) {
+    if (isWritten) {
+        ChildButton(onClick = onClick) {
+            Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(modifier = Modifier.width(ALERT_ICON_SPACING))
+            Text(text = stringResource(R.string.edit_shortcut), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    } else {
+        ChildIconButton(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_open), onClick)
     }
 }
 

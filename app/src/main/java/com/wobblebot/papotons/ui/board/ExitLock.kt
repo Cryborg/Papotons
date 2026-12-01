@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.wobblebot.papotons.apps.AppSession
+import com.wobblebot.papotons.apps.PlannedLaunch
 import com.wobblebot.papotons.apps.AppTimeService
 import kotlinx.coroutines.delay
 
@@ -94,12 +95,13 @@ fun leaveToHomeScreen(activity: Activity) {
 }
 
 /**
- * Opens one of the child's apps for its time. The session and its service first, while Papotons is in
- * the foreground (the only moment Android lets the service start), then unpinning, then the app. Any
- * failure stops the session and leaves (or puts back) Papotons pinned. True if the app was started.
+ * Opens one of the child's apps for the time it has left today. The session and its service first,
+ * while Papotons is in the foreground (the only moment Android lets the service start), then
+ * unpinning, then the app. Any failure stops the session (its time comes back) and leaves (or puts
+ * back) Papotons pinned. True if the app was started.
  */
-fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: AppSession): Boolean {
-    if (!session.start(minutes, SystemClock.elapsedRealtime())) return false
+fun launchApp(activity: Activity, planned: PlannedLaunch, session: AppSession): Boolean {
+    if (!session.start(planned.launch, planned.durationMs, SystemClock.elapsedRealtime())) return false
     try {
         ContextCompat.startForegroundService(activity, Intent(activity, AppTimeService::class.java))
     } catch (exception: IllegalStateException) {
@@ -113,7 +115,7 @@ fun launchApp(activity: Activity, launchIntent: Intent, minutes: Int, session: A
         return false
     }
     val failure = try {
-        activity.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        activity.startActivity(planned.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         null
     } catch (exception: ActivityNotFoundException) {
         exception

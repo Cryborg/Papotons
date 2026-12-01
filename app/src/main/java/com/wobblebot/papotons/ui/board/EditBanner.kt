@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,20 +31,13 @@ import com.wobblebot.papotons.R
 
 private val BANNER_SPACING = 8.dp
 private const val BANNER_MAX_LINES = 2
-private val BADGE_SPACING = 6.dp
 
 /**
- * Largeur de bannière, à police normale, en dessous de laquelle « Sauvegarde » n'est plus qu'une
- * icône : écrit, il ne laisserait plus rien au titre (téléphone, police agrandie).
+ * « Terminer », the only way out of editing, stays written as long as it leaves a target for the
+ * title, the only access to editing a folder: pencil, button margins and spacing make the fixed
+ * part; the word grows with the font.
  */
-private val WRITTEN_BACKUP_MIN_WIDTH = 360.dp
-
-/**
- * « Terminer », seule sortie de l'édition, reste écrit tant qu'il laisse une cible au titre, seul accès
- * à l'édition d'un dossier : crayon, icône de sauvegarde, marges du bouton et espacements font la part
- * fixe ; le mot grandit avec la police.
- */
-private val WRITTEN_DONE_FIXED_WIDTH = 160.dp
+private val WRITTEN_DONE_FIXED_WIDTH = 104.dp
 private val DONE_LABEL_WIDTH = 64.dp
 
 /** En dessous, à police normale, le titre d'un dossier n'est plus que son crayon : le nom n'y serait plus lisible. */
@@ -61,9 +51,7 @@ private val WRITTEN_FOLDER_TITLE_MIN_WIDTH = 96.dp
 @Composable
 fun EditBanner(
     onDone: () -> Unit,
-    onBackup: () -> Unit,
     onEditFolder: () -> Unit,
-    hasUnsavedChanges: Boolean,
     folderName: String?,
     hasMoveFailed: Boolean,
     modifier: Modifier = Modifier,
@@ -72,11 +60,8 @@ fun EditBanner(
         val fontScale = LocalDensity.current.fontScale
         BannerRow(
             onDone = onDone,
-            onBackup = onBackup,
             onEditFolder = onEditFolder,
-            hasUnsavedChanges = hasUnsavedChanges,
             folderName = folderName,
-            isBackupWritten = maxWidth >= WRITTEN_BACKUP_MIN_WIDTH * fontScale,
             isDoneWritten = maxWidth >= WRITTEN_DONE_FIXED_WIDTH + DONE_LABEL_WIDTH * fontScale,
             hasMoveFailed = hasMoveFailed,
         )
@@ -86,11 +71,8 @@ fun EditBanner(
 @Composable
 private fun BannerRow(
     onDone: () -> Unit,
-    onBackup: () -> Unit,
     onEditFolder: () -> Unit,
-    hasUnsavedChanges: Boolean,
     folderName: String?,
-    isBackupWritten: Boolean,
     isDoneWritten: Boolean,
     hasMoveFailed: Boolean,
 ) {
@@ -126,23 +108,6 @@ private fun BannerRow(
                         liveRegion = LiveRegionMode.Polite
                     },
             )
-        }
-        // Une pastille, et ses mots pour TalkBack : la couleur seule ne dit rien.
-        val unsaved = stringResource(R.string.backup_unsaved_badge)
-        if (isBackupWritten) {
-            OutlinedButton(onClick = onBackup) {
-                Text(stringResource(R.string.backup_open))
-                if (hasUnsavedChanges) {
-                    Spacer(modifier = Modifier.width(BADGE_SPACING))
-                    Badge(modifier = Modifier.semantics { contentDescription = unsaved })
-                }
-            }
-        } else {
-            IconButton(onClick = onBackup) {
-                BadgedBox(badge = { if (hasUnsavedChanges) Badge(modifier = Modifier.semantics { contentDescription = unsaved }) }) {
-                    Icon(painterResource(R.drawable.ic_save), stringResource(R.string.backup_open))
-                }
-            }
         }
         if (isDoneWritten) {
             Button(onClick = onDone) {

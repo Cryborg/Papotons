@@ -57,6 +57,9 @@ import com.wobblebot.papotons.caregiver.CaregiverActions
 import com.wobblebot.papotons.caregiver.CaregiversPage
 import com.wobblebot.papotons.caregiver.CaregiversUiState
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.backup.BackupActions
+import com.wobblebot.papotons.backup.BackupSection
+import com.wobblebot.papotons.backup.BackupUiState
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.ui.board.CaregiverSession
 import com.wobblebot.papotons.ui.board.singleLine
@@ -103,7 +106,7 @@ data class SettingsContent(
     val voices: ImmutableList<VoiceOption>,
     val onlineQuestions: OnlineQuestionsSetting,
     val caregivers: CaregiversUiState,
-    val hasUnsavedChanges: Boolean,
+    val backup: BackupUiState,
     /** L'appli est épinglée en ce moment (l'option cochée ne fait que le demander). */
     val isAppPinned: Boolean,
     val updateStatus: UpdateStatus,
@@ -132,7 +135,7 @@ fun SettingsDialog(
     appsActions: AppsSettingsActions,
     onPageChosen: (SettingsPage) -> Unit,
     onEditBoards: () -> Unit,
-    onBackup: () -> Unit,
+    backupActions: BackupActions,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onAcknowledgePreferencesReset: (PreferencesReset) -> Unit,
@@ -185,7 +188,7 @@ fun SettingsDialog(
                                 onPrint = onPrint,
                                 onSignOut = onSignOut,
                                 onExitLockChanged = profileActions.onExitLockChanged,
-                                onBackup = onBackup,
+                                backupActions = backupActions,
                                 onStartUpdate = onStartUpdate,
                                 onInstallUpdate = { isUpdateConfirmOpen = true },
                                 onAbout = { isAboutOpen = true },
@@ -272,7 +275,7 @@ private fun ColumnScope.SettingsHome(
     onPrint: () -> Unit,
     onSignOut: () -> Unit,
     onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
-    onBackup: () -> Unit,
+    backupActions: BackupActions,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onAbout: () -> Unit,
@@ -374,16 +377,8 @@ private fun ColumnScope.SettingsHome(
             onClick = { onPageChosen(SettingsPage.Caregivers) },
         )
     }
+    BackupSection(content.backup, backupActions)
     SettingsSection(stringResource(R.string.settings_section_app)) {
-        SettingsRow(
-            icon = R.drawable.ic_save,
-            badgeColors = appBadgeColors(),
-            title = stringResource(R.string.backup_open),
-            summary = stringResource(if (content.hasUnsavedChanges) R.string.settings_backup_unsaved else R.string.settings_backup_saved),
-            onClick = onBackup,
-        )
-        UpdateRow(content.updateStatus, onStartUpdate, onInstallUpdate)
-        SettingsDivider()
         SettingsRow(
             icon = R.drawable.ic_info,
             badgeColors = appBadgeColors(),
@@ -391,6 +386,8 @@ private fun ColumnScope.SettingsHome(
             summary = stringResource(R.string.settings_about_summary, AppVersion.current.versionName),
             onClick = onAbout,
         )
+        // Starts with its own divider when it shows.
+        UpdateRow(content.updateStatus, onStartUpdate, onInstallUpdate)
     }
 }
 
@@ -460,8 +457,8 @@ private fun OpenProfileCard(name: String, onChange: () -> Unit) {
  */
 @Composable
 private fun caregiverModeOpener(session: CaregiverSession, caregivers: List<Caregiver>?): String? {
-    val caregiverId = session.caregiverId ?: return stringResource(R.string.settings_caregiver_mode_by_calculation)
-    val name = caregivers?.firstOrNull { it.id == caregiverId }?.name ?: return null
+    if (session.caregiverId == null) return stringResource(R.string.settings_caregiver_mode_by_calculation)
+    val name = session.caregiverName(caregivers) ?: return null
     return stringResource(R.string.settings_caregiver_mode_by, name)
 }
 
@@ -529,7 +526,7 @@ private fun SettingsDialogPreview() {
             voices = persistentListOf(),
             onlineQuestions = OnlineQuestionsSetting(isEnabled = false),
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),
-            hasUnsavedChanges = true,
+            backup = BackupUiState(),
             isAppPinned = false,
             updateStatus = UpdateStatus.ReadyToInstall,
             preferencesReset = PreferencesReset.None,
@@ -541,7 +538,7 @@ private fun SettingsDialogPreview() {
         appsActions = AppsSettingsActions(loadApps = { persistentListOf() }, onAdd = {}, onMinutesChosen = { _, _ -> }, onRemove = {}, onAllowOverlay = {}),
         onPageChosen = {},
         onEditBoards = {},
-        onBackup = {},
+        backupActions = BackupActions(onSave = {}, onRestore = {}, onRecover = {}),
         onStartUpdate = {},
         onInstallUpdate = {},
         onAcknowledgePreferencesReset = {},

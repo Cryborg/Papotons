@@ -69,6 +69,11 @@
     <!-- État du prénom de la barre du bas, annoncé aussi au changement de mode. -->
     <string name="caregiver_mode_on">Mode accompagnant</string>
     <string name="caregiver_mode_off">Mode utilisateur</string>
+    <!-- Barre du bas en mode accompagnant : %1$s l'accompagnant, %2$s l'utilisateur ouvert. -->
+    <string name="adult_bar_caregiver_and_profile">%1$s · %2$s</string>
+    <string name="adult_bar_caregiver_description">Accompagnant : %1$s. Utilisateur ouvert : %2$s</string>
+    <!-- À la place du prénom de l'accompagnant quand le mode a été ouvert par le calcul. -->
+    <string name="adult_bar_caregiver_unnamed">Accompagnant</string>
 
     <!-- Réglages, carte du mode accompagnant ; %1$s : le prénom de l'accompagnant. -->
     <string name="settings_caregiver_mode_by">Ouvert par %1$s</string>

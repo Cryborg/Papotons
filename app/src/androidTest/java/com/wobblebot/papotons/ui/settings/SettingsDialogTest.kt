@@ -28,6 +28,8 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.apps.AppsSettingsActions
+import com.wobblebot.papotons.backup.BackupActions
+import com.wobblebot.papotons.backup.BackupUiState
 import com.wobblebot.papotons.caregiver.Caregiver
 import com.wobblebot.papotons.caregiver.CaregiverActions
 import com.wobblebot.papotons.caregiver.CaregiversUiState
@@ -83,6 +85,7 @@ class SettingsDialogTest {
     private val previewedSpeechRates = mutableListOf<SpeechRate>()
     private val previewedTexts = mutableListOf<String>()
     private val onlineQuestionsChanges = mutableListOf<Boolean>()
+    private val backupCalls = mutableListOf<String>()
     private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
 
     private fun show(
@@ -94,6 +97,7 @@ class SettingsDialogTest {
         boardName: String? = null,
         caregiverSession: CaregiverSession? = null,
         onlineQuestions: OnlineQuestionsSetting = OnlineQuestionsSetting(isEnabled = false),
+        backup: BackupUiState = BackupUiState(hasUnsavedChanges = false),
     ) {
         shownScreens = screens
         composeRule.setContent {
@@ -110,7 +114,7 @@ class SettingsDialogTest {
                         voices = voices,
                         onlineQuestions = onlineQuestions,
                         caregivers = CaregiversUiState(caregivers),
-                        hasUnsavedChanges = false,
+                        backup = backup,
                         isAppPinned = isAppPinned,
                         updateStatus = UpdateStatus.None,
                         preferencesReset = preferencesReset,
@@ -138,7 +142,7 @@ class SettingsDialogTest {
                     appsActions = AppsSettingsActions(loadApps = { persistentListOf() }, onAdd = {}, onMinutesChosen = { _, _ -> }, onRemove = {}, onAllowOverlay = {}),
                     onPageChosen = { page = it },
                     onEditBoards = {},
-                    onBackup = {},
+                    backupActions = BackupActions(onSave = { backupCalls += "save" }, onRestore = { backupCalls += "restore" }, onRecover = { backupCalls += "recover" }),
                     onStartUpdate = {},
                     onInstallUpdate = {},
                     onAcknowledgePreferencesReset = {
@@ -152,6 +156,25 @@ class SettingsDialogTest {
                 )
             }
         }
+    }
+
+    /** Enregistrer et restaurer sur l'accueil des Réglages ; récupérer seulement s'il y a des copies abîmées. */
+    @Test
+    fun theBackupActionsSitOnTheSettingsHome() {
+        show()
+
+        composeRule.onNodeWithText(string(R.string.backup_recover)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.backup_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.backup_restore)).performScrollTo().performClick()
+        assertEquals(listOf("save", "restore"), backupCalls)
+    }
+
+    @Test
+    fun corruptedCopiesBringTheRecoveryAction() {
+        show(backup = BackupUiState(hasCorruptedCopies = true, hasUnsavedChanges = false))
+
+        composeRule.onNodeWithText(string(R.string.backup_recover)).performScrollTo().performClick()
+        assertEquals(listOf("recover"), backupCalls)
     }
 
     /** Anna, ouverte, a la seconde voix : l'accueil la nomme, la page la coche, et le choix vise Anna. */

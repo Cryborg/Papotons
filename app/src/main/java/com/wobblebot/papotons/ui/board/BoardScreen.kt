@@ -1,12 +1,14 @@
 package com.wobblebot.papotons.ui.board
 
 import com.wobblebot.papotons.apps.AppLink
-import com.wobblebot.papotons.apps.APPS_PAGE_TEST_TAG
-import com.wobblebot.papotons.apps.AppsPage
+import com.wobblebot.papotons.apps.APPS_MENU_TEST_TAG
+import com.wobblebot.papotons.apps.AppsMenu
 import com.wobblebot.papotons.apps.AppsSettingsActions
 import com.wobblebot.papotons.apps.AppsUiState
 import com.wobblebot.papotons.apps.AppsViewModel
-import com.wobblebot.papotons.backup.BackupDialog
+import com.wobblebot.papotons.backup.BackupActions
+import com.wobblebot.papotons.backup.rememberBackupActions
+import com.wobblebot.papotons.backup.BackupWorkingDialog
 import com.wobblebot.papotons.backup.BackupUiState
 import com.wobblebot.papotons.backup.BackupViewModel
 import com.wobblebot.papotons.backup.PendingRestore
@@ -82,7 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.apps.isAppsEntryShown
+import com.wobblebot.papotons.apps.isAppsButtonShown
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.layoutGrid
@@ -100,7 +102,13 @@ import com.wobblebot.papotons.ui.settings.ProfileActions
 import com.wobblebot.papotons.ui.settings.ProfilesUiState
 import com.wobblebot.papotons.ui.settings.ProfilesViewModel
 import com.wobblebot.papotons.ui.settings.ScreenActions
+import com.wobblebot.papotons.ui.settings.ScreenDialog
+import com.wobblebot.papotons.ui.settings.ScreenDialogTarget
+import com.wobblebot.papotons.ui.settings.CREATION_FAILURES
+import com.wobblebot.papotons.ui.settings.ScreensUiState
 import com.wobblebot.papotons.ui.settings.ScreensViewModel
+import com.wobblebot.papotons.ui.settings.message
+import com.wobblebot.papotons.data.board.MAX_SCREENS
 import com.wobblebot.papotons.ui.settings.SettingsContent
 import com.wobblebot.papotons.ui.settings.SettingsDialog
 import com.wobblebot.papotons.ui.settings.VoiceActions
@@ -108,7 +116,6 @@ import com.wobblebot.papotons.ui.settings.SettingsPage
 import com.wobblebot.papotons.ui.settings.openProfile
 import com.wobblebot.papotons.ui.settings.openProfileName
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
@@ -119,8 +126,6 @@ private const val PACKAGE_SCHEME = "package"
 private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
 
 /** Avec `application/zip`, le stockage local ajouterait `.zip` au nom proposé. */
-private const val BACKUP_MIME_TYPE = "application/octet-stream"
-private const val ANY_MIME_TYPE = "*/*"
 
 @Immutable
 data class BoardActions(
@@ -136,7 +141,6 @@ data class BoardActions(
     val onSettingsClick: () -> Unit,
     val onEmptySlotClick: (row: Int, column: Int) -> Unit,
     val onStopEditing: () -> Unit,
-    val onBackupClick: () -> Unit,
     val onCellLongClick: (Cell) -> Unit = {},
     val onVerbFormClick: (String) -> Unit = {},
     val onLeaveClick: () -> Unit = {},
@@ -150,8 +154,10 @@ data class BoardActions(
     /** With the layout the switch key showed. */
     val onSwitchKeyboardLayout: (shown: KeyboardLayout) -> Unit = {},
     val onAskQuestion: () -> Unit = {},
-    val onAppsClick: () -> Unit = {},
+    val onAppsMenuOpened: () -> Unit = {},
     val onAppClick: (AppLink) -> Unit = {},
+    val onStartEditing: () -> Unit = {},
+    val onAddScreen: () -> Unit = {},
 )
 
 /** Branche [BoardScreen] sur son ViewModel : retour arrière, premier plan, modale de la voix. */
@@ -182,7 +188,6 @@ fun BoardRoute(
     // Collecté dès l'écran affiché : le contrôle ne doit pas attendre la lecture au moment de l'appui.
     val caregiversState by caregiversViewModel.uiState.collectAsStateWithLifecycle()
     val appsState by appsViewModel.uiState.collectAsStateWithLifecycle()
-    val backupFileNamePattern = stringResource(R.string.backup_file_name)
     var isSpeechDialogOpen by rememberSaveable { mutableStateOf(false) }
     var areSettingsUnreachable by rememberSaveable { mutableStateOf(false) }
     var isLostBoardsDialogOpen by rememberSaveable { mutableStateOf(false) }
@@ -190,14 +195,10 @@ fun BoardRoute(
     var gatedAction by rememberSaveable(stateSaver = GatedActionSaver) { mutableStateOf<GatedAction?>(null) }
     // Jamais sauvée : rouverte après la mort du processus, elle s'offrirait à qui reprend la tablette.
     var isPeopleDialogOpen by remember { mutableStateOf(false) }
+    // Like the Settings' screen dialog: a rotation closes it.
+    var isNewScreenDialogOpen by remember { mutableStateOf(false) }
+    val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
-    // Revenu trop tard (l'adulte est parti), un document termine le mode accompagnant comme une photo.
-    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { document ->
-        if (!backupViewModel.onSaveDocument(document)) viewModel.onAdultLeft()
-    }
-    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { document ->
-        if (!backupViewModel.onRestoreDocument(document)) viewModel.onAdultLeft()
-    }
     val isExitLocked = profilesState.openProfile()?.isExitLocked
     // Suivi par l'écouteur d'Android : une fenêtre libre n'entraîne pas toujours la recréation de l'activité.
     var isInMultiWindow by remember { mutableStateOf(activity?.isInMultiWindowMode == true) }
@@ -214,7 +215,6 @@ fun BoardRoute(
         when (action) {
             GatedAction.OpenSettings -> viewModel.onSettingsRequested()
             GatedAction.AcknowledgeLostBoards -> viewModel.onAcknowledgeLostBoards()
-            GatedAction.RestoreBackup -> startEditingWithBackup(viewModel, backupViewModel)
             GatedAction.LeaveApp -> activity?.let(::leaveToHomeScreen)
             is GatedAction.SwitchProfile -> profilesViewModel.onSwitch(action.profileId)
             is GatedAction.SignIn -> Unit
@@ -241,7 +241,6 @@ fun BoardRoute(
             onSettingsClick = { performOrGate(GatedAction.OpenSettings) },
             onEmptySlotClick = viewModel::onEmptySlotClick,
             onStopEditing = viewModel::onStopEditing,
-            onBackupClick = backupViewModel::onOpen,
             onEditFolder = viewModel::onEditFolder,
             onCellLongClick = viewModel::onCellLongClick,
             onVerbFormClick = viewModel::onVerbFormClick,
@@ -251,16 +250,18 @@ fun BoardRoute(
             onProfileClick = { isPeopleDialogOpen = true },
             onKeyboardClick = viewModel::onKeyboardClick,
             onKeyboardInput = viewModel::onKeyboardInput,
-            onAppsClick = viewModel::onAppsClick,
+            onAppsMenuOpened = appsViewModel::onMenuOpened,
             onAppClick = { app ->
-                val launchIntent = appsViewModel.launchIntent(app)
-                // Back from the app, the child finds the grid; a failed launch leaves the apps page open.
-                if (activity != null && launchIntent != null && launchApp(activity, launchIntent, app.minutes, appsViewModel.session)) {
+                val planned = appsViewModel.plannedLaunch(app)
+                // Back from the app, the child finds the grid; a failed launch leaves the apps menu open.
+                if (activity != null && planned != null && launchApp(activity, planned, appsViewModel.session)) {
                     viewModel.onAppLaunching()
                 }
             },
             onTypedWord = viewModel::onTypedWord,
             onSwitchKeyboardLayout = keyboardViewModel::onSwitchLayout,
+            onStartEditing = viewModel::onStartEditing,
+            onAddScreen = { isNewScreenDialogOpen = true },
         )
     }
     // User not read yet: no pinning (it would be asked at every launch of an unprotected user), but the
@@ -275,8 +276,25 @@ fun BoardRoute(
         viewModel.onReturnToForeground()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
-    LaunchedEffect(appsState.apps.isEmpty()) {
-        if (appsState.apps.isEmpty()) viewModel.onNoApps()
+    // The Screens page of the Settings shows its own failures; a creation from the bar's « + » is said here.
+    LaunchedEffect(screensState.failure) {
+        val failure = screensState.failure ?: return@LaunchedEffect
+        if (failure in CREATION_FAILURES && state.settingsPage != SettingsPage.Screens) {
+            Toast.makeText(context, failure.message, Toast.LENGTH_LONG).show()
+            screensViewModel.onShown()
+        }
+    }
+    if (isNewScreenDialogOpen) {
+        NewScreenFromBarDialog(
+            state = state,
+            onCreate = { name, size, withCoreVocabulary ->
+                screensViewModel.onCreate(name, size, withCoreVocabulary) { screenId ->
+                    // The caregiver mode may have ended during the write: the child stays where they are.
+                    if (viewModel.isCaregiverModeNow) viewModel.onScreenChosen(screenId)
+                }
+            },
+            onClose = { isNewScreenDialogOpen = false },
+        )
     }
     // Only the Users page of the Settings shows this failure: switched from the people list, it is elsewhere.
     val notSwitched = stringResource(R.string.profile_not_switched)
@@ -296,7 +314,12 @@ fun BoardRoute(
         val isAwaitingOtherApp = viewModel.isAwaitingPhoto || isAwaitingOverlayPermission ||
             backupViewModel.isAwaitingDocument || viewModel.isOtherAppOpen
         val isLeaving = activity?.isChangingConfigurations != true
-        if (isLeaving && !isAwaitingOtherApp) viewModel.onAdultLeft()
+        if (isLeaving && !isAwaitingOtherApp) {
+            viewModel.onAdultLeft()
+            // Now, not through the Settings closing: back after a while, the board state is read again
+            // late, and a restore confirmation would show again over the child's grid meanwhile.
+            backupViewModel.onSettingsClosed()
+        }
         // Même en attente d'une autre appli, le contrôle et la liste des personnes se ferment : passé la
         // multiplication de « Code oublié ? », le contrôle ouvrirait l'accès à qui reprend la tablette.
         if (isLeaving) {
@@ -307,20 +330,22 @@ fun BoardRoute(
     // À l'accueil, le retour arrière garde son sens habituel (quitter l'appli) ; en édition, il la termine.
     BackHandler(enabled = state.canGoBack, onBack = viewModel::onBack)
     BackHandler(enabled = state.isEditing && state.board?.canGoBack != true, onBack = viewModel::onStopEditing)
-    // Les modales de sauvegarde n'existent qu'en édition.
-    LaunchedEffect(state.isEditing) {
-        if (!state.isEditing) backupViewModel.onEditingEnded()
+    // The backup lives only while the Settings are open.
+    LaunchedEffect(state.isSettingsOpen) {
+        if (state.isSettingsOpen) backupViewModel.onSettingsOpened() else backupViewModel.onSettingsClosed()
     }
     BoardScreen(
         state = state,
         actions = actions,
-        hasUnsavedChanges = backupState.hasUnsavedChanges,
         profileName = profilesState.openProfileName(),
+        caregiverName = state.caregiverSession?.caregiverName(caregiversState.caregivers),
         isLeaveGated = isLeaveGated,
         isInMultiWindow = isInMultiWindow,
         keyboardLayout = keyboardLayout,
-        apps = appsState.apps,
+        appsState = appsState,
     )
+    // A document back too late (the adult has left) ends the caregiver mode, as a photo does.
+    val backupActions = rememberBackupActions(backupViewModel, onTooLate = viewModel::onAdultLeft)
     val shareBoard = rememberBoardShare(
         writeSharedPdf = onWriteSharedBoard,
         isCaregiverMode = { viewModel.isCaregiverModeNow },
@@ -332,13 +357,14 @@ fun BoardRoute(
         viewModel = viewModel,
         onPrint = { board -> if (onPrintBoard(board)) viewModel.onOtherAppOpened() },
         onShare = shareBoard,
-        backupViewModel = backupViewModel,
-        hasUnsavedChanges = backupState.hasUnsavedChanges,
+        backupState = backupState,
+        backupActions = backupActions,
         profilesViewModel = profilesViewModel,
         profilesState = profilesState,
         caregiversViewModel = caregiversViewModel,
         caregiversState = caregiversState,
         screensViewModel = screensViewModel,
+        screensState = screensState,
         preferencesResetViewModel = preferencesResetViewModel,
         appsViewModel = appsViewModel,
         appsState = appsState,
@@ -408,42 +434,18 @@ fun BoardRoute(
             },
             onRestore = {
                 isLostBoardsDialogOpen = false
-                performOrGate(GatedAction.RestoreBackup)
+                performOrGate(GatedAction.OpenSettings)
             },
             onClose = { isLostBoardsDialogOpen = false },
         )
     }
     BackupDialogs(
-        isEditing = state.isEditing,
+        isSettingsOpen = state.isSettingsOpen,
         state = backupState,
-        onSave = {
-            val fileName = backupViewModel.onSaveRequested(backupFileNamePattern)
-            if (fileName != null) {
-                try {
-                    saveBackup.launch(fileName)
-                } catch (exception: ActivityNotFoundException) {
-                    Log.w(TAG, "No document creator", exception)
-                    backupViewModel.onDocumentRequestFailed()
-                }
-            }
-        },
-        onRestore = {
-            if (backupViewModel.onRestoreRequested()) {
-                try {
-                    // Tout type : celui d'un `.obz` varie d'un fournisseur à l'autre.
-                    openBackup.launch(arrayOf(ANY_MIME_TYPE))
-                } catch (exception: ActivityNotFoundException) {
-                    Log.w(TAG, "No document picker", exception)
-                    backupViewModel.onDocumentRequestFailed()
-                }
-            }
-        },
-        onRecover = backupViewModel::onRecoverRequested,
         onChooseRecovery = backupViewModel::onRecoveryChosen,
         onCancelRecoveryChoice = backupViewModel::onCancelRecoveryChoice,
         onConfirmRestore = backupViewModel::onConfirmRestore,
         onCancelRestore = backupViewModel::onCancelRestore,
-        onClose = backupViewModel::onClose,
     )
     // La voix revenue referme la modale pour de bon : une panne suivante ne doit pas la rouvrir
     // seule. Une relance en cours (Initializing, par exemple à la rotation) la masque sans la fermer.
@@ -469,12 +471,6 @@ fun BoardRoute(
     }
 }
 
-/** La sauvegarde n'existe qu'en édition : on y entre (« Sauvegarde » des Réglages, « Restaurer » des grilles perdues). */
-private fun startEditingWithBackup(viewModel: BoardViewModel, backupViewModel: BackupViewModel) {
-    viewModel.onStartEditing()
-    backupViewModel.onOpen()
-}
-
 /** Les Réglages, ouverts en mode accompagnant, avec les actions de leurs pages. */
 @Composable
 private fun BoardSettingsDialog(
@@ -482,13 +478,14 @@ private fun BoardSettingsDialog(
     viewModel: BoardViewModel,
     onPrint: (DisplayedBoard) -> Unit,
     onShare: (DisplayedBoard) -> Unit,
-    backupViewModel: BackupViewModel,
-    hasUnsavedChanges: Boolean,
+    backupState: BackupUiState,
+    backupActions: BackupActions,
     profilesViewModel: ProfilesViewModel,
     profilesState: ProfilesUiState,
     caregiversViewModel: CaregiversViewModel,
     caregiversState: CaregiversUiState,
     screensViewModel: ScreensViewModel,
+    screensState: ScreensUiState,
     preferencesResetViewModel: PreferencesResetViewModel,
     appsViewModel: AppsViewModel,
     appsState: AppsUiState,
@@ -496,7 +493,6 @@ private fun BoardSettingsDialog(
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
-    val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
     val engineVoices by viewModel.voices.collectAsStateWithLifecycle()
     val voices = remember(engineVoices) { engineVoices.toImmutableList() }
     val isOnlineQuestionsEnabled by viewModel.isOnlineQuestionsEnabled.collectAsStateWithLifecycle()
@@ -561,6 +557,9 @@ private fun BoardSettingsDialog(
             caregiversViewModel.onShown()
             screensViewModel.onShown()
             appsViewModel.onShown()
+        } else {
+            // A failure the Screens page showed is not toasted on the grid at the next rotation.
+            screensViewModel.onShown()
         }
     }
     if (state.isSettingsOpen) {
@@ -571,12 +570,12 @@ private fun BoardSettingsDialog(
                 caregiverSession = state.caregiverSession,
                 screens = state.board?.screens ?: persistentListOf(),
                 screensState = screensState,
-                newScreenSize = state.boardSize ?: BoardSize.STANDARD,
+                newScreenSize = state.newScreenSize,
                 profiles = profilesState,
                 voices = voices,
                 onlineQuestions = OnlineQuestionsSetting(isOnlineQuestionsEnabled, isOnlineQuestionsNotSaved),
                 caregivers = caregiversState,
-                hasUnsavedChanges = hasUnsavedChanges,
+                backup = backupState,
                 // Relu seulement Réglages ouverts.
                 isAppPinned = rememberIsPinned(),
                 updateStatus = updateStatus,
@@ -592,7 +591,7 @@ private fun BoardSettingsDialog(
             appsActions = appsActions,
             onPageChosen = viewModel::onSettingsPageChosen,
             onEditBoards = viewModel::onStartEditing,
-            onBackup = { startEditingWithBackup(viewModel, backupViewModel) },
+            backupActions = backupActions,
             // La grille affichée derrière les Réglages, relue à l'appui.
             onPrint = { state.board?.let(onPrint) },
             onShare = { state.board?.let(onShare) },
@@ -658,22 +657,37 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
     }
 }
 
+/** The bar's « + »: a new screen, then shown. Never left open over the child's grid once the caregiver mode ends. */
+@Composable
+private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, BoardSize, Boolean) -> Unit, onClose: () -> Unit) {
+    LaunchedEffect(state.isCaregiverMode) { if (!state.isCaregiverMode) onClose() }
+    if (!state.isCaregiverMode) return
+    ScreenDialog(
+        target = ScreenDialogTarget.New(state.newScreenSize),
+        onSave = { name, size, withCoreVocabulary ->
+            onClose()
+            onCreate(name, size, withCoreVocabulary)
+        },
+        onDelete = onClose,
+        onClose = onClose,
+    )
+}
+
+/** The confirmations of a restore or a recovery, over the Settings, where the backup lives. */
 @Composable
 private fun BackupDialogs(
-    isEditing: Boolean,
+    isSettingsOpen: Boolean,
     state: BackupUiState,
-    onSave: () -> Unit,
-    onRestore: () -> Unit,
-    onRecover: () -> Unit,
     onChooseRecovery: (PendingRestore) -> Unit,
     onCancelRecoveryChoice: () -> Unit,
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
-    onClose: () -> Unit,
 ) {
-    if (!isEditing) return
+    if (!isSettingsOpen) return
     val pending = state.pendingRestore
-    if (pending != null) {
+    if (state.isWorking) {
+        BackupWorkingDialog()
+    } else if (pending != null) {
         RestoreConfirmDialog(
             fileName = pending.fileName,
             recovery = pending.recovery,
@@ -686,33 +700,42 @@ private fun BackupDialogs(
         )
     } else if (state.recoveryChoices.isNotEmpty()) {
         RecoveryChoiceDialog(choices = state.recoveryChoices, onChoose = onChooseRecovery, onCancel = onCancelRecoveryChoice)
-    } else if (state.isDialogOpen) {
-        BackupDialog(state = state, onSave = onSave, onRestore = onRestore, onRecover = onRecover, onClose = onClose)
     }
 }
+
+/** The bottom bar's menus: one open at a time. */
+private enum class BarMenuKind { Adult, Apps }
 
 @Composable
 fun BoardScreen(
     state: BoardUiState,
     actions: BoardActions,
     modifier: Modifier = Modifier,
-    hasUnsavedChanges: Boolean = true,
     /** Le prénom de l'utilisateur ouvert, `null` tant qu'il n'est pas lu. */
     profileName: String? = null,
+    /** Who opened the caregiver mode, `null` by the calculation (see [BoardAdultBar]). */
+    caregiverName: String? = null,
     isLeaveGated: Boolean = true,
     /** Écran partagé ou fenêtre : Android n'y masque pas la barre de navigation. */
     isInMultiWindow: Boolean = false,
     keyboardLayout: KeyboardLayout = KeyboardLayout.DEFAULT,
-    /** Les applis de l'utilisateur ouvert, dans l'ordre de leur page. */
-    apps: ImmutableList<AppLink> = persistentListOf(),
+    /** The open user's apps and their time for the day. */
+    appsState: AppsUiState = AppsUiState(),
 ) {
-    val hasAppsEntry = isAppsEntryShown(state.isEditing, isBoardLoaded = state.board != null, hasApps = apps.isNotEmpty())
-    var isAdultMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val hasApps = appsState.apps.isNotEmpty()
+    val hasAppsButton = isAppsButtonShown(state.isEditing, isBoardLoaded = state.board != null, hasApps = hasApps)
+    // One menu at a time: opening one closes the other.
+    var openMenu by rememberSaveable { mutableStateOf<BarMenuKind?>(null) }
+    val isMenuOpen = openMenu != null
+    val closeMenus = { openMenu = null }
     // Composed after the route's handlers, so it goes first: back closes the menu before leaving a folder.
-    BackHandler(enabled = isAdultMenuOpen) { isAdultMenuOpen = false }
+    BackHandler(enabled = isMenuOpen, onBack = closeMenus)
+    // The list emptied in the Settings, or editing started: no empty menu left open.
+    LaunchedEffect(hasAppsButton) { if (!hasAppsButton && openMenu == BarMenuKind.Apps) openMenu = null }
     val activity = LocalActivity.current
+    // An app launched closes its menu this way too; a failed launch leaves it open.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) isAdultMenuOpen = false
+        if (activity?.isChangingConfigurations != true) closeMenus()
     }
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Barre d'état, barre de titre d'une fenêtre libre et encoche seulement. Ni le clavier (édition, MVP-3) ni la barre de navigation,
@@ -723,7 +746,7 @@ fun BoardScreen(
         val insets = WindowInsets.statusBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         Column(modifier = Modifier.windowInsetsPadding(insets.union(navigationInsets))) {
             Box(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.fillMaxSize().then(if (isAdultMenuOpen) CoveredByAdultMenu else Modifier)) {
+                Column(modifier = Modifier.fillMaxSize().then(if (isMenuOpen) CoveredByBarMenu else Modifier)) {
                     BoardTopBar(
                         canGoBack = state.canGoBack,
                         speechStatus = state.speechStatus,
@@ -734,13 +757,12 @@ fun BoardScreen(
                         onSpeechAlertClick = actions.onSpeechAlertClick,
                         onMutedAlertClick = actions.onMutedAlertClick,
                         onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
+                        onStartEditing = actions.onStartEditing.takeIf { state.isCaregiverMode && !state.isEditing && state.board != null },
                     ) { hasQuestionButton ->
                         if (state.isEditing) {
                             EditBanner(
                                 onDone = actions.onStopEditing,
-                                onBackup = actions.onBackupClick,
                                 onEditFolder = actions.onEditFolder,
-                                hasUnsavedChanges = hasUnsavedChanges,
                                 folderName = state.board?.takeIf { it.canGoBack }?.name,
                                 hasMoveFailed = state.hasMoveFailed,
                                 modifier = Modifier.weight(1f),
@@ -757,26 +779,25 @@ fun BoardScreen(
                             )
                         }
                     }
-                    BoardContent(state, actions, keyboardLayout, apps, Modifier.weight(1f).fillMaxWidth())
+                    BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
                 }
-                if (isAdultMenuOpen) {
-                    AdultMenuScrim(Modifier.matchParentSize())
+                if (isMenuOpen) BarMenuScrim(Modifier.matchParentSize())
+                if (openMenu == BarMenuKind.Apps && hasAppsButton) {
+                    AppsMenu(
+                        state = appsState,
+                        onAppClick = actions.onAppClick,
+                        modifier = Modifier.align(Alignment.BottomStart).testTag(APPS_MENU_TEST_TAG),
+                    )
+                }
+                if (openMenu == BarMenuKind.Adult) {
                     AdultMenu(
                         isLeaveGated = isLeaveGated,
-                        onAppsClick = if (hasAppsEntry) {
-                            {
-                                isAdultMenuOpen = false
-                                actions.onAppsClick()
-                            }
-                        } else {
-                            null
-                        },
                         onSettingsClick = {
-                            isAdultMenuOpen = false
+                            closeMenus()
                             actions.onSettingsClick()
                         },
                         onLeaveClick = {
-                            isAdultMenuOpen = false
+                            closeMenus()
                             actions.onLeaveClick()
                         },
                         modifier = Modifier.align(Alignment.BottomEnd),
@@ -789,38 +810,60 @@ fun BoardScreen(
             BoardAdultBar(
                 profileName = profileName,
                 isCaregiverMode = state.isCaregiverMode,
+                caregiverName = caregiverName,
                 onProfileClick = {
-                    isAdultMenuOpen = false
+                    closeMenus()
                     actions.onProfileClick()
                 },
                 boardPath = board?.path ?: persistentListOf(),
-                isAdultMenuOpen = isAdultMenuOpen,
-                onMoreClick = { isAdultMenuOpen = !isAdultMenuOpen },
-                hasAppsEntry = hasAppsEntry,
+                isAdultMenuOpen = openMenu == BarMenuKind.Adult,
+                onMoreClick = { openMenu = if (openMenu == BarMenuKind.Adult) null else BarMenuKind.Adult },
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
                 onScreenChosen = { screenId ->
-                    isAdultMenuOpen = false
+                    closeMenus()
                     actions.onScreenChosen(screenId)
+                },
+                onAddScreen = if (state.isCaregiverMode && board != null && board.screens.size < MAX_SCREENS) {
+                    {
+                        closeMenus()
+                        actions.onAddScreen()
+                    }
+                } else {
+                    null
                 },
                 // Not while loading either: the first board would close it at once.
                 onKeyboardClick = if (state.isEditing || board == null) {
                     null
                 } else {
                     {
-                        isAdultMenuOpen = false
+                        closeMenus()
                         actions.onKeyboardClick()
                     }
                 },
                 isKeyboardOpen = state.isKeyboardOpen,
+                hasApps = hasApps,
+                onAppsClick = if (hasAppsButton) {
+                    {
+                        if (openMenu == BarMenuKind.Apps) {
+                            closeMenus()
+                        } else {
+                            actions.onAppsMenuOpened()
+                            openMenu = BarMenuKind.Apps
+                        }
+                    }
+                } else {
+                    null
+                },
+                isAppsMenuOpen = openMenu == BarMenuKind.Apps,
             )
         }
     }
 }
 
-/** Ce qui occupe la place sous la barre du haut : chargement, clavier, page des formes d'un verbe, applis, ou grille. */
+/** What fills the room under the top bar: loading, keyboard, a verb's forms page, or the grid. */
 @Composable
-private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLayout: KeyboardLayout, apps: ImmutableList<AppLink>, modifier: Modifier) {
+private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLayout: KeyboardLayout, modifier: Modifier) {
     val board = state.board
     val verbForms = state.verbForms
     val keyboard = state.keyboard
@@ -848,15 +891,6 @@ private fun BoardContent(state: BoardUiState, actions: BoardActions, keyboardLay
             onFormClick = actions.onVerbFormClick,
             modifier = modifier
                 .testTag(VERB_FORMS_TEST_TAG)
-                .semantics { paneTitle = pageTitle },
-        )
-    } else if (state.isAppsPageOpen) {
-        val pageTitle = stringResource(R.string.apps_page_title)
-        AppsPage(
-            apps = apps,
-            onAppClick = actions.onAppClick,
-            modifier = modifier
-                .testTag(APPS_PAGE_TEST_TAG)
                 .semantics { paneTitle = pageTitle },
         )
     } else {
@@ -916,7 +950,7 @@ private fun BoardScreenPreview() {
                 message = persistentListOf(SentenceToken("je", persistentListOf()), SentenceToken("veux", persistentListOf())),
                 speechStatus = SpeechStatus.LanguageMissing,
             ),
-            actions = BoardActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}),
+            actions = BoardActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}),
         )
     }
 }

@@ -39,9 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
-import com.wobblebot.papotons.apps.AppLink
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.apps.AppAvailability
 import com.wobblebot.papotons.domain.Picture
 
 private val CELL_CONTENT_PADDING = 6.dp
@@ -56,7 +54,6 @@ private val PHOTO_SHAPE = RoundedCornerShape(6.dp)
 // au-dessus du picto qui descend d'autant. En case large, pas de marque : le contour épais suffit, et la
 // marque devant le picto prenait au libellé le quart de sa largeur : « Nourriture » y rapetissait nettement.
 private val FOLDER_ICON_SIZE = 20.dp
-// Une tuile d'appli garde la place de la marque d'indisponibilité : son icône ne bouge pas quand elle paraît.
 private val CORNER_MARK_SIZE = 16.dp
 
 // Picto et libellé : parts fixes de la case.
@@ -77,10 +74,9 @@ private const val LABEL_MIN_LINES = 1
 private const val LABEL_MAX_LINES = 2
 private val LABEL_LINE_HEIGHT = 1.15.em
 
-/** Repères des tests : l'image d'un picto, la marque d'un dossier, celle d'une appli indisponible. */
+/** Test tags: a pictogram's image, a folder's mark. */
 const val PICTOGRAM_TEST_TAG = "pictogram"
 const val FOLDER_MARK_TEST_TAG = "folder_mark"
-const val APP_UNAVAILABLE_MARK_TEST_TAG = "app_unavailable_mark"
 
 /** Le dessin commun aux cases d'une grille, décidé par leur taille commune : la grille reste régulière. */
 @Immutable
@@ -95,36 +91,34 @@ internal fun cellFaceLayout(cellSize: DpSize): CellFaceLayout = CellFaceLayout(
 internal val LocalCellFaceLayout = staticCompositionLocalOf { CellFaceLayout(isWide = false, contentPadding = CELL_CONTENT_PADDING) }
 
 /**
- * Le dessin d'une case, dans la grille comme dans la page des formes : picto (ou photo) et libellé à
- * leurs parts fixes, ou libellé seul. Un dossier y ajoute sa marque. Une tuile de la page des applis
- * ([app]) montre l'icône de l'appli, et sa marque quand l'appli ne peut pas s'ouvrir.
+ * A cell's drawing, in the grid as in the forms page: pictogram (or photo) and label at their fixed
+ * shares, or label alone. A folder adds its mark.
  */
 @Composable
-internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false, app: AppLink? = null) {
+internal fun CellFace(label: String, picture: Picture?, isFolder: Boolean = false) {
     val layout = LocalCellFaceLayout.current
     val hasFolderMark = isFolder && picture != null && !layout.isWide
-    val hasCornerMark = app != null || hasFolderMark
     // fillMaxSize : sans lui, le contenu d'une case en texte seul se colle en haut à gauche.
     Box(modifier = Modifier.fillMaxSize()) {
-        if (layout.isWide && (picture != null || app != null || isFolder)) {
-            WideCellFace(label, picture, app, hasCornerMark, layout.contentPadding)
+        if (layout.isWide && (picture != null || isFolder)) {
+            WideCellFace(label, picture, layout.contentPadding)
         } else {
-            TallCellFace(label, picture, isFolder, app, hasCornerMark, layout.contentPadding)
+            TallCellFace(label, picture, isFolder, hasFolderMark, layout.contentPadding)
         }
-        val markModifier = Modifier
-            .align(Alignment.TopStart)
-            .padding(layout.contentPadding)
-            .size(CORNER_MARK_SIZE)
-        if (app != null) {
-            if (LocalAppAvailability.current(app) != AppAvailability.Available) UnavailableMark(markModifier)
-        } else if (hasFolderMark) {
-            FolderIcon(markModifier.testTag(FOLDER_MARK_TEST_TAG))
+        if (hasFolderMark) {
+            FolderIcon(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(layout.contentPadding)
+                    .size(CORNER_MARK_SIZE)
+                    .testTag(FOLDER_MARK_TEST_TAG),
+            )
         }
     }
 }
 
 @Composable
-private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, app: AppLink?, hasCornerMark: Boolean, contentPadding: Dp) {
+private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, hasCornerMark: Boolean, contentPadding: Dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -132,14 +126,14 @@ private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, ap
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (picture != null || app != null) {
+        if (picture != null) {
             // Parts fixes : la taille adaptative du libellé ne peut pas écraser le picto,
             // et la place est réservée avant même que l'image ne soit décodée.
             val imageModifier = Modifier
                 .weight(PICTOGRAM_WEIGHT)
                 .fillMaxWidth()
                 .then(if (hasCornerMark) Modifier.clearOfCornerMark() else Modifier)
-            CellImage(picture, app, imageModifier)
+            CellPicture(picture, imageModifier)
             CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(LABEL_WEIGHT).fillMaxWidth())
         } else {
             if (isFolder) FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
@@ -149,55 +143,25 @@ private fun TallCellFace(label: String, picture: Picture?, isFolder: Boolean, ap
 }
 
 /**
- * Case large : l'image carrée à gauche, à toute la hauteur, après la marque d'une tuile d'appli (ou l'icône d'un
- * dossier sans image) ; le libellé dans le reste. Dessus, l'icône ne laisserait presque rien au mot.
+ * Wide cell: the square image on the left, full height (or a folder's icon without an image); the
+ * label in the rest. Stacked above, the icon would leave almost nothing for the word.
  */
 @Composable
-private fun WideCellFace(label: String, picture: Picture?, app: AppLink?, hasCornerMark: Boolean, contentPadding: Dp) {
+private fun WideCellFace(label: String, picture: Picture?, contentPadding: Dp) {
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding)
-            .then(if (hasCornerMark) Modifier.padding(start = CORNER_MARK_SIZE) else Modifier),
+            .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (picture != null || app != null) {
-            CellImage(picture, app, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+        if (picture != null) {
+            CellPicture(picture, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
         } else {
             FolderIcon(Modifier.size(FOLDER_ICON_SIZE))
         }
         CellLabel(label, PICTOGRAM_LABEL_MAX_FONT_SIZE, Modifier.weight(1f).fillMaxHeight())
     }
-}
-
-/** Le picto ou la photo de la case, sinon l'icône de son appli. */
-@Composable
-private fun CellImage(picture: Picture?, app: AppLink?, modifier: Modifier) {
-    if (picture != null) CellPicture(picture, modifier) else if (app != null) AppIcon(app.packageName, modifier)
-}
-
-/** Comme un picto : place tenue avant le décodage, décodée à la demande. */
-@Composable
-internal fun AppIcon(packageName: String, modifier: Modifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        val image = LocalAppIcons.current(packageName)
-        val load = LocalAppIconLoader.current
-        // Relancé si l'icône sort du cache borné pendant qu'elle est à l'écran.
-        LaunchedEffect(packageName, image == null) { if (image == null) load(packageName) }
-        if (image != null) Image(bitmap = image, contentDescription = null, modifier = Modifier.aspectRatio(1f), contentScale = ContentScale.Fit)
-    }
-}
-
-/** Barrée, en couleur d'erreur (et dite par TalkBack, la couleur seule ne porte rien). */
-@Composable
-private fun UnavailableMark(modifier: Modifier) {
-    Icon(
-        painter = painterResource(R.drawable.ic_block),
-        contentDescription = null,
-        modifier = modifier.testTag(APP_UNAVAILABLE_MARK_TEST_TAG),
-        tint = MaterialTheme.colorScheme.error,
-    )
 }
 
 /** L'image d'une case ou d'un mot : picto ARASAAC ou photo de l'adulte. */

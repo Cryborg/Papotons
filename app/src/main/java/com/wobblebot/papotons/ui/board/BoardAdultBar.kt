@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.ui.board
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
@@ -63,17 +64,21 @@ private val NAME_ICON_SPACING = 6.dp
 /** At the normal font size, multiplied by the font scale; past it, the name is cut to leave room to the path. */
 internal val PROFILE_NAME_MAX_WIDTH = 120.dp
 
+/** The same, in caregiver mode, where the caregiver's name comes before the child's. */
+private val CAREGIVER_NAMES_MAX_WIDTH = 200.dp
+
 /** The name opens the people list: however full the tabs, it keeps a whole target. */
 private val PROFILE_NAME_MIN_WIDTH = 48.dp
 private val PROFILE_NAME_TEXT_MIN_WIDTH = 32.dp
 
 /**
- * The bottom bar, away from the words and buttons of the sentence. On the left, the open user's name,
- * which opens the people list (switch user, enter or leave caregiver mode), followed by the path of the
- * shown board (never clickable, [boardPath]) and preceded, outside editing and once the board is loaded,
- * by the child's Keyboard button; in the middle, the child's screens when there are at least two
- * ([ScreenTabs]); on the right, the More button, which opens the adults' menu ([AdultMenu], drawn by
- * the screen).
+ * The bottom bar, away from the words and buttons of the sentence. On the left, the open user's name
+ * (after the caregiver's in caregiver mode), which opens the people list (switch user, enter or leave
+ * caregiver mode), followed by the path of the shown board (never clickable, [boardPath]) and preceded,
+ * outside editing and once the board is loaded, by the child's Apps button (when they have apps) and
+ * Keyboard button; in the middle, the child's screens from two, or from one with the « + » of caregiver
+ * mode ([ScreenTabs]); on the right, the More button, which opens the adults' menu ([AdultMenu], drawn
+ * by the screen).
  * In caregiver mode it turns amber and the person becomes a key: the adult sees the tablet must not be
  * handed back like this.
  * The tabs' place is computed, never from the name or the path: centred on the bar while they fit,
@@ -87,21 +92,28 @@ fun BoardAdultBar(
     profileName: String?,
     isCaregiverMode: Boolean,
     onProfileClick: () -> Unit,
+    /** Who opened the caregiver mode; `null` by the calculation, or not read yet. */
+    caregiverName: String? = null,
     /** Board names, from the screen to the shown board; empty until it is read. */
     boardPath: ImmutableList<String>,
     isAdultMenuOpen: Boolean,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The menu starts with Apps: More says so to TalkBack. */
-    hasAppsEntry: Boolean = false,
-    /** Les écrans de l'utilisateur ; affichés à partir de deux. */
+    /** The user's screens; shown from two, or from one with [onAddScreen]. */
     screens: ImmutableList<Screen>,
     /** L'écran ouvert (le bas de la pile), marqué au centre. */
     selectedScreenId: Long?,
     onScreenChosen: (Long) -> Unit,
+    /** Caregiver mode only: « + » after the tabs, which creates a screen. */
+    onAddScreen: (() -> Unit)? = null,
     /** The child's keyboard button shows only when set: never in editing nor while the grid loads. */
     onKeyboardClick: (() -> Unit)? = null,
     isKeyboardOpen: Boolean = false,
+    /** The user has apps: the Apps button has its place, even while hidden in editing. */
+    hasApps: Boolean = false,
+    /** The Apps button, left of the keyboard, shows only when set. */
+    onAppsClick: (() -> Unit)? = null,
+    isAppsMenuOpen: Boolean = false,
 ) {
     val contentColor = if (isCaregiverMode) CaregiverModeContent else MaterialTheme.colorScheme.onSurfaceVariant
     Layout(
@@ -114,27 +126,30 @@ fun BoardAdultBar(
             // The amber is light whatever the theme: its tabs and keyboard take the light colours.
             MaterialTheme(colorScheme = if (isCaregiverMode) PapotonsLightColorScheme else MaterialTheme.colorScheme) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING)) {
+                    if (onAppsClick != null) AppsButton(isAppsMenuOpen, onAppsClick)
                     if (onKeyboardClick != null) KeyboardButton(isKeyboardOpen, onKeyboardClick)
                     // Buttons go before the name: unweighted children are measured in order, so a button
                     // declared after the capped name could be squeezed. The path takes what is left.
                     ProfileName(
                         profileName,
                         isCaregiverMode,
+                        caregiverName,
                         contentColor,
                         onProfileClick,
                         Modifier.widthIn(
                             min = if (profileName != null) PROFILE_NAME_MIN_WIDTH else 0.dp,
-                            max = PROFILE_NAME_MAX_WIDTH * LocalDensity.current.fontScale,
+                            max = (if (isCaregiverMode) CAREGIVER_NAMES_MAX_WIDTH else PROFILE_NAME_MAX_WIDTH) * LocalDensity.current.fontScale,
                         ),
                     )
                     if (boardPath.isNotEmpty()) BoardPath(boardPath, isAfterProfileName = profileName != null, contentColor, Modifier.weight(1f, fill = false))
                 }
-                if (screens.size > 1 && selectedScreenId != null) {
-                    ScreenTabs(screens = screens, selectedId = selectedScreenId, onChosen = onScreenChosen)
+                val hasTabs = screens.size > 1 || (onAddScreen != null && screens.isNotEmpty())
+                if (hasTabs && selectedScreenId != null) {
+                    ScreenTabs(screens = screens, selectedId = selectedScreenId, onChosen = onScreenChosen, onAdd = onAddScreen)
                 } else {
                     Box {}
                 }
-                MoreButton(isAdultMenuOpen, hasAppsEntry, contentColor, onMoreClick)
+                MoreButton(isAdultMenuOpen, contentColor, onMoreClick)
             }
         },
     ) { measurables, constraints ->
@@ -146,11 +161,15 @@ fun BoardAdultBar(
         val spacing = TARGET_SPACING.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val more = moreMeasurable.measure(loose)
-        // The keyboard counts even when absent: the tabs do not move when editing starts.
-        val leftReserve = nameStart + (CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING + PROFILE_NAME_MIN_WIDTH + TARGET_SPACING).roundToPx()
+        // The keyboard counts even when absent, and Apps as soon as the user has some: the tabs do not
+        // move when editing starts.
+        val appsReserve = if (hasApps) CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING else 0.dp
+        val leftReserve = nameStart + (appsReserve + CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING + PROFILE_NAME_MIN_WIDTH + TARGET_SPACING).roundToPx()
         val rightReserve = spacing + more.width + moreEnd
         val screensPlaceable = screensMeasurable.measure(loose.copy(maxWidth = screenTabsRoom(width, leftReserve, rightReserve)))
-        val screensX = screenTabsStart(width, screensPlaceable.width, leftReserve, rightReserve)
+        // The « + » hangs after the tabs: entering caregiver mode does not move them.
+        val addReserve = if (onAddScreen != null && screensPlaceable.width > 0) (CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING).roundToPx() else 0
+        val screensX = screenTabsStart(width, screensPlaceable.width - addReserve, leftReserve, rightReserve + addReserve)
         val nameEnd = if (screensPlaceable.width > 0) screensX - spacing else width - rightReserve
         val name = nameMeasurable.measure(loose.copy(maxWidth = (nameEnd - nameStart).coerceAtLeast(0)))
         layout(width, height) {
@@ -173,18 +192,29 @@ internal fun screenTabsStart(barWidth: Int, tabsWidth: Int, leftReserve: Int, ri
     minOf(maxOf(leftReserve, (barWidth - tabsWidth) / 2), barWidth - rightReserve - tabsWidth)
 
 /**
- * Un seul arrêt pour TalkBack, avec son contexte, son mode et son action : « Utilisateur ouvert : Léo,
- * Mode utilisateur, bouton ». Région vivante : un changement de mode ou d'utilisateur s'annonce.
+ * A single stop for TalkBack, with its context, mode and action: « Utilisateur ouvert : Léo,
+ * Mode utilisateur, bouton ». Live region: a change of mode or user is announced.
+ * In caregiver mode, the caregiver comes first: « Marie · Léo ».
  */
 @Composable
 private fun ProfileName(
     profileName: String?,
     isCaregiverMode: Boolean,
+    caregiverName: String?,
     contentColor: Color,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nameDescription = profileName?.let { stringResource(R.string.adult_bar_profile_description, it) }
+    val caregiver = caregiverName ?: stringResource(R.string.adult_bar_caregiver_unnamed)
+    val shownName = profileName?.let { if (isCaregiverMode) stringResource(R.string.adult_bar_caregiver_and_profile, caregiver, it) else it }
+    // Opened by the calculation, no caregiver to name: the mode, read next, says it already.
+    val nameDescription = profileName?.let {
+        if (isCaregiverMode && caregiverName != null) {
+            stringResource(R.string.adult_bar_caregiver_description, caregiverName, it)
+        } else {
+            stringResource(R.string.adult_bar_profile_description, it)
+        }
+    }
     val mode = stringResource(if (isCaregiverMode) R.string.caregiver_mode_on else R.string.caregiver_mode_off)
     val actionLabel = stringResource(if (isCaregiverMode) R.string.adult_bar_profile_caregiver_mode_action else R.string.adult_bar_profile_action)
     Layout(
@@ -201,7 +231,7 @@ private fun ProfileName(
                 }
             },
         content = {
-            if (profileName != null) {
+            if (shownName != null) {
                 Icon(
                     painter = painterResource(if (isCaregiverMode) R.drawable.ic_key else R.drawable.ic_person),
                     contentDescription = null,
@@ -210,7 +240,7 @@ private fun ProfileName(
                 )
                 // One line, cut: the bar keeps its thickness even with a larger font.
                 Text(
-                    text = profileName,
+                    text = shownName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = contentColor,
                     maxLines = 1,
@@ -266,32 +296,41 @@ private fun BoardPath(path: ImmutableList<String>, isAfterProfileName: Boolean, 
 internal fun singleLine(name: String): String = name.lines().joinToString(" ")
 
 @Composable
-private fun MoreButton(isMenuOpen: Boolean, hasAppsEntry: Boolean, contentColor: Color, onClick: () -> Unit) {
+private fun MoreButton(isMenuOpen: Boolean, contentColor: Color, onClick: () -> Unit) {
     val state = stringResource(if (isMenuOpen) R.string.adult_bar_more_expanded else R.string.adult_bar_more_collapsed)
     IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
-        Icon(painterResource(R.drawable.ic_more_vert), stringResource(adultMenuTitle(hasAppsEntry)), tint = contentColor)
+        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.adult_bar_more), tint = contentColor)
     }
 }
 
-/** Drawn like a screen tab: filled while the keyboard is open, outlined otherwise; the whole card is the target. */
+@Composable
+private fun AppsButton(isOpen: Boolean, onClick: () -> Unit) {
+    BarCardButton(R.drawable.ic_apps, stringResource(if (isOpen) R.string.apps_close else R.string.apps_open), isOpen, onClick)
+}
+
 @Composable
 private fun KeyboardButton(isOpen: Boolean, onClick: () -> Unit) {
+    BarCardButton(R.drawable.ic_keyboard, stringResource(if (isOpen) R.string.keyboard_close else R.string.keyboard_open), isOpen, onClick)
+}
+
+/** Drawn like a screen tab: filled while what it opens is open, outlined otherwise; the whole card is the target. */
+@Composable
+internal fun BarCardButton(@DrawableRes icon: Int, description: String, isOpen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val description = stringResource(if (isOpen) R.string.keyboard_close else R.string.keyboard_open)
     Surface(
         onClick = onClick,
         shape = BoardCardShape,
         color = if (isOpen) colors.primary else colors.surface,
         contentColor = if (isOpen) colors.onPrimary else colors.onSurface,
         border = if (isOpen) null else BorderStroke(BOARD_CARD_BORDER_WIDTH, colors.outline),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxHeight()
             .width(CHILD_BUTTON_MIN_WIDTH)
             // `Surface(onClick)` sets no role: TalkBack must say "button".
             .semantics { role = Role.Button },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_keyboard), contentDescription = description)
+            Icon(painterResource(icon), contentDescription = description)
         }
     }
 }

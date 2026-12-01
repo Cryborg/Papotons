@@ -17,11 +17,22 @@ enum class AppAvailability { Available, NotInstalled, ReturnNotAllowed, KioskLoc
 @Immutable
 data class AppTimer(val startMs: Long, val deadlineMs: Long)
 
-fun appTimer(nowMs: Long, minutes: Int): AppTimer = AppTimer(startMs = nowMs, deadlineMs = nowMs + minutes * MILLIS_PER_MINUTE)
+fun appTimer(nowMs: Long, durationMs: Long): AppTimer = AppTimer(startMs = nowMs, deadlineMs = nowMs + durationMs)
+
+/** Below, an app no longer opens today: a launch of a few seconds would only take the child out and back. */
+const val MIN_LAUNCH_MS = MILLIS_PER_MINUTE
+
+/** What is left today of a time of [minutes] a day, once [usedMs] are spent. */
+fun remainingMs(minutes: Int, usedMs: Long): Long = (minutes * MILLIS_PER_MINUTE - usedMs).coerceAtLeast(0)
+
+fun canLaunchFor(remainingMs: Long): Boolean = remainingMs >= MIN_LAUNCH_MS
+
+/** Rounded up: « il reste 1 minute » until the last second. */
+fun roundedUpMinutes(durationMs: Long): Int = (durationMs.coerceAtLeast(0) + MILLIS_PER_MINUTE - 1).div(MILLIS_PER_MINUTE).toInt()
 
 /**
- * Un mode kiosque d'un gestionnaire d'appareil empêche toute sortie ; sans l'autorisation de
- * s'afficher par-dessus, Papotons ne pourrait pas revenir seule à la fin du temps.
+ * A device manager's kiosk mode blocks any exit; without the permission to draw over other apps,
+ * Papotons could not come back on its own when the time ends.
  */
 fun appAvailability(isInstalled: Boolean, canDrawOverlays: Boolean, isKioskLocked: Boolean): AppAvailability = when {
     isKioskLocked -> AppAvailability.KioskLocked
@@ -30,20 +41,21 @@ fun appAvailability(isInstalled: Boolean, canDrawOverlays: Boolean, isKioskLocke
     else -> AppAvailability.Available
 }
 
-/** Une seule appli à la fois. */
-fun canLaunchApp(availability: AppAvailability, isSessionRunning: Boolean): Boolean =
-    !isSessionRunning && availability == AppAvailability.Available
+/** One app at a time, and enough time left today. */
+fun canLaunchApp(availability: AppAvailability, isSessionRunning: Boolean, remainingMs: Long): Boolean =
+    !isSessionRunning && availability == AppAvailability.Available && canLaunchFor(remainingMs)
 
 /**
- * L'entrée Applis du menu Plus : jamais en édition (la liste se règle dans les Réglages), ni avant la
- * première grille, ni sans appli.
+ * The bottom bar's Apps button: never while editing (the list is set in the Settings), nor before
+ * the first board, nor without apps.
  */
-fun isAppsEntryShown(isEditing: Boolean, isBoardLoaded: Boolean, hasApps: Boolean): Boolean = !isEditing && isBoardLoaded && hasApps
+fun isAppsButtonShown(isEditing: Boolean, isBoardLoaded: Boolean, hasApps: Boolean): Boolean = !isEditing && isBoardLoaded && hasApps
 
 fun AppTimer.isOver(nowMs: Long): Boolean = nowMs >= deadlineMs
 
-/** Arrondi au-dessus : « il reste 1 minute » jusqu'à la dernière seconde. */
-fun AppTimer.minutesLeft(nowMs: Long): Int = ((deadlineMs - nowMs).coerceAtLeast(0) + MILLIS_PER_MINUTE - 1).div(MILLIS_PER_MINUTE).toInt()
+fun AppTimer.minutesLeft(nowMs: Long): Int = roundedUpMinutes(deadlineMs - nowMs)
+
+fun AppTimer.leftMs(nowMs: Long): Long = (deadlineMs - nowMs).coerceAtLeast(0)
 
 /** La part de l'anneau de la bulle encore pleine, de 1 au lancement à 0 à l'échéance. */
 fun AppTimer.remainingFraction(nowMs: Long): Float {

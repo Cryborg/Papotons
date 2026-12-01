@@ -6,12 +6,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.apps.AppLaunch
 import com.wobblebot.papotons.apps.AppsViewModel
+import com.wobblebot.papotons.apps.MILLIS_PER_MINUTE
 import com.wobblebot.papotons.MainActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 private const val CAREGIVER_ID = 2L
 
@@ -108,7 +111,7 @@ class EditModeLifecycleTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var appsViewModel: AppsViewModel
             scenario.onActivity { appsViewModel = ViewModelProvider(it)[AppsViewModel::class.java] }
-            assertTrue(appsViewModel.session.start(minutes = 15, nowMs = SystemClock.elapsedRealtime()))
+            assertTrue(appsViewModel.session.start(testLaunch(), durationMs = 15 * MILLIS_PER_MINUTE, nowMs = SystemClock.elapsedRealtime()))
 
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
@@ -117,4 +120,7 @@ class EditModeLifecycleTest {
             assertFalse(appsViewModel.session.isRunning)
         }
     }
+
+    /** Today's day: another one would erase the counts of the real app on the emulator. */
+    private fun testLaunch() = AppLaunch(profileId = 1, packageName = "com.example.test", day = LocalDate.now().toEpochDay())
 }

@@ -2,6 +2,7 @@ package com.wobblebot.papotons.apps
 
 import android.content.Intent
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 private const val TAG = "AppsViewModel"
@@ -29,15 +32,24 @@ enum class AppsFailure { NotSaved }
 
 @Immutable
 data class AppsUiState(
-    /** The open user's apps, in their page order. */
+    /** The open user's apps, in their list order. */
     val apps: ImmutableList<AppLink> = persistentListOf(),
     /** A write is running: the buttons wait. */
     val isWorking: Boolean = false,
     val failure: AppsFailure? = null,
-)
+    val usage: AppUsage = AppUsage(),
+    /** The day the time left is counted for, read again when the apps menu opens. */
+    val today: Long = 0,
+) {
+    fun remainingMs(app: AppLink): Long = remainingMs(app.minutes, usage.usedMs(app.packageName, today))
+}
+
+/** What [launchApp] needs to open an app for the time it has left today. */
+@Immutable
+data class PlannedLaunch(val intent: Intent, val launch: AppLaunch, val durationMs: Long)
 
 /**
- * The open user's apps: the child's page (availability, running session, launch) and their setup by
+ * The open user's apps: the child's menu (availability, running session, launch) and their setup by
  * the adult (behind the gate).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,34 +57,58 @@ data class AppsUiState(
 class AppsViewModel @Inject constructor(
     private val repository: BoardRepository,
     private val installedApps: InstalledApps,
+    private val usageStore: AppUsageStore,
     val session: AppSession,
 ) : ViewModel() {
     private val work = SettingsWork<AppsFailure>(viewModelScope, TAG)
 
-    val uiState: StateFlow<AppsUiState> = combine(
-        repository.openProfileId.flatMapLatest { profileId -> if (profileId == null) flowOf(emptyList()) else repository.observeApps(profileId) },
-        work.isWorking,
-        work.failure,
-    ) { apps, working, lastFailure ->
-        AppsUiState(apps.toImmutableList(), working, lastFailure)
+    @VisibleForTesting
+    internal var currentDay: () -> Long = { LocalDate.now().toEpochDay() }
+
+    private val today = MutableStateFlow(currentDay())
+
+    // One user's apps and their usage together: never one user's list with another's time.
+    private val appsAndUsage = repository.openProfileId.flatMapLatest { profileId ->
+        if (profileId == null) flowOf(emptyList<AppLink>() to AppUsage()) else combine(repository.observeApps(profileId), usageStore.usage(profileId), ::Pair)
+    }
+
+    val uiState: StateFlow<AppsUiState> = combine(appsAndUsage, work.isWorking, work.failure, today) { (apps, usage), working, lastFailure, day ->
+        AppsUiState(apps.toImmutableList(), working, lastFailure, usage, day)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppsUiState())
+
+    /** The menu counts the time left for the day it opens on: past midnight, the time is back. */
+    fun onMenuOpened() {
+        today.value = currentDay()
+    }
 
     val canDrawOverlays: Boolean get() = installedApps.canDrawOverlays()
 
-    /** Papotons resumed: the time is over, whatever the way back, and what Android allows is read again. */
+    /** Papotons resumed: the session is over, whatever the way back, and what Android allows is read again. */
     fun onResume() {
         session.stop()
         viewModelScope.launch { installedApps.refresh() }
     }
 
-    /** The intent that opens [app] now; `null` if it cannot open or another one is running. */
-    fun launchIntent(app: AppLink): Intent? {
+    /**
+     * How to open [app] now, for all the time it has left today; `null` if it cannot open, has no
+     * time left or another one is running.
+     */
+    fun plannedLaunch(app: AppLink): PlannedLaunch? {
+        val profileId = repository.openProfileId.value ?: return null
+        val day = currentDay()
+        val remainingMs = remainingMs(app.minutes, uiState.value.usage.usedMs(app.packageName, day))
         val availability = installedApps.availability(app)
         // Neither the app's name nor its package in the log: they are the user's choices.
         if (availability != AppAvailability.Available) Log.i(TAG, "App unavailable: $availability")
         if (session.isRunning) Log.i(TAG, "App session already running")
-        if (!canLaunchApp(availability, session.isRunning)) return null
-        return installedApps.launchIntent(app.packageName).also { if (it == null) Log.w(TAG, "App no longer installed") }
+        if (!canLaunchFor(remainingMs)) Log.i(TAG, "No app time left today")
+        if (!canLaunchApp(availability, session.isRunning, remainingMs)) return null
+        val intent = installedApps.launchIntent(app.packageName)
+        if (intent == null) {
+            Log.w(TAG, "App no longer installed")
+            return null
+        }
+        return PlannedLaunch(intent, AppLaunch(profileId, app.packageName, day), remainingMs)
     }
 
     suspend fun launchableApps() = installedApps.launchable()

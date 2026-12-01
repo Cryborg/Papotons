@@ -29,12 +29,11 @@ import javax.inject.Inject
 
 private const val TAG = "BackupViewModel"
 
-/** Ce que la modale de sauvegarde dit après un travail. */
+/** What the backup section says after a job. */
 enum class BackupMessage { Saved, SavedWithoutSomeImages, SaveFailed, SaveTooLarge, Restored, Recovered, NothingRecovered, RestoreFailed, NotPapotons, Unreadable, TooLarge, Invalid, NoDocumentApp }
 
 @Immutable
 data class BackupUiState(
-    val isDialogOpen: Boolean = false,
     /** Un export, une lecture ou une restauration tourne : boutons grisés. */
     val isWorking: Boolean = false,
     val message: BackupMessage? = null,
@@ -47,25 +46,25 @@ data class BackupUiState(
     val recoveryChoices: ImmutableList<PendingRestore> = persistentListOf(),
     /** Une copie de base abîmée existe : le bouton de récupération se montre. */
     val hasCorruptedCopies: Boolean = false,
-    /** Vrai aussi quand on ne sait pas : la pastille se trompe du bon côté. */
+    /** Also true when unknown: the « not saved » summary errs on the safe side. */
     val hasUnsavedChanges: Boolean = true,
     /** Les utilisateurs actuels, que la restauration remplacerait : la confirmation les nomme. */
     val currentProfileNames: ImmutableList<String> = persistentListOf(),
 )
 
 /**
- * La sauvegarde et la restauration, en mode édition seulement (l'écran ferme tout à la fin de
- * l'édition). Le document est choisi par le système : l'appli n'envoie rien (invariant 1).
+ * Backup and restore, in the Settings only (the screen closes everything when they close).
+ * The document is chosen by the system: the app sends nothing (invariant 1).
  */
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     private val store: BackupStore,
     repository: BoardRepository,
 ) : ViewModel() {
-    private val dialog = MutableStateFlow(BackupUiState())
+    private val section = MutableStateFlow(BackupUiState())
 
     val uiState: StateFlow<BackupUiState> = combine(
-        dialog,
+        section,
         repository.observeUnsavedChanges(),
         repository.observeProfiles(),
     ) { state, hasUnsavedChanges, profiles ->
@@ -78,15 +77,20 @@ class BackupViewModel @Inject constructor(
     /** Quand le créateur ou le sélecteur de document a été ouvert ; `null` sans demande en cours. */
     private var documentRequestedAtMs: Long? = null
 
-    /** Le système ouvre une autre appli pour le document : ce départ ne termine pas l'édition. */
+    /** The system opens another app for the document: leaving this way does not end the caregiver mode. */
     val isAwaitingDocument: Boolean get() = documentRequestedAtMs != null
 
-    /** La lecture d'une sauvegarde en cours : une fin d'édition l'abandonne. */
+    /** A backup being read: closing the Settings abandons it. */
     private var analysis: Job? = null
 
-    /** Un message arrivé modale fermée (fin d'édition pendant un travail) reste jusqu'à la prochaine ouverture. */
-    fun onOpen() {
-        dialog.update { it.copy(isDialogOpen = true) }
+    /**
+     * Only between an opening and its closing: the effect that follows the Settings restarts closed on
+     * each rotation, and must not erase a message that arrived while the Settings were closed.
+     */
+    private var areSettingsOpen = false
+
+    fun onSettingsOpened() {
+        areSettingsOpen = true
         refreshCorruptedCopies()
     }
 
@@ -99,13 +103,8 @@ class BackupViewModel @Inject constructor(
     private fun refreshCorruptedCopies() {
         viewModelScope.launch {
             val hasCopies = store.hasCorruptedCopies()
-            dialog.update { it.copy(hasCorruptedCopies = hasCopies) }
+            section.update { it.copy(hasCorruptedCopies = hasCopies) }
         }
-    }
-
-    fun onClose() {
-        if (dialog.value.isWorking) return
-        dialog.update { it.copy(isDialogOpen = false, message = null) }
     }
 
     /**
@@ -127,18 +126,18 @@ class BackupViewModel @Inject constructor(
 
     fun onDocumentRequestFailed() {
         documentRequestedAtMs = null
-        dialog.update { it.copy(message = BackupMessage.NoDocumentApp) }
+        section.update { it.copy(message = BackupMessage.NoDocumentApp) }
     }
 
     /**
-     * Le document créé pour la sauvegarde. Faux s'il revient plus de [PHOTO_REQUEST_TIMEOUT_MS] après
-     * la demande : l'adulte est parti, l'édition doit se terminer, et le document est supprimé s'il est vide.
+     * The document created for the backup. False if it comes back more than [PHOTO_REQUEST_TIMEOUT_MS] after
+     * the request: the adult has left, the caregiver mode must end, and the document is deleted if empty.
      */
     fun onSaveDocument(document: Uri?): Boolean {
-        // Aucune demande dans ce processus : il est mort pendant le créateur de document, que l'adulte
-        // a ouvert en mode accompagnant. Écrire une sauvegarde ne détruit rien : on l'écrit.
+        // No request in this process: it died while the document creator, opened by the adult in
+        // caregiver mode, was up. Writing a backup destroys nothing: write it.
         val isInTime = takeRequestInTime() ?: true
-        // Trop tard, même annulé : l'adulte est parti, l'édition se termine.
+        // Too late, even if cancelled: the adult has left, the caregiver mode ends.
         if (!isInTime) {
             if (document != null) viewModelScope.launch { store.deleteEmptyDocument(document) }
             return false
@@ -146,7 +145,7 @@ class BackupViewModel @Inject constructor(
         if (document == null) return true
         work(success = null, failure = BackupMessage.SaveFailed, isRestoring = false) {
             val leftOut = store.export(document)
-            dialog.update { it.copy(message = if (leftOut == 0) BackupMessage.Saved else BackupMessage.SavedWithoutSomeImages) }
+            section.update { it.copy(message = if (leftOut == 0) BackupMessage.Saved else BackupMessage.SavedWithoutSomeImages) }
         }
         return true
     }
@@ -158,7 +157,7 @@ class BackupViewModel @Inject constructor(
         if (document == null) return true
         analysis = work(success = null, failure = BackupMessage.RestoreFailed, isRestoring = true) {
             val pending = store.analyze(document)
-            dialog.update { it.copy(pendingRestore = pending) }
+            section.update { it.copy(pendingRestore = pending) }
         }
         return true
     }
@@ -166,10 +165,10 @@ class BackupViewModel @Inject constructor(
     /** Relit les copies abîmées : rien, une seule à confirmer, ou plusieurs à choisir. */
     fun onRecoverRequested() {
         // Deux appuis avant que le bouton ne se grise : une seule lecture.
-        if (dialog.value.isWorking) return
+        if (section.value.isWorking) return
         analysis = work(success = null, failure = BackupMessage.RestoreFailed, isRestoring = true) {
             val found = store.analyzeCorruptedCopies()
-            dialog.update {
+            section.update {
                 when (found.size) {
                     0 -> it.copy(message = BackupMessage.NothingRecovered)
                     1 -> it.copy(pendingRestore = found.single())
@@ -180,41 +179,46 @@ class BackupViewModel @Inject constructor(
     }
 
     fun onRecoveryChosen(choice: PendingRestore) {
-        if (dialog.value.recoveryChoices.none { it === choice }) return
-        dialog.update { it.copy(pendingRestore = choice) }
+        if (section.value.recoveryChoices.none { it === choice }) return
+        section.update { it.copy(pendingRestore = choice) }
     }
 
     fun onCancelRecoveryChoice() {
-        dialog.update { it.copy(recoveryChoices = persistentListOf()) }
+        section.update { it.copy(recoveryChoices = persistentListOf()) }
     }
 
     fun onConfirmRestore() {
-        val pending = dialog.value.pendingRestore ?: return
-        dialog.update { it.copy(pendingRestore = null, recoveryChoices = persistentListOf()) }
+        val pending = section.value.pendingRestore ?: return
+        section.update { it.copy(pendingRestore = null, recoveryChoices = persistentListOf()) }
         val success = if (pending.recovery == null) BackupMessage.Restored else BackupMessage.Recovered
         work(success = success, failure = BackupMessage.RestoreFailed, isRestoring = true) { store.restore(pending) }
     }
 
     fun onCancelRestore() {
-        if (dialog.value.pendingRestore == null) return
-        dialog.update { it.copy(pendingRestore = null) }
+        if (section.value.pendingRestore == null) return
+        section.update { it.copy(pendingRestore = null) }
         viewModelScope.launch { store.discard() }
     }
 
-    /** Fin de l'édition : tout se ferme, une sauvegarde lue et pas confirmée est oubliée. */
-    fun onEditingEnded() {
-        // Une lecture encore en cours ne doit pas reposer sa confirmation à l'entrée suivante en édition.
+    /**
+     * Settings closed: a backup that was read but not confirmed is forgotten, and so is the message. A
+     * message that arrives later (work still running) stays until the next opening.
+     */
+    fun onSettingsClosed() {
+        if (!areSettingsOpen) return
+        areSettingsOpen = false
+        // A read still running must not put its confirmation back at the next opening.
         val wasAnalyzing = analysis?.isActive == true
         analysis?.cancel()
         analysis = null
-        val hadPending = dialog.value.pendingRestore != null
+        val hadPending = section.value.pendingRestore != null
         // La copie bloquante d'une lecture annulée peut durer encore : les boutons reviennent tout de suite.
-        dialog.update {
+        section.update {
             it.copy(
-                isDialogOpen = false,
                 pendingRestore = null,
                 recoveryChoices = persistentListOf(),
                 isWorking = it.isWorking && !wasAnalyzing,
+                message = null,
             )
         }
         if (hadPending || wasAnalyzing) viewModelScope.launch { store.discard() }
@@ -231,14 +235,14 @@ class BackupViewModel @Inject constructor(
 
     /** [isRestoring] : un refus dit pourquoi la sauvegarde ne se restaure pas ; à l'export, c'est un échec. */
     private fun work(success: BackupMessage?, failure: BackupMessage, isRestoring: Boolean, block: suspend () -> Unit): Job {
-        dialog.update { it.copy(isWorking = true, message = null) }
+        section.update { it.copy(isWorking = true, message = null) }
         return viewModelScope.launch {
             val message = try {
                 block()
-                success ?: dialog.value.message
+                success ?: section.value.message
             } catch (exception: CancellationException) {
-                // Seule une fin d'édition annule un travail, et elle a déjà rendu les boutons : les
-                // rendre ici, à la fin de la copie, dégriserait ceux d'une lecture lancée entre-temps.
+                // Only closing the Settings cancels a job, and it has already given the buttons back: doing
+                // it here, at the end of the copy, would ungrey those of a read started meanwhile.
                 throw exception
             } catch (exception: BackupRefusedException) {
                 Log.e(TAG, "Backup refused (${exception.reason}): ${exception.message}")
@@ -256,7 +260,7 @@ class BackupViewModel @Inject constructor(
                 Log.e(TAG, "Backup work failed: ${exception.javaClass.simpleName}")
                 failure
             }
-            dialog.update { it.copy(isWorking = false, message = message) }
+            section.update { it.copy(isWorking = false, message = message) }
         }
     }
 }

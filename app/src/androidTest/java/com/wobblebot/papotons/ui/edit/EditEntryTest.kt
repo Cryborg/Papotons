@@ -125,16 +125,13 @@ class EditEntryTest {
     }
 
     @Test
-    fun theBackupEntryOpensTheBackupInEditMode() {
+    fun theBackupActionsLiveInTheSettings() {
         openSettings()
 
-        // Action d'accessibilité plutôt qu'un appui : le clavier du contrôle se referme pendant le
-        // défilement, la page bouge sous le doigt et l'appui tomberait à côté.
-        composeRule.onNodeWithText(string(R.string.backup_open)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-
-        assertTrue(isEditing())
-        assertFalse(isSettingsOpen())
-        composeRule.onNodeWithText(string(R.string.backup_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.backup_save)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.backup_restore)).performScrollTo().assertIsDisplayed()
+        assertTrue(isSettingsOpen())
+        assertFalse(isEditing())
     }
 
     /** Invariant 5 : le crédit ARASAAC reste dans l'appli, dans Réglages > À propos. */

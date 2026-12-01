@@ -7,8 +7,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * An app of a user's list, which the child opens from the bottom bar for [minutes]. [position]: its rank
- * in the list, hence its place on the apps page. A deleted user takes their apps along (CASCADE), so no
+ * An app of a user's list, which the child opens from the bottom bar for [minutes] a day. [position]: its
+ * rank in the list, shown in the Apps menu and the Settings. A deleted user takes their apps along (CASCADE), so no
  * write may REPLACE a row of `profiles`.
  */
 @Entity(

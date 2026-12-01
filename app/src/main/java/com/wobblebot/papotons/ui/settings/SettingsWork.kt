@@ -31,7 +31,10 @@ class SettingsWork<F : Any>(private val scope: CoroutineScope, private val tag: 
 
     /** [failureOf] nomme l'échec à afficher selon l'exception ; il ne change pas ce qui est attrapé. */
     fun run(failureOf: (Exception) -> F, targetId: Long?, action: suspend () -> Unit) {
-        if (working.value) return
+        if (working.value) {
+            Log.i(tag, "Settings action ignored: another one is running")
+            return
+        }
         working.value = true
         lastFailure.value = null
         scope.launch {

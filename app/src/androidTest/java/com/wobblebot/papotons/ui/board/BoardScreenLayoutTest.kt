@@ -32,6 +32,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import com.wobblebot.papotons.apps.AppLink
+import com.wobblebot.papotons.apps.AppsUiState
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.filterToOne
@@ -82,6 +84,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.data.board.MAX_SCREENS
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import org.junit.Rule
@@ -158,7 +162,7 @@ class BoardScreenLayoutTest {
         message = persistentListOf(),
         speechStatus = SpeechStatus.Ready,
     )
-    private val noActions = BoardActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+    private val noActions = BoardActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {})
 
     private fun cellBounds(label: String) = composeRule.onNodeWithText(label).getBoundsInRoot()
 
@@ -459,7 +463,9 @@ class BoardScreenLayoutTest {
         composeRule.setContent {
             PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onProfileClick = { profileClicks++ }), profileName = "Léo") }
         }
-        fun layout() = listOf(cellBounds("je"), cellBounds("Manger"), composeRule.onNode(isScreenTabRow).getBoundsInRoot())
+        // The tabs, not their row: the « + » of caregiver mode lengthens the row after them.
+        fun tabBounds(name: String) = composeRule.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).getBoundsInRoot()
+        fun layout() = listOf(cellBounds("je"), cellBounds("Manger"), tabBounds("Accueil"), tabBounds("Maison"))
         val original = layout()
         val name = composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, "Léo"))
         name.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.caregiver_mode_off)))
@@ -683,7 +689,7 @@ class BoardScreenLayoutTest {
     }
 
     /**
-     * En édition dans un dossier au nom long : entre la dernière icône de gauche et la sauvegarde, la
+     * En édition dans un dossier au nom long : entre la dernière icône de gauche et « Terminer », la
      * place d'une cible pour le titre. Pas sa largeur : celle d'un `IconButton` écrasé reste de 40 dp.
      */
     private fun assertFolderTitleKeepsATarget(width: Dp, fontScale: Float, isMuted: Boolean) {
@@ -707,14 +713,13 @@ class BoardScreenLayoutTest {
             else -> R.string.board_back
         }
         val left = composeRule.onNodeWithContentDescription(context.getString(leftmost)).getBoundsInRoot()
-        val backup = composeRule.onNodeWithContentDescription(context.getString(R.string.backup_open)).getBoundsInRoot()
         val done = composeRule.onNode(
             hasText(context.getString(R.string.edit_done)) or hasContentDescription(context.getString(R.string.edit_done)),
         ).getBoundsInRoot()
         composeRule.onNodeWithContentDescription(context.getString(R.string.edit_folder_description, folderName)).assertIsDisplayed()
         assertTrue(
-            "title room is ${backup.left - left.right} at $width",
-            backup.left - left.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
+            "title room is ${done.left - left.right} at $width",
+            done.left - left.right >= CHILD_BUTTON_MIN_WIDTH + TARGET_SPACING * 2,
         )
         assertTrue("done ends at ${done.right} at $width", done.right <= width)
     }
@@ -756,13 +761,26 @@ class BoardScreenLayoutTest {
         assertTopBarAt(BOTH_NAVIGATION_BUTTONS_MIN_BAR_WIDTH, hasHomeButton = true, hasQuestionButton = true)
     }
 
+    @Test
+    fun aCaregiverPhoneAtTheShortcutThresholdKeepsModifyAndATouchableSentence() {
+        assertTopBarAt(EDIT_SHORTCUT_MIN_BAR_WIDTH, hasHomeButton = false, hasQuestionButton = false, isCaregiverMode = true)
+        editShortcut().assertIsDisplayed()
+    }
+
+    @Test
+    fun aCaregiverPhoneJustBelowTheShortcutThresholdLeavesModifyToTheSettings() {
+        assertTopBarAt(EDIT_SHORTCUT_MIN_BAR_WIDTH - 1.dp, hasHomeButton = false, hasQuestionButton = false, isCaregiverMode = true)
+        editShortcut().assertDoesNotExist()
+    }
+
     /** Folder, speech down, long sentence: the worst case at [width]. */
-    private fun assertTopBarAt(width: Dp, hasHomeButton: Boolean, hasQuestionButton: Boolean) {
+    private fun assertTopBarAt(width: Dp, hasHomeButton: Boolean, hasQuestionButton: Boolean, isCaregiverMode: Boolean = false) {
         val words = (0 until LONG_SENTENCE_WORD_COUNT).map { SentenceToken("mot$it", persistentListOf()) }
         val state = homeState.copy(
             board = checkNotNull(homeState.board).copy(canGoBack = true),
             message = words.toImmutableList(),
             speechStatus = SpeechStatus.Unavailable,
+            caregiverSession = if (isCaregiverMode) CaregiverSession(caregiverId = null) else null,
         )
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(width, PORTRAIT_PHONE_HEIGHT))) {
@@ -1266,5 +1284,73 @@ class BoardScreenLayoutTest {
         composeRule.onNodeWithText(context.getString(R.string.settings_open)).assertIsDisplayed()
         // Opened now, the first board would close it at once.
         composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).assertDoesNotExist()
+    }
+
+    private fun editShortcut() = composeRule.onNode(
+        hasText(context.getString(R.string.edit_shortcut)) or hasContentDescription(context.getString(R.string.edit_open)),
+    )
+
+    @Test
+    fun modifyShowsInCaregiverModeOnlyAndStartsEditing() {
+        var started = 0
+        var state by mutableStateOf(homeState)
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onStartEditing = { started++ })) } }
+
+        editShortcut().assertDoesNotExist()
+        state = homeState.copy(caregiverSession = CaregiverSession(caregiverId = null))
+        editShortcut().performClick()
+        assertEquals(1, started)
+
+        state = state.copy(isEditing = true)
+        editShortcut().assertDoesNotExist()
+    }
+
+    /** One menu at a time: More closes the apps list it would cover. */
+    @Test
+    fun theAppsButtonOpensItsListAndMoreClosesIt() {
+        val apps = AppsUiState(apps = persistentListOf(AppLink("com.example.drawing", minutes = 15)))
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = homeState, actions = noActions, appsState = apps) } }
+        val appsList = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, context.getString(R.string.apps_menu_title)))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.apps_open)).performClick()
+        appsList.assertExists()
+
+        moreButton().performClick()
+        appsList.assertDoesNotExist()
+        composeRule.onNode(isAdultMenu).assertExists()
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.apps_open)).performClick()
+        composeRule.onNode(isAdultMenu and !SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, context.getString(R.string.apps_menu_title))).assertDoesNotExist()
+        appsList.assertExists()
+    }
+
+    private fun stateWithScreens(count: Int, isCaregiverMode: Boolean): BoardUiState {
+        val screens = (1..count).map { Screen(it.toLong(), "Écran $it", BoardSize.STANDARD) }.toImmutableList()
+        return homeState.copy(
+            board = checkNotNull(homeState.board).copy(screens = screens),
+            caregiverSession = if (isCaregiverMode) CaregiverSession(caregiverId = null) else null,
+        )
+    }
+
+    private fun plusButton() = composeRule.onNodeWithContentDescription(context.getString(R.string.screen_add))
+
+    @Test
+    fun thePlusOffersOneMoreScreenUpToTheCap() {
+        var added = 0
+        var state by mutableStateOf(stateWithScreens(MAX_SCREENS - 1, isCaregiverMode = true))
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = noActions.copy(onAddScreen = { added++ })) } }
+
+        plusButton().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, added)
+
+        state = stateWithScreens(MAX_SCREENS, isCaregiverMode = true)
+        plusButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun theChildNeverSeesThePlus() {
+        composeRule.setContent { PapotonsTheme { BoardScreen(state = stateWithScreens(2, isCaregiverMode = false), actions = noActions) } }
+
+        plusButton().assertDoesNotExist()
     }
 }

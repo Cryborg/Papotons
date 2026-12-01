@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.compose.runtime.Immutable
+import com.wobblebot.papotons.caregiver.Caregiver
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.Screen
@@ -38,7 +39,10 @@ data class DisplayedBoard(
  * calcul l'a ouverte (aucun accompagnant). Il peut avoir été supprimé depuis : la séance continue.
  */
 @Immutable
-data class CaregiverSession(val caregiverId: Long?)
+data class CaregiverSession(val caregiverId: Long?) {
+    /** `null` for the calculation, or for a caregiver deleted since or not read yet. */
+    fun caregiverName(caregivers: List<Caregiver>?): String? = caregiverId?.let { id -> caregivers?.firstOrNull { it.id == id }?.name }
+}
 
 @Immutable
 data class BoardUiState(
@@ -69,8 +73,6 @@ data class BoardUiState(
     val verbForms: VerbFormsPage? = null,
     /** The child's keyboard and the word being typed; `null`: closed. */
     val keyboard: KeyboardInput? = null,
-    /** La page des applis, à la place de la grille. */
-    val isAppsPageOpen: Boolean = false,
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
 
@@ -79,8 +81,11 @@ data class BoardUiState(
     val isKeyboardOpen: Boolean get() = keyboard != null
 
     /** "Back" exists: a board opened from a folder, or a page in place of the grid (even over the home board). */
-    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen || isAppsPageOpen
+    val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen
 
     /** La taille des cases de l'écran ouvert, lue sur son accueil d'origine ; `null` pour un écran hors des tailles. */
     val boardSize: BoardSize? get() = BoardSize.withHome(board?.rootCoreBoardId)
+
+    /** A new screen takes the open board's size, the standard one before it is read. */
+    val newScreenSize: BoardSize get() = boardSize ?: BoardSize.STANDARD
 }

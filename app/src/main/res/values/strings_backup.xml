@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sauvegarde et restauration des grilles (mode édition) -->
-    <string name="backup_open">Sauvegarde</string>
-    <string name="backup_unsaved_badge">changements non sauvegardés</string>
+    <!-- Sauvegarde et restauration des grilles (section de l'accueil des Réglages) -->
     <string name="backup_title">Sauvegarde des grilles</string>
-    <string name="backup_unsaved">Des changements ne sont pas encore sauvegardés.</string>
-    <string name="backup_up_to_date">Les grilles sont sauvegardées.</string>
     <string name="backup_explanation">Une sauvegarde contient les grilles de tous les utilisateurs. C\'est un fichier que vous rangez où vous voulez : Drive, carte mémoire, envoi par mail. Elle permet de retrouver les grilles après une perte, ou de les passer sur une autre tablette. Papotons n\'envoie rien de lui-même.</string>
     <string name="backup_save">Enregistrer une sauvegarde</string>
     <string name="backup_restore">Restaurer une sauvegarde</string>
+    <string name="backup_restore_description">Remplace les grilles de cet appareil, après confirmation</string>
     <string name="backup_recover">Récupérer les grilles abîmées</string>
-    <string name="backup_close">Fermer</string>
     <string name="backup_working">Un instant…</string>
     <string name="backup_file_name">papotons-%1$s.obz</string>
 
@@ -46,7 +42,7 @@
     <string name="restore_confirm">Restaurer</string>
     <string name="restore_cancel">Annuler</string>
 
-    <string name="lost_boards_dialog_restore">Ouvrir la Sauvegarde</string>
+    <string name="lost_boards_dialog_restore">Ouvrir les Réglages</string>
 
     <!-- Récupération des grilles d'une copie de base abîmée -->
     <string name="recovery_choice_title">Quelle copie récupérer ?</string>

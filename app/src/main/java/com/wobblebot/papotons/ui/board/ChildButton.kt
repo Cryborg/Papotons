@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 
 /** Entre deux cibles voisines : un appui qui tremble ne doit pas toucher la voisine. */
 internal val TARGET_SPACING = 8.dp
@@ -57,7 +58,6 @@ internal fun childBarMetrics(): ChildBarMetrics =
     if (isCompactHeight(LocalWindowInfo.current.containerDpSize.height)) COMPACT_CHILD_BAR else REGULAR_CHILD_BAR
 
 private val CHILD_BUTTON_HORIZONTAL_PADDING = 8.dp
-private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /**
  * Un bouton de la barre de l'enfant : une carte au contour visible, et toute la carte est la cible,
@@ -78,7 +78,7 @@ internal fun ChildButton(
         shape = BoardCardShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         // Désactivé, le contour pâlit avec l'icône : l'état se voit d'un coup d'œil.
-        border = BorderStroke(BOARD_CARD_BORDER_WIDTH, if (enabled) outline else outline.copy(alpha = DISABLED_CONTENT_ALPHA)),
+        border = BorderStroke(BOARD_CARD_BORDER_WIDTH, if (enabled) outline else outline.copy(alpha = DISABLED_ALPHA)),
         // Le retrait est hors de la carte : la marge n'est pas touchable. `Surface(onClick)` ne pose
         // aucun rôle, contrairement à `IconButton` : TalkBack doit dire « bouton ».
         modifier = modifier
@@ -106,6 +106,6 @@ internal fun ChildIconButton(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     ChildButton(onClick = onClick, enabled = enabled) {
-        Icon(painter, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = DISABLED_CONTENT_ALPHA))
+        Icon(painter, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = DISABLED_ALPHA))
     }
 }

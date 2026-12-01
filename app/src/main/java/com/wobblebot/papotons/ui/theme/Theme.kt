@@ -104,6 +104,9 @@ fun wordCategoryBackground(category: WordCategory): Color = when (category) {
     WordCategory.LITTLE_WORD -> LittleWordBackground
 }
 
+/** Opacity of a control that does not answer (Material 3's disabled content). */
+const val DISABLED_ALPHA = 0.38f
+
 /** The app's theme is dark: read by the windows of full-screen dialogs for their system bar icons. */
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 

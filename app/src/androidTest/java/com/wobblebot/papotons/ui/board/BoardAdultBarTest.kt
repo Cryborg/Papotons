@@ -45,6 +45,7 @@ private const val LARGE_FONT_SCALE = 2f
 private const val TOLERANCE_DP = 2f
 private const val SHORT_NAME = "Léo"
 private const val TINY_NAME = "Al"
+private const val CAREGIVER_NAME = "Marie"
 private const val LONG_NAME = "Marie-Charlotte-Eugénie de la Fontaine"
 private const val FIRST_SCREEN_NAME = "Accueil"
 private val SCREENS = persistentListOf(Screen(1, FIRST_SCREEN_NAME, BoardSize.STANDARD), Screen(2, "Maison", BoardSize.STANDARD))
@@ -61,6 +62,8 @@ class BoardAdultBarTest {
     /** Read by the bar: a test can change the path after [setBar]. */
     private val shownPath = mutableStateOf<ImmutableList<String>>(persistentListOf())
     private val isMenuOpen = mutableStateOf(false)
+    private val shownCaregiverName = mutableStateOf<String?>(null)
+    private val shownOnAddScreen = mutableStateOf<(() -> Unit)?>(null)
 
     private fun setBar(
         profileName: String,
@@ -69,8 +72,13 @@ class BoardAdultBarTest {
         fontScale: Float = 1f,
         isCaregiverMode: Boolean = false,
         screens: ImmutableList<Screen> = SCREENS,
+        caregiverName: String? = null,
+        onAddScreen: (() -> Unit)? = null,
+        onAppsClick: (() -> Unit)? = null,
     ) {
         shownPath.value = path
+        shownCaregiverName.value = caregiverName
+        shownOnAddScreen.value = onAddScreen
         composeRule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(width, BAR_TEST_HEIGHT)) then DeviceConfigurationOverride.FontScale(fontScale),
@@ -80,13 +88,17 @@ class BoardAdultBarTest {
                         profileName = profileName,
                         isCaregiverMode = isCaregiverMode,
                         onProfileClick = {},
+                        caregiverName = shownCaregiverName.value,
                         boardPath = shownPath.value,
                         isAdultMenuOpen = isMenuOpen.value,
                         onMoreClick = { isMenuOpen.value = !isMenuOpen.value },
                         screens = screens,
                         selectedScreenId = screens.first().id,
                         onScreenChosen = {},
+                        onAddScreen = shownOnAddScreen.value,
                         onKeyboardClick = {},
+                        hasApps = onAppsClick != null,
+                        onAppsClick = onAppsClick,
                     )
                 }
             }
@@ -210,5 +222,75 @@ class BoardAdultBarTest {
         more.performClick()
 
         more.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.adult_bar_more_expanded)))
+    }
+
+    /** The bar draws the caregiver's name and TalkBack reads it before the child's. */
+    @Test
+    fun inCaregiverModeTheCaregiverIsShownAndRead() {
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH, isCaregiverMode = true, caregiverName = TINY_NAME)
+        val withShortCaregiver = composeRule.onNodeWithContentDescription(
+            context.getString(R.string.adult_bar_caregiver_description, TINY_NAME, SHORT_NAME),
+        ).getBoundsInRoot().width
+
+        shownCaregiverName.value = CAREGIVER_NAME
+        composeRule.waitForIdle()
+
+        val withLongerCaregiver = composeRule.onNodeWithContentDescription(
+            context.getString(R.string.adult_bar_caregiver_description, CAREGIVER_NAME, SHORT_NAME),
+        ).getBoundsInRoot().width
+        assertTrue("$withShortCaregiver then $withLongerCaregiver", withLongerCaregiver > withShortCaregiver)
+    }
+
+    /** Opened by the calculation: no one to name, TalkBack reads the child as outside caregiver mode. */
+    @Test
+    fun withoutACaregiverToNameTheChildIsReadAlone() {
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH, isCaregiverMode = true)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.adult_bar_profile_description, SHORT_NAME)).assertExists()
+    }
+
+    @Test
+    fun thePlusComesAfterTheTabsAndAddsAScreen() {
+        var added = 0
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH, isCaregiverMode = true, onAddScreen = { added++ })
+
+        val plus = composeRule.onNodeWithContentDescription(context.getString(R.string.screen_add))
+        assertTrue(plus.getBoundsInRoot().left > composeRule.onNodeWithText(SCREENS.last().name).getBoundsInRoot().right)
+        plus.performClick()
+        assertEquals(1, added)
+    }
+
+    /** Invariant 3 for the tabs: the « + » hangs after them, it never pushes them aside. */
+    @Test
+    fun thePlusDoesNotMoveTheTabs() {
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH, isCaregiverMode = true, screens = SHORT_SCREENS)
+        fun firstTab() = composeRule.onNodeWithText(SHORT_SCREENS.first().name).getBoundsInRoot()
+        val withoutPlus = firstTab()
+
+        shownOnAddScreen.value = {}
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.screen_add)).assertExists()
+        assertEquals(withoutPlus.left, firstTab().left)
+    }
+
+    /** One screen shows no tab, except in caregiver mode, where the « + » needs the row. */
+    @Test
+    fun withOneScreenThePlusStillShows() {
+        setBar(SHORT_NAME, persistentListOf(), TABLET_WIDTH, isCaregiverMode = true, screens = persistentListOf(SCREENS.first()), onAddScreen = {})
+
+        composeRule.onNodeWithText(FIRST_SCREEN_NAME).assertExists()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.screen_add)).assertExists()
+    }
+
+    @Test
+    fun theAppsButtonSitsLeftOfTheKeyboard() {
+        var opened = 0
+        setBar(SHORT_NAME, persistentListOf(), PHONE_WIDTH, onAppsClick = { opened++ })
+
+        val apps = composeRule.onNodeWithContentDescription(context.getString(R.string.apps_open))
+        val keyboard = composeRule.onNodeWithContentDescription(context.getString(R.string.keyboard_open)).getBoundsInRoot()
+        assertTrue(apps.getBoundsInRoot().right <= keyboard.left)
+        apps.performClick()
+        assertEquals(1, opened)
     }
 }

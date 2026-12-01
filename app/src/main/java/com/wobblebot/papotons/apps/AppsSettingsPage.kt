@@ -42,8 +42,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.ui.DialogSystemBars
-import com.wobblebot.papotons.ui.board.AppIcon
-import com.wobblebot.papotons.ui.board.LocalAppAvailability
 import com.wobblebot.papotons.ui.settings.AddButton
 import com.wobblebot.papotons.ui.settings.FailureText
 import com.wobblebot.papotons.ui.settings.PAGE_PADDING

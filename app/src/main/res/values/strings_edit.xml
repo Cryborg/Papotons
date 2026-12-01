@@ -2,6 +2,8 @@
 <resources>
     <!-- Entrée dans le mode édition, depuis les Réglages. -->
     <string name="edit_open">Modifier les grilles</string>
+    <!-- Raccourci de la barre du haut en mode accompagnant, là où « Terminer » apparaît en édition. -->
+    <string name="edit_shortcut">Modifier</string>
     <!-- Contrôle parental : une addition, réponse au clavier numérique. -->
     <string name="parental_gate_title">Réservé aux adultes</string>
     <string name="parental_gate_question">Combien font %1$d + %2$d ?</string>

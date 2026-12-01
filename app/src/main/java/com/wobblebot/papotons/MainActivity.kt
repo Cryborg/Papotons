@@ -27,6 +27,10 @@ import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wobblebot.papotons.apps.InstalledApps
+import com.wobblebot.papotons.apps.LocalAppAvailability
+import com.wobblebot.papotons.apps.LocalAppIconLoader
+import com.wobblebot.papotons.apps.LocalAppIcons
+import com.wobblebot.papotons.apps.LocalAppLabels
 import com.wobblebot.papotons.data.pictogram.PictogramImages
 import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.ui.board.BoardRoute
@@ -34,10 +38,6 @@ import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.data.photo.CellPhotos
 import com.wobblebot.papotons.print.BoardPrinter
 import com.wobblebot.papotons.ui.board.DisplayedBoard
-import com.wobblebot.papotons.ui.board.LocalAppAvailability
-import com.wobblebot.papotons.ui.board.LocalAppIconLoader
-import com.wobblebot.papotons.ui.board.LocalAppIcons
-import com.wobblebot.papotons.ui.board.LocalAppLabels
 import com.wobblebot.papotons.ui.board.LocalPhotoImages
 import com.wobblebot.papotons.ui.board.LocalPhotoLoader
 import com.wobblebot.papotons.ui.board.LocalPictogramImages

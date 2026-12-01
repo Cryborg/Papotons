@@ -2,16 +2,15 @@ package com.wobblebot.papotons.apps
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppTimeTest {
     private val start = 1_000_000L
-    private val timer = appTimer(start, minutes = 4)
+    private val timer = appTimer(start, durationMs = 4 * MILLIS_PER_MINUTE)
 
     @Test
-    fun `the deadline is the chosen minutes after the start`() {
+    fun `the deadline is the given time after the start`() {
         assertEquals(start + 4 * MILLIS_PER_MINUTE, timer.deadlineMs)
     }
 
@@ -60,51 +59,59 @@ class AppTimeTest {
     }
 
     @Test
-    fun `an available app launches when no session runs`() {
-        assertTrue(canLaunchApp(AppAvailability.Available, isSessionRunning = false))
+    fun `an available app launches when no session runs and time is left`() {
+        assertTrue(canLaunchApp(AppAvailability.Available, isSessionRunning = false, remainingMs = MILLIS_PER_MINUTE))
     }
 
     @Test
     fun `an app never launches while a session runs`() {
-        assertFalse(canLaunchApp(AppAvailability.Available, isSessionRunning = true))
+        assertFalse(canLaunchApp(AppAvailability.Available, isSessionRunning = true, remainingMs = MILLIS_PER_MINUTE))
     }
 
     @Test
     fun `an unavailable app never launches, whatever the reason`() {
         AppAvailability.entries.filter { it != AppAvailability.Available }.forEach { reason ->
-            assertFalse(reason.name, canLaunchApp(reason, isSessionRunning = false))
+            assertFalse(reason.name, canLaunchApp(reason, isSessionRunning = false, remainingMs = MILLIS_PER_MINUTE))
         }
     }
 
     @Test
-    fun `the apps entry shows outside edit mode, once a board is loaded, with at least one app`() {
-        assertTrue(isAppsEntryShown(isEditing = false, isBoardLoaded = true, hasApps = true))
+    fun `an app no longer launches with less than a minute left today`() {
+        assertFalse(canLaunchApp(AppAvailability.Available, isSessionRunning = false, remainingMs = MILLIS_PER_MINUTE - 1))
     }
 
     @Test
-    fun `the apps entry is hidden in edit mode`() {
-        assertFalse(isAppsEntryShown(isEditing = true, isBoardLoaded = true, hasApps = true))
+    fun `the time left is the daily time minus what was used, never below nothing`() {
+        assertEquals(11 * MILLIS_PER_MINUTE, remainingMs(minutes = 15, usedMs = 4 * MILLIS_PER_MINUTE))
+        assertEquals(0L, remainingMs(minutes = 15, usedMs = 20 * MILLIS_PER_MINUTE))
     }
 
     @Test
-    fun `the apps entry is hidden before the first board`() {
-        assertFalse(isAppsEntryShown(isEditing = false, isBoardLoaded = false, hasApps = true))
+    fun `the time left shows rounded up`() {
+        assertEquals(1, roundedUpMinutes(1))
+        assertEquals(1, roundedUpMinutes(MILLIS_PER_MINUTE))
+        assertEquals(2, roundedUpMinutes(MILLIS_PER_MINUTE + 1))
+        assertEquals(0, roundedUpMinutes(0))
     }
 
     @Test
-    fun `the apps entry is hidden without any app`() {
-        assertFalse(isAppsEntryShown(isEditing = false, isBoardLoaded = true, hasApps = false))
+    fun `the apps button shows outside edit mode, once a board is loaded, with at least one app`() {
+        assertTrue(isAppsButtonShown(isEditing = false, isBoardLoaded = true, hasApps = true))
     }
 
     @Test
-    fun `a second start while a session runs is refused and keeps the first deadline`() {
-        val session = AppSession()
-        assertTrue(session.start(minutes = 5, nowMs = start))
-        assertFalse(session.start(minutes = 60, nowMs = start + 1))
-        assertEquals(start + 5 * MILLIS_PER_MINUTE, session.timer.value?.deadlineMs)
-        session.stop()
-        assertNull(session.timer.value)
-        assertTrue(session.start(minutes = 60, nowMs = start))
+    fun `the apps button is hidden in edit mode`() {
+        assertFalse(isAppsButtonShown(isEditing = true, isBoardLoaded = true, hasApps = true))
+    }
+
+    @Test
+    fun `the apps button is hidden before the first board`() {
+        assertFalse(isAppsButtonShown(isEditing = false, isBoardLoaded = false, hasApps = true))
+    }
+
+    @Test
+    fun `the apps button is hidden without any app`() {
+        assertFalse(isAppsButtonShown(isEditing = false, isBoardLoaded = true, hasApps = false))
     }
 
     @Test

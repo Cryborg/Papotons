@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.ui.board.TARGET_SPACING
+import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 
 internal val PAGE_PADDING = 16.dp
 internal val SECTION_SPACING = 20.dp
@@ -115,6 +117,7 @@ fun appBadgeColors() = BadgeColors(MaterialTheme.colorScheme.surfaceVariant, Mat
 /**
  * Une ligne qui mène ailleurs : pastille d'icône, titre, résumé court, chevron. Toute la ligne
  * est la cible, lue d'un bloc par TalkBack (titre puis résumé) ; pastille et chevron sont décoratifs.
+ * When disabled, the whole row fades.
  */
 @Composable
 fun SettingsRow(
@@ -124,13 +127,15 @@ fun SettingsRow(
     summary: String?,
     onClick: () -> Unit,
     summaryMaxLines: Int = Int.MAX_VALUE,
+    enabled: Boolean = true,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ROW_MIN_HEIGHT)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .padding(horizontal = ROW_HORIZONTAL_PADDING, vertical = ROW_VERTICAL_PADDING),
     ) {
         IconBadge(icon, badgeColors)

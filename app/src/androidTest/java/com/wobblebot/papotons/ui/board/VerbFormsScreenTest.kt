@@ -224,7 +224,7 @@ class VerbFormsScreenTest {
         onCellLongClick: (Cell) -> Unit = {},
         onVerbFormClick: (String) -> Unit = {},
     ) = BoardActions(
-        onCellClick, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+        onCellClick, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {},
         onCellLongClick = onCellLongClick,
         onVerbFormClick = onVerbFormClick,
     )

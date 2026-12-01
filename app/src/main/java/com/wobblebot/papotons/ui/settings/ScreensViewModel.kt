@@ -21,6 +21,9 @@ private const val TAG = "ScreensViewModel"
 /** Une action sur les écrans qui n'a rien changé. */
 enum class ScreenFailure { NotCreated, NotRenamed, NotDeleted, NotMoved, StillLinked, TooMany }
 
+/** What [ScreensViewModel.onCreate] fails with. */
+val CREATION_FAILURES = setOf(ScreenFailure.NotCreated, ScreenFailure.TooMany)
+
 /** Les écrans eux-mêmes viennent de la grille affichée ([com.wobblebot.papotons.ui.board.DisplayedBoard.screens]). */
 @Immutable
 data class ScreensUiState(
@@ -45,8 +48,9 @@ class ScreensViewModel @Inject constructor(
         work.clearFailure()
     }
 
-    fun onCreate(name: String, size: BoardSize, withCoreVocabulary: Boolean) = work.run(::creationFailure, targetId = null) {
-        repository.createScreen(name, size, withCoreVocabulary)
+    /** [onCreated] receives the new screen's id once it is written. */
+    fun onCreate(name: String, size: BoardSize, withCoreVocabulary: Boolean, onCreated: (Long) -> Unit = {}) = work.run(::creationFailure, targetId = null) {
+        onCreated(repository.createScreen(name, size, withCoreVocabulary))
     }
 
     fun onRename(screenId: Long, name: String) = work.run(ScreenFailure.NotRenamed, screenId) { repository.renameScreen(screenId, name) }

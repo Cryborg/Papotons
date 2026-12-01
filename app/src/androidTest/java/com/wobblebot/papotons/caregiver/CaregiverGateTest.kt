@@ -148,7 +148,7 @@ class CaregiverGateTest {
     }
 
     @Test
-    fun aCaregiverTouchedInThePeopleListIsAskedTheirCodeAndOpensTheModeOnly() {
+    fun aCaregiverTouchedInThePeopleListIsAskedTheirCodeOpensTheModeOnlyAndIsNamedInTheBar() {
         openPeopleList()
         composeRule.onNodeWithText("Marie").performClick()
 
@@ -157,6 +157,8 @@ class CaregiverGateTest {
 
         composeRule.waitUntil(STORE_TIMEOUT_MS) { board.isCaregiverModeNow }
         assertFalse(isSettingsOpen())
+        val namedInTheBar = string(R.string.adult_bar_caregiver_description).substringBefore("%") + "Marie"
+        composeRule.onNodeWithContentDescription(namedInTheBar, substring = true).assertExists()
     }
 
     /** In user mode the people list is the only way to another child: it must go through the gate. */

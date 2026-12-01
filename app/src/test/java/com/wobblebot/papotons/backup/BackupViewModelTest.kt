@@ -164,7 +164,7 @@ class BackupViewModelTest {
     @Test
     fun `a backup saved in time is written and said`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         assertEquals("papotons-%1\$s.obz".format(java.time.LocalDate.now()), viewModel.onSaveRequested("papotons-%1\$s.obz"))
         assertTrue(viewModel.isAwaitingDocument)
@@ -177,7 +177,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `a document coming back too late is offered for deletion if empty and ends the edit`() = runTest(dispatcher) {
+    fun `a document coming back too late is offered for deletion if empty and ends the caregiver mode`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.onSaveRequested("%1\$s")
         nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
@@ -316,7 +316,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `a restore coming back too late ends the edit without reading`() = runTest(dispatcher) {
+    fun `a restore coming back too late ends the caregiver mode without reading`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.onRestoreRequested()
         nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
@@ -327,37 +327,47 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `the end of the edit closes everything and forgets a pending restore`() = runTest(dispatcher) {
+    fun `closing the settings forgets a pending restore`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRestoreRequested()
         viewModel.onRestoreDocument(document)
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
 
-        assertFalse(viewModel.uiState.value.isDialogOpen)
         assertNull(viewModel.uiState.value.pendingRestore)
         assertEquals(1, store.discardCount)
         // Rouverte, la sauvegarde ne propose plus l'ancienne restauration.
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         assertNull(viewModel.uiState.value.pendingRestore)
     }
 
     @Test
-    fun `the dialog does not close while working`() = runTest(dispatcher) {
+    fun `a closing without an opening (rotation, cold start) keeps the result not seen yet`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRestoreRequested()
         viewModel.onRestoreDocument(document)
         store.restoreGate = CompletableDeferred()
         viewModel.onConfirmRestore()
-
-        viewModel.onClose()
-
-        assertTrue(viewModel.uiState.value.isDialogOpen)
+        viewModel.onSettingsClosed()
         checkNotNull(store.restoreGate).complete(Unit)
-        viewModel.onClose()
-        assertFalse(viewModel.uiState.value.isDialogOpen)
+
+        viewModel.onSettingsClosed()
+
+        assertEquals(BackupMessage.Restored, viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `closing the settings clears the result once seen`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onSettingsOpened()
+        viewModel.onRecoverRequested()
+        assertEquals(BackupMessage.NothingRecovered, viewModel.uiState.value.message)
+
+        viewModel.onSettingsClosed()
+
+        assertNull(viewModel.uiState.value.message)
     }
 
     @Test
@@ -371,32 +381,34 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `a reading still running when the edit ends never brings its confirmation back`() = runTest(dispatcher) {
+    fun `a reading still running when the settings close never brings its confirmation back`() = runTest(dispatcher) {
         val viewModel = viewModel()
+        viewModel.onSettingsOpened()
         store.analyzeGate = CompletableDeferred()
         viewModel.onRestoreRequested()
         viewModel.onRestoreDocument(document)
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
         checkNotNull(store.analyzeGate).complete(Unit)
 
         assertNull(viewModel.uiState.value.pendingRestore)
         assertFalse(viewModel.uiState.value.isWorking)
         assertEquals(1, store.discardCount)
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         assertNull(viewModel.uiState.value.pendingRestore)
     }
 
     @Test
-    fun `the buttons come back as soon as the edit ends during a reading`() = runTest(dispatcher) {
+    fun `the buttons come back as soon as the settings close during a reading`() = runTest(dispatcher) {
         val viewModel = viewModel()
+        viewModel.onSettingsOpened()
         store.analyzeGate = CompletableDeferred()
         store.analyzeIgnoresCancellation = true
         viewModel.onRestoreRequested()
         viewModel.onRestoreDocument(document)
         assertTrue(viewModel.uiState.value.isWorking)
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
         assertFalse(viewModel.uiState.value.isWorking)
 
         // Une seconde lecture lancée avant la fin de la première copie garde ses boutons grisés.
@@ -456,22 +468,23 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `a result reached while the dialog was closed is shown when it opens again`() = runTest(dispatcher) {
+    fun `a result reached while the settings were closed is shown when they open again`() = runTest(dispatcher) {
         val viewModel = viewModel()
+        viewModel.onSettingsOpened()
         store.restoreGate = CompletableDeferred()
         viewModel.onRestoreRequested()
         viewModel.onRestoreDocument(document)
         viewModel.onConfirmRestore()
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
         checkNotNull(store.restoreGate).complete(Unit)
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         assertEquals(BackupMessage.Restored, viewModel.uiState.value.message)
     }
 
     @Test
-    fun `a request cancelled too late still ends the edit`() = runTest(dispatcher) {
+    fun `a request cancelled too late still ends the caregiver mode`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.onRestoreRequested()
         nowMs += PHOTO_REQUEST_TIMEOUT_MS + 1
@@ -551,19 +564,19 @@ class BackupViewModelTest {
     @Test
     fun `the recovery button shows only while a damaged copy exists`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         assertFalse(viewModel.uiState.value.hasCorruptedCopies)
 
         store.hasCopies = true
-        viewModel.onClose()
-        viewModel.onOpen()
+        viewModel.onSettingsClosed()
+        viewModel.onSettingsOpened()
 
         assertTrue(viewModel.uiState.value.hasCorruptedCopies)
 
         // Supprimées entre deux ouvertures (données effacées, par exemple) : le bouton s'en va.
         store.hasCopies = false
-        viewModel.onClose()
-        viewModel.onOpen()
+        viewModel.onSettingsClosed()
+        viewModel.onSettingsOpened()
         assertFalse(viewModel.uiState.value.hasCorruptedCopies)
     }
 
@@ -579,7 +592,7 @@ class BackupViewModelTest {
     @Test
     fun `copies with nothing readable say so`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         viewModel.onRecoverRequested()
 
@@ -594,7 +607,7 @@ class BackupViewModelTest {
         val copy = store.recovered("Léo")
         store.recoverable = listOf(copy)
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         viewModel.onRecoverRequested()
 
@@ -611,7 +624,7 @@ class BackupViewModelTest {
         val older = store.recovered("Marie")
         store.recoverable = listOf(newer, older)
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         viewModel.onRecoverRequested()
         assertEquals(listOf(newer, older), viewModel.uiState.value.recoveryChoices)
@@ -630,7 +643,7 @@ class BackupViewModelTest {
         val copies = listOf(store.recovered("Léo"), store.recovered("Marie"))
         store.recoverable = copies
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRecoverRequested()
         viewModel.onRecoveryChosen(copies[1])
 
@@ -647,7 +660,7 @@ class BackupViewModelTest {
         store.recoveryGate = CompletableDeferred()
         store.onRecoveryRead = { readings++ }
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         viewModel.onRecoverRequested()
         viewModel.onRecoverRequested()
@@ -660,7 +673,7 @@ class BackupViewModelTest {
     fun `a choice no longer offered confirms nothing`() = runTest(dispatcher) {
         store.recoverable = listOf(store.recovered("Léo"), store.recovered("Marie"))
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRecoverRequested()
         viewModel.onCancelRecoveryChoice()
 
@@ -672,26 +685,26 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `the end of the edit forgets the copies offered`() = runTest(dispatcher) {
+    fun `closing the settings forgets the copies offered`() = runTest(dispatcher) {
         store.recoverable = listOf(store.recovered("Léo"), store.recovered("Marie"))
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRecoverRequested()
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
 
         assertTrue(viewModel.uiState.value.recoveryChoices.isEmpty())
     }
 
     @Test
-    fun `a reading of the copies still running when the edit ends never brings its choice back`() = runTest(dispatcher) {
+    fun `a reading of the copies still running when the settings close never brings its choice back`() = runTest(dispatcher) {
         store.recoverable = listOf(store.recovered("Léo"), store.recovered("Marie"))
         store.recoveryGate = CompletableDeferred()
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
         viewModel.onRecoverRequested()
 
-        viewModel.onEditingEnded()
+        viewModel.onSettingsClosed()
         store.recoveryGate?.complete(Unit)
 
         assertTrue(viewModel.uiState.value.recoveryChoices.isEmpty())
@@ -702,7 +715,7 @@ class BackupViewModelTest {
     fun `copies that could not be read say the boards did not change`() = runTest(dispatcher) {
         store.recoveryFailure = IOException("No copy could be read")
         val viewModel = viewModel()
-        viewModel.onOpen()
+        viewModel.onSettingsOpened()
 
         viewModel.onRecoverRequested()
 

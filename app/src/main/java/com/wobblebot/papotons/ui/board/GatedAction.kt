@@ -9,7 +9,6 @@ private const val SWITCH_PROFILE_PREFIX = "SwitchProfile:"
 internal sealed interface GatedAction {
     data object OpenSettings : GatedAction
     data object AcknowledgeLostBoards : GatedAction
-    data object RestoreBackup : GatedAction
 
     /** Protected Home button: leaves Papotons without opening the caregiver mode. */
     data object LeaveApp : GatedAction
@@ -21,7 +20,7 @@ internal sealed interface GatedAction {
     data class SwitchProfile(val profileId: Long) : GatedAction
 }
 
-private val SIMPLE_GATED_ACTIONS = listOf(GatedAction.OpenSettings, GatedAction.AcknowledgeLostBoards, GatedAction.RestoreBackup, GatedAction.LeaveApp)
+private val SIMPLE_GATED_ACTIONS = listOf(GatedAction.OpenSettings, GatedAction.AcknowledgeLostBoards, GatedAction.LeaveApp)
 
 /** Saved (rotation, process death): restoring it only asks for the code or the answer again. */
 internal val GatedActionSaver = Saver<GatedAction?, String>(
@@ -30,7 +29,7 @@ internal val GatedActionSaver = Saver<GatedAction?, String>(
             null -> null
             is GatedAction.SignIn -> SIGN_IN_PREFIX + action.caregiverId?.toString().orEmpty()
             is GatedAction.SwitchProfile -> SWITCH_PROFILE_PREFIX + action.profileId
-            GatedAction.OpenSettings, GatedAction.AcknowledgeLostBoards, GatedAction.RestoreBackup, GatedAction.LeaveApp -> action.toString()
+            GatedAction.OpenSettings, GatedAction.AcknowledgeLostBoards, GatedAction.LeaveApp -> action.toString()
         }
     },
     restore = { saved ->

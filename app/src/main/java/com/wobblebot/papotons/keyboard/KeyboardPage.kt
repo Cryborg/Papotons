@@ -45,6 +45,7 @@ import com.wobblebot.papotons.ui.board.CELL_SPACING
 import com.wobblebot.papotons.ui.board.CellLabel
 import com.wobblebot.papotons.ui.board.GRID_PADDING
 import com.wobblebot.papotons.ui.board.LABEL_MAX_FONT_SIZE
+import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 import com.wobblebot.papotons.ui.theme.LightCellColors
 
 const val KEYBOARD_TEST_TAG = "keyboard"
@@ -53,7 +54,6 @@ private const val SWITCH_KEY_SPAN = 2f
 private const val SPACE_KEY_SPAN = 4f
 private const val DELETE_KEY_SPAN = 2f
 private const val VALIDATE_KEY_SPAN = 2f
-private const val DISABLED_KEY_ALPHA = 0.38f
 private val WORD_HORIZONTAL_PADDING = 12.dp
 
 // A line is about 1.2 times its font size; the rest is room for accents and descenders.
@@ -270,7 +270,7 @@ private fun RowScope.Key(
                 if (state != null) stateDescription = state
             }
             // Disabled, the outline fades with the label: the state shows at a glance.
-            .alpha(if (enabled) 1f else DISABLED_KEY_ALPHA),
+            .alpha(if (enabled) 1f else DISABLED_ALPHA),
         shape = BoardCardShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
