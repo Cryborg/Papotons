@@ -89,4 +89,41 @@ class PictogramImagesTest {
         assertFalse(images.store(testId, "<html>Erreur</html>".toByteArray()))
         assertFalse(stored.exists())
     }
+
+    @Test
+    fun aMissingPictogramACellAskedForIsShownOnceRestored() = runBlocking {
+        val images = PictogramImages(context)
+        images.loadBundled()
+        images.ensureLoaded(testId)
+        assertNull(images.image(testId))
+
+        assertTrue(images.restore(testId, pngBytes()))
+
+        assertNotNull(images.image(testId))
+    }
+
+    @Test
+    fun anUnreadablePictogramACellAskedForIsShownOnceRestored() = runBlocking {
+        stored.parentFile?.mkdirs()
+        stored.writeText("<html>Erreur</html>")
+        val images = PictogramImages(context)
+        images.loadBundled()
+        images.ensureLoaded(testId)
+        assertNull(images.image(testId))
+
+        assertTrue(images.restore(testId, pngBytes()))
+
+        assertNotNull(images.image(testId))
+    }
+
+    @Test
+    fun aRestoredPictogramNoCellAskedForStaysUndecoded() = runBlocking {
+        val images = PictogramImages(context)
+        images.loadBundled()
+
+        assertTrue(images.restore(testId, pngBytes()))
+
+        assertTrue(stored.isFile)
+        assertNull(images.image(testId))
+    }
 }
