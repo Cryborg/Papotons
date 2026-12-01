@@ -61,7 +61,9 @@ private data class Observation(
 /**
  * TODO-8 : de vraies bases Papotons abîmées (`androidTest/assets/corrupted-databases/`), ouvertes
  * comme l'appli les ouvre ([PapotonsDatabases]). Fixe, pour chaque panne, si la base est déclarée
- * corrompue (donc copiée), à quel moment, ce qu'en dit `integrity_check` et ce qu'on en relit.
+ * corrompue (donc copiée), à quel moment, ce qu'en dit `integrity_check` et ce qu'on en relit. Au schéma 5,
+ * elles migrent à l'ouverture, et la migration 9 → 10 relit toute la table `cells` : une page abîmée des grilles
+ * ou des cases se voit avant la première requête.
  * Constats et conséquences : `docs/designs/TODO-8.md`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -108,32 +110,35 @@ class DatabaseCorruptionFixturesTest {
         ),
     )
 
-    /** `COUNT(*)` passe par un index des grilles : la première requête ne voit rien, l'export si. */
+    /** La migration vérifie les clés étrangères des cases : la page des grilles se lit dès l'ouverture. */
     @Test
     fun boardsPageRandom() = check(
         "boards-page-random",
         Observation(
-            boardsAtOpen = 7, copiedAtOpen = false, fullRead = null, copied = true, boardsAfterwards = 0,
+            boardsAtOpen = 0, copiedAtOpen = true, fullRead = NO_ROW, copied = true, boardsAfterwards = 0,
             integrity = Integrity.ABORTS, intact = Rows(profiles = 2, boards = 0, cells = 224), altered = 0,
         ),
     )
 
-    /** Un index seul : toutes les lignes sont là, mais le contrôle s'arrête net. */
+    /** Un index seul : toutes les lignes sont là, mais le contrôle s'arrête net. La migration y bute à l'ouverture. */
     @Test
     fun cellsIndexPageRandom() = check(
         "cells-index-page-random",
         Observation(
-            boardsAtOpen = 7, copiedAtOpen = false, fullRead = null, copied = true, boardsAfterwards = 0,
+            boardsAtOpen = 0, copiedAtOpen = true, fullRead = NO_ROW, copied = true, boardsAfterwards = 0,
             integrity = Integrity.ABORTS, intact = ALL_ROWS, altered = 0,
         ),
     )
 
-    /** Les cases 83 à 125 perdues ; la 126 relue, son nom de photo coupé par les zéros. */
+    /**
+     * Les cases 83 à 125 perdues ; la 126 relue, son nom de photo coupé par les zéros. Pour SQLite, pas une
+     * corruption : la migration bute sur un NOT NULL, et `onUpgrade` garde la copie puis repart d'une base vide.
+     */
     @Test
     fun cellsPageHalfZeroed() = check(
         "cells-page-half-zeroed",
         Observation(
-            boardsAtOpen = 7, copiedAtOpen = false, fullRead = null, copied = true, boardsAfterwards = 0,
+            boardsAtOpen = 0, copiedAtOpen = true, fullRead = NO_ROW, copied = true, boardsAfterwards = 0,
             integrity = Integrity.LISTS_PROBLEMS, intact = Rows(profiles = 2, boards = 7, cells = 180), altered = 1,
         ),
     )
@@ -147,7 +152,7 @@ class DatabaseCorruptionFixturesTest {
     fun cellsPageRandomBytes() = check(
         "cells-page-random-bytes",
         Observation(
-            boardsAtOpen = 7, copiedAtOpen = false, fullRead = null, copied = true, boardsAfterwards = 0,
+            boardsAtOpen = 0, copiedAtOpen = true, fullRead = NO_ROW, copied = true, boardsAfterwards = 0,
             integrity = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.O) Integrity.ABORTS else Integrity.LISTS_PROBLEMS,
             intact = Rows(profiles = 2, boards = 7, cells = 221), altered = 2,
         ),

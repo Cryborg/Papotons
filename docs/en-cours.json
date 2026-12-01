@@ -8,7 +8,7 @@
     },
     {
       "chemin": "docs/designs/TODO-68.md",
-      "reste": "Applis lancées depuis le menu Plus et choisies dans Réglages > Applis : intégré dans main, essayé sur l'émulateur ; reste la migration 9 vers 10 qui échoue sur une base abîmée (recopie de cells, DatabaseCorruptionFixturesTest rouge), le rôle bouton des tuiles pour TalkBack, les tests Compose d'AppsPage et d'AppsSettingsPage, et l'essai sur la tablette.",
+      "reste": "Applis lancées depuis le menu Plus et choisies dans Réglages > Applis : intégré dans main, essayé sur l'émulateur ; restent les tests Compose d'AppsPage et d'AppsSettingsPage, et l'essai sur la tablette.",
       "depuis": "2026-12-01"
     },
     {

@@ -86,7 +86,7 @@ class DatabaseCorruptionTest {
     @Test
     fun aBoardCorruptedInUseGivesWayToANewDatabaseThatStillTracksWrites() {
         // Les cases 83 à 125 de la fixture sont perdues : la grille 3 (cases 73 à 96) les lit.
-        InstrumentationRegistry.getInstrumentation().context.assets.open("corrupted-databases/cells-page-half-zeroed.db").use { input ->
+        InstrumentationRegistry.getInstrumentation().context.assets.open("corrupted-databases/cells-page-half-zeroed-schema-10.db").use { input ->
             context.getDatabasePath(DATABASE_NAME).apply { parentFile?.mkdirs() }.outputStream().use(input::copyTo)
         }
         val opened = ClosableDatabases(context, DATABASE_NAME)
