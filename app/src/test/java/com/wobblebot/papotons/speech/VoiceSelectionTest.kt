@@ -3,6 +3,7 @@ package com.wobblebot.papotons.speech
 import android.speech.tts.TextToSpeech
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -169,5 +170,13 @@ class VoiceSelectionTest {
         assertEquals(VoiceGender.Male, voiceGender(setOf("MALE")))
         assertEquals(null, voiceGender(setOf("networkTimeoutMs")))
         assertEquals(null, voiceGender(null))
+    }
+
+    @Test
+    fun `a Google offline voice has an online twin, other names none`() {
+        assertEquals("fr-fr-x-frc-network", networkTwinName("fr-fr-x-frc-local"))
+        assertNull(networkTwinName("fr-FR-language"))
+        assertNull(networkTwinName("fr-fr-x-frc-network"))
+        assertNull(networkTwinName("samsung-fr-voice"))
     }
 }

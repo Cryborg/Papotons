@@ -37,6 +37,24 @@ class QuestionIntonationTest {
     }
 
     @Test
+    fun `a long silence after the syllable does not stop its rise`() {
+        val raised = checkNotNull(riseFinalSyllable(fallingSyllable + ShortArray(RATE), RATE))
+
+        assertTrue(pitchNear(raised, SYLLABLE_END_SECONDS) > 1.3 * 200)
+    }
+
+    @Test
+    fun `only the last half second of a long syllable is analysed and raised`() {
+        val longSyllable = pulses(startPitch = 200.0, endPitch = 140.0, seconds = 1.0, totalSeconds = 1.3)
+
+        val raised = checkNotNull(riseFinalSyllable(longSyllable, RATE))
+
+        val untouched = (0.69 * RATE).toInt()
+        assertArrayEquals(longSyllable.copyOf(untouched), raised.copyOf(untouched))
+        assertTrue(pitchNear(raised, 1.2) > 1.5 * pitchNear(longSyllable, 1.2))
+    }
+
+    @Test
     fun `length and what comes before the syllable are kept`() {
         val raised = checkNotNull(riseFinalSyllable(fallingSyllable, RATE))
 
@@ -54,17 +72,14 @@ class QuestionIntonationTest {
         assertNull(riseFinalSyllable(pulses(startPitch = 200.0, endPitch = 200.0, seconds = 0.01), RATE))
     }
 
-    @Test
-    fun `a Google offline voice has an online twin, other names none`() {
-        assertEquals("fr-fr-x-frc-network", networkTwinName("fr-fr-x-frc-local"))
-        assertNull(networkTwinName("fr-FR-language"))
-        assertNull(networkTwinName("fr-fr-x-frc-network"))
-        assertNull(networkTwinName("samsung-fr-voice"))
-    }
-
     /** Silence, then one narrow pulse per period from [startPitch] to [endPitch], then silence. */
-    private fun pulses(startPitch: Double, endPitch: Double, seconds: Double = SYLLABLE_END_SECONDS - SYLLABLE_START_SECONDS): ShortArray {
-        val samples = ShortArray((TOTAL_SECONDS * RATE).toInt())
+    private fun pulses(
+        startPitch: Double,
+        endPitch: Double,
+        seconds: Double = SYLLABLE_END_SECONDS - SYLLABLE_START_SECONDS,
+        totalSeconds: Double = TOTAL_SECONDS,
+    ): ShortArray {
+        val samples = ShortArray((totalSeconds * RATE).toInt())
         var time = SYLLABLE_START_SECONDS
         while (time < SYLLABLE_START_SECONDS + seconds) {
             val center = (time * RATE).roundToInt()

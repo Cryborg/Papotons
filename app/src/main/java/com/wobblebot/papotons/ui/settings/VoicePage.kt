@@ -23,6 +23,10 @@ data class VoiceActions(
     val onOnlineQuestionsChanged: (isEnabled: Boolean) -> Unit,
 )
 
+/** Whether questions may use the online voice, a setting of the tablet; [isNotSaved] after a failed change. */
+@Immutable
+data class OnlineQuestionsSetting(val isEnabled: Boolean, val isNotSaved: Boolean = false)
+
 /**
  * La voix de l'utilisateur ouvert : la voix automatique, puis les voix locales de la langue, numérotées.
  * Toucher une ligne choisit la voix ; « Écouter » la fait entendre sans la choisir. Une voix choisie
@@ -32,7 +36,7 @@ data class VoiceActions(
  * voix listée ; leur « Écouter » (la voix de l'utilisateur à ce cran) suit la même règle que celui des voix.
  */
 @Composable
-fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, isOnlineQuestionsEnabled: Boolean, actions: VoiceActions) {
+fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, onlineQuestions: OnlineQuestionsSetting, actions: VoiceActions) {
     val profile = state.openProfile() ?: return
     val chosen = profile.voiceName?.takeIf { name -> voices.any { it.name == name } }
     val isChosenUnknown = profile.voiceName != null && voices.isEmpty()
@@ -89,11 +93,13 @@ fun VoicePage(state: ProfilesUiState, voices: ImmutableList<VoiceOption>, isOnli
             badgeColors = appBadgeColors(),
             title = stringResource(R.string.online_questions),
             summary = stringResource(R.string.online_questions_summary),
-            isChecked = isOnlineQuestionsEnabled,
+            isChecked = onlineQuestions.isEnabled,
+            // A setting of the tablet, not of the open user: the users' saves under way do not block it.
             enabled = true,
             onCheckedChange = actions.onOnlineQuestionsChanged,
         )
     }
+    if (onlineQuestions.isNotSaved) FailureText(stringResource(R.string.online_questions_not_saved))
     PageExplanation(stringResource(R.string.online_questions_explanation))
 }
 

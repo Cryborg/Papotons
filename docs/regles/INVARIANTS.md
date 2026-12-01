@@ -9,7 +9,8 @@ Pourquoi : la fiche « Sécurité des données » à « aucune donnée collecté
 Gardes :
 - `InvariantsTest` : permissions du manifeste limitées au réseau ; aucune bibliothèque de pub, de mesure d'audience, de rapport de plantage, de paiement ou de compte dans le catalogue de versions ni dans `app/build.gradle.kts` ; aucune adresse dans le code hors des hôtes d'ARASAAC.
 - `OnlineQuestionsStoreTest` : la voix en ligne est éteinte tant qu'on ne l'allume pas, et quand le réglage est illisible.
-- `RecoveringSpeakerQuestionTest` : le réglage ne sert qu'aux questions.
+- `RecoveringSpeakerQuestionTest` : le réglage arrive au moteur avec chaque question, y compris au moteur recréé. Ne servir qu'aux questions tient à la forme : seul `SpeechEngine.synthesizeQuestion` reçoit le réglage, `speak` ne l'a pas.
+- Sans garde automatique : la fiche Play « Sécurité des données » est à revoir par Franck avant la publication de l'option (le texte d'une question part chez l'éditeur du moteur quand un adulte l'allume).
 - Revue : le segment « dépendances » de `.claude/socle.md` lance `socle-android:security-auditor`.
 
 ## 2. Hors ligne d'abord

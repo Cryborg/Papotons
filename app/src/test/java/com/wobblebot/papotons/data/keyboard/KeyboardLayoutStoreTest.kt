@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.data.keyboard
 
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.domain.KeyboardLayout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -37,7 +38,7 @@ class KeyboardLayoutStoreTest {
         assertEquals(listOf(KeyboardLayout.AZERTY), shown)
 
         preferences.readFailure = null
-        advanceTimeBy(READ_RETRY_DELAY_MS + 1)
+        advanceTimeBy(PREFERENCES_READ_RETRY_DELAY_MS + 1)
 
         assertEquals(listOf(KeyboardLayout.AZERTY, KeyboardLayout.ALPHABETICAL), shown)
     }

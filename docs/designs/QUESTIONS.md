@@ -21,18 +21,18 @@ Choix de Franck : les deux, voix en ligne en option ; questions seulement ; un r
 2. un fil de travail lit le fichier ; si la dernière syllabe voisée ne monte pas déjà (cas de la voix locale, et de la jumelle retombée en silence sur la voix locale), elle monte (PSOLA, rapport 1,5, durée gardée) ;
 3. l'appli joue le son (`AudioTrack`, attributs de la voix).
 
-**Ce qui ne se perd jamais.** Tout échec (synthèse refusée ou en erreur, délai de garde dépassé, fichier illisible, `AudioTrack` refusé) dit la phrase comme aujourd'hui (`utter(text, interrupt = true)`), par le chemin dont les refus recréent le moteur. Aucune syllabe voisée trouvée : le son est joué tel quel.
+**Ce qui ne se perd jamais.** Une synthèse refusée recrée le moteur, qui repose la question (voir Budget de refus). Tout autre échec (synthèse en erreur, délai de préparation dépassé, fichier illisible, `AudioTrack` refusé) dit la phrase comme aujourd'hui (`utter(text, interrupt = true)`), par le chemin dont les refus recréent le moteur. Aucune syllabe voisée trouvée : le son est joué tel quel.
 
-**Les mots touchés pendant une question** attendent sa fin (lecture finie, repli dit, ou délai dépassé), puis partent dans l'ordre. Une interruption (`speak(…, true)`, une autre question), `stop()`, un essai de voix, une recréation du moteur ou `shutdown` abandonnent la question en cours (lecture coupée, résultat tardif jeté) et, sauf l'interruption qui les remplace, oublient les mots en attente.
+**Les mots touchés pendant une question** attendent sa fin (lecture finie, repli dit, ou délai dépassé), puis partent dans l'ordre. Une interruption (`speak(…, true)`, une autre question), `stop()`, un essai de voix, une recréation du moteur ou `shutdown` abandonnent la question en cours (lecture coupée, résultat tardif jeté). L'interruption remplace les mots en attente, `stop()`, l'essai et `shutdown` les oublient, la recréation les garde (le nouveau moteur les dit). Un second `onInit` du même moteur (reconnexion) ne touche pas à la question : les mots attendent toujours sa fin.
 
 **Rejeu.** Une question demandée pendant l'init, ou refusée et rejouée, reste une question : la file d'attente de `RecoveringSpeaker` garde des énoncés (`texte`, `est une question`), plus des chaînes.
 
 ### Répartition
 
-- `RecoveringSpeaker` orchestre : file d'énoncés, question en cours (numéro, texte, mots retenus), deux délais de garde sur le `MainThreadScheduler` (synthèse `QUESTION_SYNTHESIS_TIMEOUT_MS` = 5 s ; lecture : durée du son + `QUESTION_PLAYBACK_MARGIN_MS` = 1 s), repli, rejeu. Il a déjà la logique de refus et de recréation, et ses tests JVM avec un faux moteur.
+- `RecoveringSpeaker` orchestre : file d'énoncés, question en cours (numéro, texte), deux délais de garde sur le `MainThreadScheduler` (préparation `QUESTION_PREPARATION_TIMEOUT_MS` = 5 s, de `ask` au premier son ; lecture : durée du son + `QUESTION_PLAYBACK_MARGIN_MS` = 1 s), repli, rejeu. Il a déjà la logique de refus et de recréation, et ses tests JVM avec un faux moteur.
 - `SpeechEngine.synthesizeQuestion(text, questionId: Long, allowOnlineVoice): Boolean` (faux = refus, comme `speak`) et les rappels `Callbacks.onQuestionSynthesized(questionId, file)` et `onQuestionSynthesisFailed(questionId, errorCode: Int?, withOnlineVoice)`. L'option passe avec chaque question : le moteur n'a pas à la retenir, ni le moteur recréé à la recevoir. L'id de l'énoncé (`question-N`) est propre au moteur, qui le relie à l'id de la question.
 - `QuestionPlayer` (interface, couture de test) : `play(file, listener)`, `stop()`, `release()` ; `listener.onStarted(durationMs)`, `onFinished()`, `onFailed()`, toujours sur le thread principal. `AndroidQuestionPlayer` : un exécuteur à un fil (lecture du fichier, suppression, montée), un jeton revérifié sur le thread principal avant de créer l'`AudioTrack` (`MODE_STATIC`, marqueur de fin), libéré à `stop`, à la fin et à `release` ; un par `RecoveringSpeaker` (non scopé, comme lui).
-- `speech/QuestionIntonation.kt` (pur) : `riseFinalSyllable` (`null` : aucune syllabe voisée, ou déjà montante), `networkTwinName`. `speech/WavPcm.kt` (pur). `domain/Elision.kt` : `isQuestion(text)`, dont `endsWithQuestion(words)` dépend (une seule règle).
+- `speech/QuestionIntonation.kt` (pur) : `riseFinalSyllable` (`null` : aucune syllabe voisée dans les 500 ms qui finissent la voix, trop courte, ou déjà montante). `networkTwinName` dans `VoiceSelection.kt`. `speech/WavPcm.kt` (pur). `domain/Elision.kt` : `isQuestion(text)`, dont `endsWithQuestion(words)` dépend (une seule règle).
 - `data/speech/OnlineQuestionsStore.kt` : le réglage dans le DataStore de l'appli, éteint par défaut, éteint tant que le fichier est illisible.
 - Réglages : un interrupteur sur la page Voix (`VoicePage`, `SettingsDialog`, `BoardScreen`, `BoardViewModel`), qui dit l'envoi à Google, la voix numérotée nécessaire et le repli hors ligne.
 
@@ -43,7 +43,7 @@ Choix de Franck : les deux, voix en ligne en option ; questions seulement ; un r
 | `papotons-N` (mots, phrases, repli d'une question) | oui, comme aujourd'hui | `onUtteranceError` |
 | `preview-N` | non (journal) | aucun |
 | `question-N` | non : `onQuestionSynthesisFailed`, qui mène au repli | `onDone` → fichier ; `onError`, `onStop` → échec |
-| aucun id (moteur qui ne le donne pas) | oui, comme aujourd'hui (panne) | le délai de garde de la synthèse mène au repli |
+| aucun id (moteur qui ne le donne pas) | oui, comme aujourd'hui | `onUtteranceError` : avec une voix choisie en `Ready`, voix automatique et `stop()`, dont le `onStop` de la question mène au repli à plat (ou le délai de préparation, si l'erreur était celle de la question) ; sinon `Unavailable` abandonne la question et la file (voir Précisions) |
 
 ### Invariants
 
@@ -67,18 +67,18 @@ Choix de Franck : les deux, voix en ligne en option ; questions seulement ; un r
 
 | Étape | Échec | Signal |
 |---|---|---|
-| Synthèse | refus synchrone | `onRefused` : recréation et rejeu de la question (journal `e` existant) |
+| Synthèse | refus synchrone | `onRefused` : recréation et rejeu de la question (`Log.e` existant) |
 | Synthèse | `onError` / `onStop` | `Log.w` avec le code, repli dit |
-| Synthèse | rien en 5 s | `Log.w`, repli dit, résultat tardif jeté (fichier supprimé) |
+| Préparation | aucun son en 5 s | `Log.e`, lecteur coupé, repli dit, résultat tardif jeté (fichier supprimé) |
 | Fichier | E/S, format | `Log.w` (canaux, bits lus), `onFailed`, repli dit |
 | Montée | aucune syllabe voisée, ou déjà montante | `Log.i`, son joué tel quel |
 | Lecture | `AudioTrack` refusé | `Log.w`, `onFailed`, repli dit |
-| Lecture | fin jamais signalée | `Log.w` au délai, lecture coupée, mots retenus libérés |
+| Lecture | fin jamais signalée | `Log.w` au délai, mots retenus libérés (le son n'est pas coupé) |
 | Repli | refus de `speak` | chemin existant : recréation, rejeu ; puis `Unavailable` et l'alerte |
 
 ## Retries et limites
 
-La voix en ligne : un essai par question, borné par le délai de garde de 5 s (le délai réseau de Google n'est pas mesuré) ; repli immédiat ensuite. Aucun coût.
+La voix en ligne : un essai par question, borné par le délai de préparation de 5 s (le délai réseau de Google n'est pas mesuré) ; repli immédiat ensuite. Aucun coût.
 
 ## Plan de test
 
@@ -86,7 +86,7 @@ JVM, chacun doit rougir sans sa garde :
 - `QuestionIntonationTest` (fait) : montée mesurée par l'intervalle entre impulsions (rougit si la montée s'inverse), longueur et début gardés, bruit, silence et syllabe trop courte → `null`, jumelle. À ajouter : une syllabe qui monte déjà → `null`.
 - `WavPcmTest` (fait). `ElisionTest` : `isQuestion` sur la phrase dite avec l'espace insécable (fait).
 - `OnlineQuestionsStoreTest` (fait) : éteint par défaut, éteint tant que le fichier est illisible, écriture ratée dite.
-- `RecoveringSpeakerTest` avec un faux moteur et un faux lecteur : question jouée ; mot pendant la question → dit après, dans l'ordre ; Effacer (stop) pendant la synthèse → rien de joué, mots oubliés ; deux questions → seule la dernière ; erreur de synthèse → repli puis mots ; délai de synthèse → repli, résultat tardif jeté ; délai de lecture → mots libérés ; lecteur en échec → repli ; repli refusé → recréation et rejeu ; question pendant l'init → rejouée en question ; `shutdown` pendant la lecture → lecteur libéré ; l'option arrive au moteur configuré et au moteur recréé.
+- `RecoveringSpeakerQuestionTest` avec un faux moteur et un faux lecteur : question jouée ; mot pendant la question → dit après, dans l'ordre ; Effacer (stop) pendant la synthèse → rien de joué, mots oubliés ; deux questions → seule la dernière ; erreur de synthèse → repli puis mots ; délai de synthèse → repli, résultat tardif jeté ; délai de lecture → mots libérés ; lecteur en échec → repli ; repli refusé → recréation et rejeu ; question pendant l'init → rejouée en question ; `shutdown` pendant la lecture → lecteur libéré ; l'option arrive au moteur configuré et au moteur recréé.
 - `BoardViewModelTest` : Parler sur une phrase en « ? » → `ask`, sinon `speak` ; le réglage arrive à la voix. `FakeSpeaker` et les 13 constructions de `BoardViewModel` suivent.
 
 Émulateur : question locale (montée mesurée sur le son joué), question avec l'option et une voix numérotée, mode avion avec l'option, mot touché pendant une question, Effacer pendant une question ; délai entre l'appui et le son. Tablette de Franck : essai à l'oreille par `adb install -r`.
@@ -96,22 +96,8 @@ JVM, chacun doit rougir sans sa garde :
 - **Une seule file.** `pending` (énoncés : texte, question ou non) sert pendant l'init et pendant une question : une question en cours bloque son vidage, qui reprend à sa fin. Une question rencontrée en vidant la file démarre et arrête le vidage.
 - **Un seul délai de préparation** (`QUESTION_PREPARATION_TIMEOUT_MS` = 5 s), de `ask` jusqu'à `onStarted` (synthèse et travail du fil). Le fil rattrape toute exception (`Throwable`) et appelle `onFailed`. Le délai de lecture (durée + 1 s) libère les mots sans couper le son ; un `onFinished` tardif est ignoré.
 - **Budget de refus.** Une synthèse acceptée ne réarme pas `hasRecreatedAfterError` ; un son démarré ou un repli accepté le réarment. Une synthèse refusée est rejouée en question ; un repli refusé est rejoué à plat, devant les mots retenus (déjà dans `pending`). Deux refus de suite : `Unavailable`, comme aujourd'hui.
-- **Erreur de synthèse.** `onQuestionSynthesisFailed(questionId, errorCode: Int?, withOnlineVoice)` : `errorCode` nul pour un arrêt (`onStop`). Une erreur avec la voix choisie de l'utilisateur (pas la jumelle) en `Ready` pose `failedVoice` et la voix automatique avant le repli, comme `onEngineUtteranceError`. Une erreur de la jumelle : repli dans la voix de l'utilisateur.
-- **Fichiers.** Dans `cacheDir/questions/` : le moteur supprime le fichier sur `onError`/`onStop`, `RecoveringSpeaker` supprime celui d'un rappel périmé, le lecteur celui qu'il a lu, et `configure()` balaie le dossier (appli tuée, moteur éteint en pleine synthèse).
+- **Erreur de synthèse.** `onQuestionSynthesisFailed(questionId, errorCode: Int?, withOnlineVoice)` : `errorCode` nul pour un arrêt (`onStop`). Une erreur avec la voix choisie de l'utilisateur (pas la jumelle, ni une erreur qui ne tient pas à la voix : `ERROR_OUTPUT`, `ERROR_INVALID_REQUEST`) en `Ready` pose `failedVoice` et la voix automatique avant le repli, comme `onEngineUtteranceError`. Une erreur de la jumelle : repli dans la voix de l'utilisateur.
+- **Fichiers.** Dans `cacheDir/questions/` : le moteur supprime le fichier sur `onError`/`onStop`, `RecoveringSpeaker` supprime celui d'un rappel périmé, le lecteur celui qu'il a lu, `shutdown()` ceux encore en écriture, et `configure()` balaie le dossier (appli tuée), sauf les fichiers encore en écriture (second `onInit` du même moteur).
 - **Jumelle.** Cherchée dans `voicesByName` (qui garde les voix réseau) depuis `wantedVoice` seulement quand celle-ci est en place (`resolveVoice` la rend telle quelle) ; `stop()`, `setVoice(jumelle)`, `synthesizeToFile`, puis la voix de l'utilisateur remise.
-- **`LanguageMissing`** : `ask` dit la phrase à plat (`utter`), sans synthèse. **`Unavailable` pendant une question** (erreur d'un moteur sans id) : la question et la file sont abandonnées, l'alerte s'affiche, le prochain appui relance.
+- **`LanguageMissing`** : `ask` dit la phrase à plat (`utter`), sans synthèse. **`Unavailable` pendant une question** (erreur d'un moteur sans id, sans voix choisie à écarter) : la question et la file sont abandonnées, l'alerte s'affiche, le prochain appui relance.
 - La sonde `androidTest/.../probe/` est supprimée avant le commit.
-
-## Reste de la revue de code (passe 1, 2026-12-01)
-
-Déjà corrigé : tests instrumentés qui ne compilaient plus, voix de l'utilisateur non remise après la jumelle (la question est refusée, le moteur recréé). À faire, puis repasse `socle:code-reviewer` sur les hunks corrigés :
-
-- `RecoveringSpeaker` : un second `onInit` du même moteur pendant une question vide la file avant elle (garde `question == null` dans `speakPendingUtterances`, ou repli à plat) ; `ERROR_OUTPUT` (et `ERROR_INVALID_REQUEST`) ne marquent pas la voix choisie cassée ; un seul `ActiveQuestion(id, text)` au lieu de `question` + `questionId` ; double ligne vide.
-- Échec d'écriture de l'interrupteur muet : état `isNotSaved` dans `BoardViewModel`, `FailureText` sous l'interrupteur comme pour la vitesse, chaîne « Le réglage n'a pas pu être enregistré. Réessayez. » ; préciser dans le résumé que le réglage vaut pour toute la tablette ; commentaire sur `enabled = true`.
-- `AndroidSpeechEngine.shutdown` supprime les fichiers de `pendingQuestions` ; `createTempFile` attrape aussi `SecurityException` ; renommer `prepare` ; `String?.isQuestionId()`.
-- `AndroidQuestionPlayer.start` : `play()` dans le `try`, avec `releaseTrack()` et `onFailed()`.
-- `networkTwinName` et son test vers `VoiceSelection` ; `riseFinalSyllable` découpé (`overlapAdd`, `crossfade`), `period / 4` nommé, analyse bornée aux ~500 dernières ms ; `QUESTION_RISE_RATIO` privé.
-- Une seule constante de délai de relecture DataStore dans `data/` (aujourd'hui `KeyboardLayoutStore`, `BoardRepository`, `PreferencesResetRepository`, importée par `OnlineQuestionsStore`).
-- Commentaires : KDoc de `RecoveringSpeaker` (file hors `Initializing`, refus rejoué puis `Unavailable`, budget réarmé par un repli accepté), `speakPendingUtterances` et `createEngine` en anglais, `Speaker.ask` (dite à plat si ça échoue), `PitchAnalysis`, `riseFinalSyllable` (`null` si trop court, dernier bloc voisé).
-- Ce document : Contrat aligné sur le refus, un seul délai de préparation, la recréation garde les mots, ligne « sans id », `Log.e`, `RecoveringSpeakerQuestionTest` cité, Observabilité « lecture coupée » contredit les Précisions ; manifeste (connexions ouvertes par l'appli) ; décision de `TODO.md` (la sauvegarde Android restaure l'accord, entrée mal placée) ; `README.md:7` ; `INVARIANTS.md` § 1 (garde réelle, fiche Play à revoir) et « À trancher » de `DEPENDANCES.md`.
-- Tests : coupure du son (`stopCount`) sur interruption, stop, essai, `shutdown`, délai ; question en file à l'init suivie d'un mot ; `LanguageMissing` avec question en file ; délai de préparation pendant la lecture ; écouteur et échec périmés ; `failLast(errorCode = null)` avec voix choisie ; `ask` en `Ready` vide la file ; second `onInit` ; réglage passé au moteur recréé ; `OnlineQuestionsStoreTest` (écrire `false`, panne `true` vers `false`) ; `BoardViewModelTest` (« quoi ? » tapé, « j'ai ») ; test de l'interrupteur dans `SettingsDialogTest`.

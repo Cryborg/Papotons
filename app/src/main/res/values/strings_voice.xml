@@ -36,7 +36,8 @@
     <!-- Questions: the online voice, which says them better but sends them to Google. -->
     <string name="online_questions_section">Questions</string>
     <string name="online_questions">Voix en ligne pour les questions</string>
-    <string name="online_questions_summary">Les phrases qui finissent par «\u00A0?\u00A0» sont envoyées à Google.</string>
-    <string name="online_questions_explanation">La voix en ligne dit mieux les questions. Il lui faut une voix numérotée et Internet. Sans eux, la tablette fait monter elle-même la fin de la question. Ce réglage vaut pour tous les utilisateurs de la tablette.</string>
+    <string name="online_questions_summary">Pour tous les utilisateurs de la tablette. Les phrases qui finissent par «\u00A0?\u00A0» sont envoyées à Google.</string>
+    <string name="online_questions_explanation">La voix en ligne dit mieux les questions. Il lui faut une voix numérotée et Internet. Sans eux, la tablette fait monter elle-même la fin de la question.</string>
+    <string name="online_questions_not_saved">Le réglage n\'a pas pu être enregistré. Réessayez.</string>
     <string name="profile_speech_rate_not_saved">La vitesse n\'a pas pu être enregistrée. Réessayez.</string>
 </resources>

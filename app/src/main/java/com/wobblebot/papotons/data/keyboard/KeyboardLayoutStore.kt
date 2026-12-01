@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.domain.KeyboardLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +17,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "KeyboardLayoutStore"
-internal const val READ_RETRY_DELAY_MS = 10_000L
 
 private fun layoutKey(profileId: Long) = stringPreferencesKey("keyboard_layout_$profileId")
 
@@ -33,7 +33,7 @@ class KeyboardLayoutStore @Inject constructor(private val preferences: DataStore
             if (cause !is IOException) return@retryWhen false
             if (attempt == 0L) Log.e(TAG, "Keyboard layout could not be read, retrying", cause)
             emit(KeyboardLayout.DEFAULT)
-            delay(READ_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
         .distinctUntilChanged()

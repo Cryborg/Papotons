@@ -81,6 +81,7 @@ import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.CaregiverActions
 import com.wobblebot.papotons.ui.settings.CaregiversUiState
 import com.wobblebot.papotons.ui.settings.CaregiversViewModel
+import com.wobblebot.papotons.ui.settings.OnlineQuestionsSetting
 import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
 import com.wobblebot.papotons.ui.settings.ProfileFailure
 import com.wobblebot.papotons.ui.settings.ProfileActions
@@ -475,6 +476,7 @@ private fun BoardSettingsDialog(
     val engineVoices by viewModel.voices.collectAsStateWithLifecycle()
     val voices = remember(engineVoices) { engineVoices.toImmutableList() }
     val isOnlineQuestionsEnabled by viewModel.isOnlineQuestionsEnabled.collectAsStateWithLifecycle()
+    val isOnlineQuestionsNotSaved by viewModel.isOnlineQuestionsNotSaved.collectAsStateWithLifecycle()
     val preferencesReset by preferencesResetViewModel.reset.collectAsStateWithLifecycle()
     val caregiverActions = remember(caregiversViewModel) {
         CaregiverActions(onSave = caregiversViewModel::onSave, onDelete = caregiversViewModel::onDelete)
@@ -524,7 +526,7 @@ private fun BoardSettingsDialog(
                 newScreenSize = state.boardSize ?: BoardSize.STANDARD,
                 profiles = profilesState,
                 voices = voices,
-                isOnlineQuestionsEnabled = isOnlineQuestionsEnabled,
+                onlineQuestions = OnlineQuestionsSetting(isOnlineQuestionsEnabled, isOnlineQuestionsNotSaved),
                 caregivers = caregiversState,
                 hasUnsavedChanges = hasUnsavedChanges,
                 // Relu seulement Réglages ouverts.

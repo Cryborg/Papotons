@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Seul réseau de l'appli (invariant 1) : la recherche et le téléchargement de pictos chez
-         ARASAAC, en mode édition. Parler n'en dépend jamais (invariant 2). -->
+    <!-- Seules connexions ouvertes par l'appli (invariant 1) : la recherche et le téléchargement de
+         pictos chez ARASAAC, en mode édition. La voix en ligne des questions (option) passe par le
+         moteur de synthèse, qui ouvre ses propres connexions. Parler n'en dépend jamais (invariant 2). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Cases Appli (docs/designs/APPLIS.md) : ramener l'enfant sur Papotons à la fin du temps

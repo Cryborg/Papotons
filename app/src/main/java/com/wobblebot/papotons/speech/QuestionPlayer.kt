@@ -85,7 +85,7 @@ class AndroidQuestionPlayer @Inject constructor() : QuestionPlayer {
             return null
         }
         val raised = riseFinalSyllable(audio.samples, audio.sampleRate)
-        if (raised == null) Log.i(TAG, "No falling final syllable: question played as synthesized")
+        if (raised == null) Log.i(TAG, "Final syllable not raised (none voiced near the end, too short, or already rising): played as synthesized")
         return raised?.let { PcmAudio(it, audio.sampleRate) } ?: audio
     }
 
@@ -94,27 +94,28 @@ class AndroidQuestionPlayer @Inject constructor() : QuestionPlayer {
             listener.onFailed()
             return
         }
-        val newTrack = try {
-            createTrack(audio)
+        val playToken = token
+        try {
+            val newTrack = createTrack(audio)
+            track = newTrack
+            check(newTrack.setNotificationMarkerPosition(audio.samples.size) == AudioTrack.SUCCESS) { "End marker refused" }
+            newTrack.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+                override fun onMarkerReached(reached: AudioTrack) {
+                    if (playToken != token) return
+                    releaseTrack()
+                    listener.onFinished()
+                }
+
+                override fun onPeriodicNotification(reached: AudioTrack) = Unit
+            }, mainHandler)
+            newTrack.play()
         } catch (exception: RuntimeException) {
             // IllegalArgumentException, UnsupportedOperationException or IllegalStateException alike.
             Log.w(TAG, "Question could not be played", exception)
+            releaseTrack()
             listener.onFailed()
             return
         }
-        track = newTrack
-        val playToken = token
-        newTrack.notificationMarkerPosition = audio.samples.size
-        newTrack.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-            override fun onMarkerReached(reached: AudioTrack) {
-                if (playToken != token) return
-                releaseTrack()
-                listener.onFinished()
-            }
-
-            override fun onPeriodicNotification(reached: AudioTrack) = Unit
-        }, mainHandler)
-        newTrack.play()
         listener.onStarted(audio.samples.size * MILLISECONDS_PER_SECOND / audio.sampleRate)
     }
 

@@ -15,7 +15,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "PreferencesResetRepository"
-private const val READ_RETRY_DELAY_MS = 10_000L
 
 /** Which preferences file restarted empty; caregivers win, since losing them changes the adult gate. */
 enum class PreferencesReset { None, Settings, Caregivers }
@@ -51,7 +50,7 @@ class PreferencesResetRepository @Inject constructor(
             if (cause !is IOException) return@retryWhen false
             if (attempt == 0L) Log.e(TAG, "Preferences could not be read to look for a reset, retrying", cause)
             emit(false)
-            delay(READ_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
 }

@@ -3,7 +3,7 @@
   "en_cours": [
     {
       "chemin": "docs/designs/QUESTIONS.md",
-      "reste": "Intonation des questions (montée locale et voix en ligne en option) : codé et testé sur la JVM, première revue faite ; reste ses correctifs (liste en fin de document), puis l'essai sur l'émulateur (montée mesurée, voix en ligne, mode avion) et à l'oreille sur la tablette.",
+      "reste": "Intonation des questions (montée locale et voix en ligne en option) : codé, testé sur la JVM et revu ; reste l'essai sur l'émulateur (montée mesurée, voix en ligne, mode avion) et à l'oreille sur la tablette.",
       "depuis": "2026-12-01"
     },
     {

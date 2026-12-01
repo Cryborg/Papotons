@@ -5,7 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import com.wobblebot.papotons.data.keyboard.READ_RETRY_DELAY_MS
+import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,7 +31,7 @@ class OnlineQuestionsStore @Inject constructor(private val preferences: DataStor
             if (cause !is IOException) return@retryWhen false
             if (attempt == 0L) Log.e(TAG, "Online questions setting could not be read, retrying", cause)
             emit(false)
-            delay(READ_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
         .distinctUntilChanged()

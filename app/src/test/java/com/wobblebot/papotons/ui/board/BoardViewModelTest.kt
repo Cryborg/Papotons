@@ -482,6 +482,7 @@ class BoardViewModelTest {
         assertEquals(listOf(listOf(10L, 80L)), viewModel.state().message.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
         viewModel.onSpeakMessage()
         assertEquals(listOf("j'ai"), speaker.spoken)
+        assertTrue(speaker.asked.isEmpty())
         viewModel.onDeleteLastWord()
         assertEquals(listOf("je"), viewModel.messageTexts())
     }
@@ -555,6 +556,20 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `speak asks a sentence whose typed last word ends with a question mark`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.tap("je")
+        viewModel.onKeyboardClick()
+        viewModel.typeWord("quoi ?", closesKeyboard = true)
+        speaker.spoken.clear()
+
+        viewModel.onSpeakMessage()
+
+        assertEquals(listOf("je quoi ?"), speaker.asked)
+        assertTrue(speaker.spoken.isEmpty())
+    }
+
+    @Test
     fun `the question button on an empty sentence neither adds nor says anything`() = runTest(dispatcher) {
         val viewModel = startViewModel()
 
@@ -573,6 +588,34 @@ class BoardViewModelTest {
 
         assertTrue(viewModel.isOnlineQuestionsEnabled.value)
         assertEquals(listOf(false, true), speaker.onlineQuestions)
+        assertFalse(viewModel.isOnlineQuestionsNotSaved.value)
+    }
+
+    @Test
+    fun `a failed save of the online questions switch is said until the next success`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        preferences.writeFailure = IOException("disk full")
+
+        viewModel.onOnlineQuestionsChanged(true)
+
+        assertTrue(viewModel.isOnlineQuestionsNotSaved.value)
+        assertFalse(viewModel.isOnlineQuestionsEnabled.value)
+        preferences.writeFailure = null
+        viewModel.onOnlineQuestionsChanged(true)
+        assertFalse(viewModel.isOnlineQuestionsNotSaved.value)
+    }
+
+    @Test
+    fun `a failed save of the online questions switch is forgotten when the Settings open again`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.onCaregiverSignedIn(SIGNED_IN_CAREGIVER_ID)
+        preferences.writeFailure = IOException("disk full")
+        viewModel.onOnlineQuestionsChanged(true)
+        assertTrue(viewModel.isOnlineQuestionsNotSaved.value)
+
+        assertTrue(viewModel.onSettingsRequested())
+
+        assertFalse(viewModel.isOnlineQuestionsNotSaved.value)
     }
 
     @Test

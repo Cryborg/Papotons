@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -280,9 +281,14 @@ class BoardViewModel @Inject constructor(
     /** Read once for the voice and the Settings alike; off until read, so nothing leaves the tablet by mistake. */
     val isOnlineQuestionsEnabled: StateFlow<Boolean> = onlineQuestions.isEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** A failed save leaves the switch as it was: it always shows what is in force. */
+    private val mutableIsOnlineQuestionsNotSaved = MutableStateFlow(false)
+
+    /** The last change of the switch could not be saved; cleared by the next success and by opening the Settings. */
+    val isOnlineQuestionsNotSaved: StateFlow<Boolean> = mutableIsOnlineQuestionsNotSaved.asStateFlow()
+
+    /** A failed save leaves the switch as it was, so it always shows what is in force, and says so below it. */
     fun onOnlineQuestionsChanged(isEnabled: Boolean) {
-        viewModelScope.launch { onlineQuestions.setEnabled(isEnabled) }
+        viewModelScope.launch { mutableIsOnlineQuestionsNotSaved.value = !onlineQuestions.setEnabled(isEnabled) }
     }
 
     /** L'ouverture du premier écran en cours, pour ne pas la lancer deux fois. */
@@ -524,6 +530,7 @@ class BoardViewModel @Inject constructor(
      */
     fun onSettingsRequested(): Boolean {
         if (caregiverSession.value == null) return false
+        mutableIsOnlineQuestionsNotSaved.value = false
         settingsPage.value = SettingsPage.Home
         return true
     }

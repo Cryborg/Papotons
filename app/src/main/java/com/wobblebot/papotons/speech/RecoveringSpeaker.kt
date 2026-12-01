@@ -20,37 +20,38 @@ internal const val QUESTION_PREPARATION_TIMEOUT_MS = 5_000L
 internal const val QUESTION_PLAYBACK_MARGIN_MS = 1_000L
 
 /**
- * La voix de l'appli et son rétablissement : tout silence doit se signaler par le statut (donc
- * par l'alerte), jamais passer inaperçu. Thread principal uniquement.
+ * The app's voice and its recovery: every silence must show in the status (hence in the alert), never
+ * go unnoticed. Main thread only.
  *
- * - Chaque moteur créé porte un numéro de génération : tout rappel d'un moteur remplacé est
- *   ignoré. Le numéro, et pas l'instance, parce qu'un moteur peut rappeler `onInit` avant que
- *   sa fabrique ne l'ait rendu, et le même moteur peut rappeler `onInit` après une reconnexion.
- * - L'ancien moteur est éteint et son délai annulé avant d'en créer un autre.
- * - Pendant une recréation le statut vaut [SpeechStatus.Initializing], jamais `Unavailable` :
- *   un retour au premier plan ne relance donc pas une init en cours.
- * - Les mots touchés pendant l'init attendent, dans l'ordre (une interruption efface ceux d'avant) ;
- *   ils n'existent qu'en `Initializing`, donc au plus un délai d'init par moteur créé (deux si le
- *   rejeu est refusé) : jamais une parole prise longtemps après l'appui.
- * - Un refus de `speak` éteint le moteur, en recrée un et rejoue le mot refusé (avec ceux qui
- *   attendaient derrière lui) ; un refus au rejeu ne recrée plus rien (statut `Unavailable`). Le
- *   budget se réarme à chaque énoncé accepté et à chaque relance demandée (retour au premier
- *   plan, « Réessayer », mot touché en `Unavailable`). Les mots que l'ancien moteur avait acceptés
- *   sans les dire encore se perdent avec lui : un moteur qui refuse n'est déjà plus lié.
- * - En `LanguageMissing` on parle quand même, avec la voix que le moteur a : mieux qu'un silence.
- * - La voix voulue ([useVoice]) est retenue et passée à chaque moteur créé ; un essai de voix refusé
- *   suit le chemin d'un mot refusé, sans rejeu. Un énoncé en échec avec une voix choisie met la voix
- *   automatique jusqu'au prochain moteur, au lieu de rendre la parole indisponible : une voix
- *   choisie qui casse ne doit jamais faire taire l'appli.
- * - La vitesse voulue ([useSpeechRate]) est retenue et passée à chaque moteur dès sa configuration,
- *   voix locale ou non, avant les mots en attente.
- * - Après [shutdown], plus rien ne crée de moteur.
+ * - Every engine created carries a generation number: any callback of a replaced engine is ignored. The
+ *   number, not the instance, because an engine may call `onInit` before its factory has returned it,
+ *   and the same engine may call `onInit` again after a reconnection.
+ * - The old engine is shut down and its timeout cancelled before another one is created.
+ * - During a recreation the status is [SpeechStatus.Initializing], never `Unavailable`: coming back to
+ *   the foreground does not restart an init under way.
+ * - Words touched during the init or during a question wait in one queue, in order (an interruption
+ *   clears those before it). Outside these two waits the queue is empty, so a word is never said long
+ *   after its touch: at most one init timeout per engine created (two if the replay is refused), or one
+ *   question.
+ * - A refused `speak` shuts the engine down, creates another and replays the refused word (with those
+ *   waiting behind it); a refusal at the replay recreates nothing (status `Unavailable`). The budget is
+ *   renewed by every utterance accepted, every question heard or said flat, and every restart asked
+ *   for (back to the foreground, « Réessayer », word touched in `Unavailable`). Words the old engine had
+ *   accepted without saying them yet are lost with it: an engine that refuses is no longer bound.
+ * - In `LanguageMissing` the app speaks anyway, with the voice the engine has: better than silence.
+ * - The wanted voice ([useVoice]) is kept and given to every engine created; a refused voice preview
+ *   takes the path of a refused word, without replay. An utterance failing with a chosen voice puts the
+ *   automatic voice until the next engine, instead of making speech unavailable: a chosen voice that
+ *   breaks must never silence the app.
+ * - The wanted rate ([useSpeechRate]) is kept and given to every engine as soon as it is configured,
+ *   local voice or not, before the waiting words.
+ * - After [shutdown], nothing creates an engine any more.
  *
- * Questions ([ask]): the engine writes the sentence to a file, [questionPlayer] raises its end and
- * plays it. Words touched meanwhile wait in the same queue as during the init. Any failure (refused
- * file, synthesis error, no sound within [QUESTION_PREPARATION_TIMEOUT_MS]) says the sentence flat:
- * a question must never be lost to its intonation. Only a sound started, not an accepted synthesis,
- * renews the refusal budget.
+ * Questions ([ask]): the engine writes the sentence to a file, [questionPlayer] raises its end and plays
+ * it. Any failure (synthesis error, unreadable or unplayable file, no sound within
+ * [QUESTION_PREPARATION_TIMEOUT_MS]) says the sentence flat: a question must never be lost to its
+ * intonation. A refused synthesis is replayed as a question by the new engine. An accepted synthesis does
+ * not renew the refusal budget: only a sound started or a flat fallback accepted does.
  */
 class RecoveringSpeaker @Inject constructor(
     private val engineFactory: SpeechEngineFactory,
@@ -59,6 +60,7 @@ class RecoveringSpeaker @Inject constructor(
 ) : Speaker {
     private class Utterance(val text: String, val isQuestion: Boolean)
 
+    private class ActiveQuestion(val id: Long, val text: String)
 
     private val mutableStatus = MutableStateFlow(SpeechStatus.Initializing)
     override val status: StateFlow<SpeechStatus> = mutableStatus.asStateFlow()
@@ -68,7 +70,7 @@ class RecoveringSpeaker @Inject constructor(
     private var preferredVoice: String? = null
     private var preferredRate = SpeechRate.NORMAL
 
-    /** La voix choisie qui a fait échouer un énoncé de ce moteur. */
+    /** The chosen voice that made an utterance of this engine fail. */
     private var failedVoice: String? = null
 
     private var engine: SpeechEngine? = null
@@ -80,14 +82,12 @@ class RecoveringSpeaker @Inject constructor(
     private var isOnlineQuestionsEnabled = false
 
     /** The question being prepared or played: the words waiting behind it are held until it ends. */
-    private var question: Utterance? = null
-    private var questionId: Long? = null
+    private var question: ActiveQuestion? = null
     private var questionCount = 0L
     private var cancelQuestionTimeout: () -> Unit = {}
 
     init {
-        // La création ne fait que lier le service : la lancer tout de suite chauffe le moteur
-        // avant le premier mot.
+        // Creating only binds the service: starting at once warms the engine up before the first word.
         createEngine()
     }
 
@@ -194,6 +194,7 @@ class RecoveringSpeaker @Inject constructor(
 
     private fun restart(pending: Utterance?) {
         hasRecreatedAfterError = false
+        if (pendingUtterances.isNotEmpty()) Log.w(TAG, "${pendingUtterances.size} waiting words dropped by a restart")
         // Avant la création : un échec synchrone de l'init doit pouvoir l'effacer.
         pendingUtterances.clear()
         if (pending != null) pendingUtterances += pending
@@ -210,7 +211,7 @@ class RecoveringSpeaker @Inject constructor(
         mutableStatus.value = SpeechStatus.Initializing
         mutableVoices.value = emptyList()
         failedVoice = null
-        // Posé avant la création : un onInit en échec synchrone l'annule aussitôt.
+        // Set before the creation: a synchronous failed onInit cancels it at once.
         cancelInitTimeout = scheduler.schedule(INIT_TIMEOUT_MS) { onInitTimeout(engineGeneration) }
         engine = engineFactory.create(object : SpeechEngine.Callbacks {
             override fun onInit(isSuccess: Boolean) = onEngineInit(engineGeneration, isSuccess)
@@ -260,8 +261,10 @@ class RecoveringSpeaker @Inject constructor(
     }
 
     private fun speakPendingUtterances() {
-        // Rien ne se dit : tout part à la suite. Un refus remet le mot en tête de la file, que le
-        // moteur recréé reprendra. A question holds the words after it until it ends.
+        // A question holds the words after it until it ends, even when the same engine calls onInit again.
+        if (question != null) return
+        // Nothing is being said: everything goes in a row. A refusal puts the word back at the head of the
+        // queue, which the recreated engine takes up.
         while (pendingUtterances.isNotEmpty()) {
             val next = pendingUtterances.removeAt(0)
             if (next.isQuestion && mutableStatus.value == SpeechStatus.Ready) {
@@ -274,17 +277,15 @@ class RecoveringSpeaker @Inject constructor(
 
     private fun startQuestion(text: String) {
         val id = ++questionCount
-        val asked = Utterance(text, isQuestion = true)
-        question = asked
-        questionId = id
+        question = ActiveQuestion(id, text)
         cancelQuestionTimeout = scheduler.schedule(QUESTION_PREPARATION_TIMEOUT_MS) { onQuestionPreparationTimeout(id) }
         if (engine?.synthesizeQuestion(text, id, isOnlineQuestionsEnabled) == true) return
         endQuestion()
-        onRefused(replayed = asked)
+        onRefused(replayed = Utterance(text, isQuestion = true))
     }
 
     private fun onEngineQuestionSynthesized(engineGeneration: Int, id: Long, file: File) {
-        if (engineGeneration != generation || id != questionId) {
+        if (engineGeneration != generation || !isCurrentQuestion(id)) {
             file.delete()
             return
         }
@@ -292,13 +293,13 @@ class RecoveringSpeaker @Inject constructor(
             override fun onStarted(durationMs: Long) = onQuestionStarted(id, durationMs)
 
             override fun onFinished() {
-                if (id != questionId) return
+                if (!isCurrentQuestion(id)) return
                 endQuestion()
                 speakPendingUtterances()
             }
 
             override fun onFailed() {
-                if (id != questionId) return
+                if (!isCurrentQuestion(id)) return
                 Log.w(TAG, "Question could not be played, said flat")
                 sayQuestionFlat()
             }
@@ -306,14 +307,14 @@ class RecoveringSpeaker @Inject constructor(
     }
 
     private fun onQuestionStarted(id: Long, durationMs: Long) {
-        if (id != questionId) return
+        if (!isCurrentQuestion(id)) return
         hasRecreatedAfterError = false
         cancelQuestionTimeout()
         cancelQuestionTimeout = scheduler.schedule(durationMs + QUESTION_PLAYBACK_MARGIN_MS) { onQuestionPlaybackTimeout(id) }
     }
 
     private fun onQuestionPlaybackTimeout(id: Long) {
-        if (id != questionId) return
+        if (!isCurrentQuestion(id)) return
         // The sound may still be playing: the waiting words go on top of it rather than never.
         Log.w(TAG, "Question still playing past its length, waiting words said")
         endQuestion()
@@ -321,16 +322,17 @@ class RecoveringSpeaker @Inject constructor(
     }
 
     private fun onQuestionPreparationTimeout(id: Long) {
-        if (id != questionId) return
+        if (!isCurrentQuestion(id)) return
         Log.e(TAG, "Question not heard within $QUESTION_PREPARATION_TIMEOUT_MS ms, said flat")
         questionPlayer.stop()
         sayQuestionFlat()
     }
 
     private fun onEngineQuestionSynthesisFailed(engineGeneration: Int, id: Long, errorCode: Int?, withOnlineVoice: Boolean) {
-        if (engineGeneration != generation || id != questionId) return
+        if (engineGeneration != generation || !isCurrentQuestion(id)) return
         val chosenVoice = voiceToUse()
-        if (errorCode != null && !withOnlineVoice && mutableStatus.value == SpeechStatus.Ready && chosenVoice != null) {
+        val isChosenVoiceAtFault = errorCode != null && !isVoiceIndependentError(errorCode) && !withOnlineVoice
+        if (isChosenVoiceAtFault && mutableStatus.value == SpeechStatus.Ready && chosenVoice != null) {
             Log.w(TAG, "Question failed with error $errorCode using voice $chosenVoice, automatic voice used")
             failedVoice = chosenVoice
             engine?.useVoice(null)
@@ -347,9 +349,10 @@ class RecoveringSpeaker @Inject constructor(
         if (utter(asked.text, interrupt = true)) speakPendingUtterances()
     }
 
+    private fun isCurrentQuestion(id: Long) = question?.id == id
+
     private fun endQuestion() {
         question = null
-        questionId = null
         cancelQuestionTimeout()
         cancelQuestionTimeout = {}
     }

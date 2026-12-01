@@ -17,7 +17,6 @@ import java.io.File
 import java.io.IOException
 
 private val OTHER_SETTING = booleanPreferencesKey("other")
-private const val READ_RETRY_DELAY_MS = 10_000L
 
 class PreferencesResetRepositoryTest {
     @get:Rule
@@ -66,7 +65,7 @@ class PreferencesResetRepositoryTest {
         runCurrent()
         caregivers.readFailure = null
 
-        advanceTimeBy(READ_RETRY_DELAY_MS + 1)
+        advanceTimeBy(PREFERENCES_READ_RETRY_DELAY_MS + 1)
 
         assertEquals(listOf(PreferencesReset.None, PreferencesReset.Caregivers), seen)
     }

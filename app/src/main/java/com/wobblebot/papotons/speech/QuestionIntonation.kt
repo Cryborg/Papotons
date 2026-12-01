@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** End pitch over start pitch of the last syllable: what Google's online French voice does on a question. */
-internal const val QUESTION_RISE_RATIO = 1.5
+private const val QUESTION_RISE_RATIO = 1.5
 
 /** Above 1, the rise speeds up towards the end of the syllable, as a spoken question does. */
 private const val RISE_CURVE_EXPONENT = 1.3
@@ -42,18 +42,18 @@ private const val MIN_PEAK_SHARE = 0.3
 private const val CROSSFADE_SECONDS = 0.005
 private const val MIN_WEIGHT = 1e-3
 
-private const val LOCAL_VOICE_SUFFIX = "-local"
-private const val NETWORK_VOICE_SUFFIX = "-network"
+/** The next period peak is looked for within the period divided by this, on each side of where it is expected. */
+private const val PEAK_SEARCH_PERIOD_DIVISOR = 4
 
-/** Google's engine names the offline and online voices of a speaker alike, but for this suffix. `null`: no known twin. */
-fun networkTwinName(voiceName: String): String? =
-    if (voiceName.endsWith(LOCAL_VOICE_SUFFIX)) voiceName.removeSuffix(LOCAL_VOICE_SUFFIX) + NETWORK_VOICE_SUFFIX else null
+/** Only the end of the voice is analysed: the autocorrelation is costly, and the last syllable is all we raise. */
+private const val ANALYSED_SECONDS = 0.5
 
 /**
  * [samples] with the pitch of their last voiced syllable rising from its start to [QUESTION_RISE_RATIO]
  * times it, length and timing kept (pitch-synchronous overlap-add: each pitch period is laid again at
- * the new period). `null` when no voiced syllable ends the sound, or when it already rises: it is then
- * said as it is.
+ * the new period). The syllable is the last run of voiced frames within the last [ANALYSED_SECONDS] of voice.
+ * `null` when no voiced syllable ends the sound, when it is shorter than [MIN_PERIODS] periods, or when
+ * it already rises: the sound is then played as it is.
  */
 fun riseFinalSyllable(samples: ShortArray, sampleRate: Int): ShortArray? {
     val analysis = PitchAnalysis(samples, sampleRate)
@@ -61,14 +61,20 @@ fun riseFinalSyllable(samples: ShortArray, sampleRate: Int): ShortArray? {
     val marks = analysis.pitchMarks(syllable)
     if (marks.size < MIN_PERIODS) return null
     val periods = IntArray(marks.size) { if (it + 1 < marks.size) marks[it + 1] - marks[it] else marks[it] - marks[it - 1] }
-    val start = marks.first()
     val end = (marks.last() + periods.last()).coerceAtMost(samples.size)
     val startPitch = sampleRate.toDouble() / periods.first()
     val endPitch = sampleRate.toDouble() / periods.takeLast(END_PERIODS).average()
     if (endPitch >= ALREADY_RISING_RATIO * startPitch) return null
+    val raised = overlapAdd(samples, sampleRate, marks, periods, end, startPitch)
+    return crossfade(samples, raised, marks.first(), end, sampleRate)
+}
 
-    val sum = DoubleArray(end - start)
-    val weight = DoubleArray(end - start)
+/** The raised syllable before normalization: the windowed samples summed, and the sum of their windows. */
+private class Overlap(val sum: DoubleArray, val weight: DoubleArray)
+
+private fun overlapAdd(samples: ShortArray, sampleRate: Int, marks: IntArray, periods: IntArray, end: Int, startPitch: Double): Overlap {
+    val start = marks.first()
+    val overlap = Overlap(DoubleArray(end - start), DoubleArray(end - start))
     var center = start.toDouble()
     var nearest = 0
     while (center < end) {
@@ -80,45 +86,56 @@ fun riseFinalSyllable(samples: ShortArray, sampleRate: Int): ShortArray? {
             val source = marks[nearest] + offset
             if (target !in start until end || source !in samples.indices) continue
             val window = hann(offset, half)
-            sum[target - start] += samples[source] * window
-            weight[target - start] += window
+            overlap.sum[target - start] += samples[source] * window
+            overlap.weight[target - start] += window
         }
         val progress = (center - start) / (end - start)
         center += sampleRate / (startPitch * (1 + (QUESTION_RISE_RATIO - 1) * progress.pow(RISE_CURVE_EXPONENT)))
     }
+    return overlap
+}
 
-    val raised = samples.copyOf()
-    val crossfade = (CROSSFADE_SECONDS * sampleRate).roundToInt().coerceAtMost(end - start)
+/** [samples] with [start] until [end] replaced by the raised syllable, fading back to the original at its end. */
+private fun crossfade(samples: ShortArray, raised: Overlap, start: Int, end: Int, sampleRate: Int): ShortArray {
+    val result = samples.copyOf()
+    val fadeLength = (CROSSFADE_SECONDS * sampleRate).roundToInt().coerceAtMost(end - start)
     for (index in start until end) {
         val local = index - start
-        if (weight[local] < MIN_WEIGHT) continue
+        if (raised.weight[local] < MIN_WEIGHT) continue
         val toEnd = end - index
-        val share = if (toEnd < crossfade) toEnd.toDouble() / crossfade else 1.0
-        val value = sum[local] / weight[local] * share + samples[index] * (1 - share)
-        raised[index] = value.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        val share = if (toEnd < fadeLength) toEnd.toDouble() / fadeLength else 1.0
+        val value = raised.sum[local] / raised.weight[local] * share + samples[index] * (1 - share)
+        result[index] = value.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
     }
-    return raised
+    return result
 }
 
 private fun hann(offset: Int, half: Int): Double = 0.5 * (1 + cos(PI * offset / half))
 
-/** The pitch of [samples] frame by frame, read from the end: only the last syllable is ever looked at. */
+/**
+ * The pitch of [samples] frame by frame (autocorrelation over [WINDOW_SECONDS], every [HOP_SECONDS]), read
+ * from the end and no further back than [ANALYSED_SECONDS] before the last loud frame, whatever the silence after
+ * it; only the last voiced run within it is kept. A frame is voiced when loud enough and periodic enough; its
+ * period is then the best lag.
+ */
 private class PitchAnalysis(private val samples: ShortArray, sampleRate: Int) {
     private val hop = (HOP_SECONDS * sampleRate).roundToInt()
     private val window = (WINDOW_SECONDS * sampleRate).roundToInt()
     private val shortestPeriod = sampleRate / MAX_PITCH_HZ
     private val longestPeriod = sampleRate / MIN_PITCH_HZ
     private val silence = SILENCE_ENERGY_SHARE * loudestFrameEnergy()
+    private val lastFrame = (samples.size - window) / hop
+    private val firstAnalysedFrame = (lastLoudFrame() - (ANALYSED_SECONDS * sampleRate / hop).roundToInt()).coerceAtLeast(0)
 
     /** The samples covered by the last run of voiced frames, gaps of up to [MAX_GAP_FRAMES] frames included. */
     fun lastVoicedRun(): IntRange? {
-        var frame = (samples.size - window) / hop
-        while (frame >= 0 && period(frame) == null) frame--
-        if (frame < 0) return null
+        var frame = lastFrame
+        while (frame >= firstAnalysedFrame && period(frame) == null) frame--
+        if (frame < firstAnalysedFrame) return null
         val lastVoiced = frame
         var firstVoiced = frame
         var gap = 0
-        while (--frame >= 0 && gap <= MAX_GAP_FRAMES) {
+        while (--frame >= firstAnalysedFrame && gap <= MAX_GAP_FRAMES) {
             if (period(frame) == null) gap++ else { firstVoiced = frame; gap = 0 }
         }
         return firstVoiced * hop until lastVoiced * hop + window
@@ -135,7 +152,8 @@ private class PitchAnalysis(private val samples: ShortArray, sampleRate: Int) {
             val period = periodAt(previous) ?: if (marks.size > 1) previous - marks[marks.size - 2] else firstPeriod
             val expected = previous + period
             if (expected >= run.last) break
-            val next = highestIn(expected - period / 4, expected + period / 4)
+            val searchRadius = period / PEAK_SEARCH_PERIOD_DIVISOR
+            val next = highestIn(expected - searchRadius, expected + searchRadius)
             if (samples[next] < MIN_PEAK_SHARE * samples[previous]) break
             marks += next
         }
@@ -175,6 +193,12 @@ private class PitchAnalysis(private val samples: ShortArray, sampleRate: Int) {
         var sum = 0.0
         for (index in start until start + window) sum += samples[index].toDouble().pow(2)
         return sqrt(sum / window)
+    }
+
+    private fun lastLoudFrame(): Int {
+        var frame = lastFrame
+        while (frame > 0 && energy(frame * hop) < silence) frame--
+        return frame
     }
 
     private fun loudestFrameEnergy(): Double {

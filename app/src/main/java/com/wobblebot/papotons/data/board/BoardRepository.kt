@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.CorruptedDatabaseCopies
+import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.data.PapotonsDatabases
 import com.wobblebot.papotons.data.backup.BackupContent
 import com.wobblebot.papotons.data.photo.CELL_PHOTOS_DIRECTORY
@@ -52,7 +53,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "BoardRepository"
-private const val PREFERENCES_RETRY_DELAY_MS = 10_000L
 
 /**
  * Marge du ménage des images : un fichier modifié moins de 2 s avant la création du dépôt n'est pas
@@ -370,9 +370,9 @@ class BoardRepository @Inject constructor(
         // de l'écran (cachée pour de bon, ou jamais montrée pour une perte constatée ensuite).
         .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
-            // Une fois : la panne peut durer, et l'essai repart toutes les [PREFERENCES_RETRY_DELAY_MS].
+            // Once: the failure may last, and the read is tried again every [PREFERENCES_READ_RETRY_DELAY_MS].
             if (attempt == 0L) Log.e(TAG, "Preferences could not be read, retrying", cause)
-            delay(PREFERENCES_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
         .distinctUntilChanged()
@@ -484,7 +484,7 @@ class BoardRepository @Inject constructor(
             if (cause !is IOException) return@retryWhen false
             if (attempt == 0L) Log.e(TAG, "Unsaved changes flag could not be read, retrying", cause)
             emit(true)
-            delay(PREFERENCES_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
         .combine(unsavedInProcess) { isUnsaved, isUnsavedInProcess -> isUnsaved || isUnsavedInProcess }

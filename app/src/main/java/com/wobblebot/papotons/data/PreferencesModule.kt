@@ -23,6 +23,9 @@ private const val FILE_NAME = "settings"
 private const val CORRUPTED_COPY_SUFFIX = ".corrupted"
 private const val PARTIAL_COPY_SUFFIX = ".partial"
 
+/** Between two reads of a preferences file that could not be read (disk busy or full). */
+const val PREFERENCES_READ_RETRY_DELAY_MS = 10_000L
+
 /** Set on preferences restarted from an unreadable file, until an adult has acknowledged it. */
 val PREFERENCES_RESET = booleanPreferencesKey("preferences_reset")
 

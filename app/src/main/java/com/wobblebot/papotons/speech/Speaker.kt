@@ -18,7 +18,8 @@ interface Speaker {
 
     /**
      * Says [text] as a question, cutting everything (as [speak] with `interrupt`): its end rises even
-     * with a voice that ignores « ? ». Words touched meanwhile are said after it, in order.
+     * with a voice that ignores « ? ». Words touched meanwhile are said after it, in order. When the rise
+     * fails, the sentence is said flat.
      */
     fun ask(text: String)
 

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.Caregiver
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,7 +22,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "CaregiverRepository"
-private const val READ_RETRY_DELAY_MS = 10_000L
 private val CAREGIVERS = stringPreferencesKey("caregivers")
 
 /** L'accompagnant visé a disparu entre la lecture et l'écriture. */
@@ -46,7 +46,7 @@ class CaregiverRepository @Inject constructor(@CaregiversStore private val store
             if (cause !is IOException) return@retryWhen false
             if (attempt == 0L) Log.e(TAG, "Caregivers could not be read, falling back to the parental question, retrying", cause)
             emit(emptyList())
-            delay(READ_RETRY_DELAY_MS)
+            delay(PREFERENCES_READ_RETRY_DELAY_MS)
             true
         }
 

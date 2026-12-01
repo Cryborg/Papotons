@@ -77,6 +77,7 @@ class SettingsDialogTest {
     private val chosenThemes = mutableListOf<Pair<Long, ThemeChoice>>()
     private val previewedSpeechRates = mutableListOf<SpeechRate>()
     private val previewedTexts = mutableListOf<String>()
+    private val onlineQuestionsChanges = mutableListOf<Boolean>()
     private val frenchVoices = persistentListOf(VoiceOption("fr-a", Locale.FRANCE, isOffline = true), VoiceOption("fr-b", Locale.CANADA_FRENCH, isOffline = true, gender = VoiceGender.Female))
 
     private fun show(
@@ -87,6 +88,7 @@ class SettingsDialogTest {
         voices: ImmutableList<VoiceOption> = frenchVoices,
         boardName: String? = null,
         caregiverSession: CaregiverSession? = null,
+        onlineQuestions: OnlineQuestionsSetting = OnlineQuestionsSetting(isEnabled = false),
     ) {
         shownScreens = screens
         composeRule.setContent {
@@ -101,7 +103,7 @@ class SettingsDialogTest {
                         newScreenSize = BoardSize.STANDARD,
                         profiles = profiles,
                         voices = voices,
-                        isOnlineQuestionsEnabled = false,
+                        onlineQuestions = onlineQuestions,
                         caregivers = CaregiversUiState(caregivers),
                         hasUnsavedChanges = false,
                         isAppPinned = isAppPinned,
@@ -126,7 +128,7 @@ class SettingsDialogTest {
                             previewedVoices += name
                             previewedSpeechRates += rate
                         },
-                        onOnlineQuestionsChanged = {},
+                        onOnlineQuestionsChanged = { onlineQuestionsChanges += it },
                     ),
                     onPageChosen = { page = it },
                     onEditBoards = {},
@@ -245,6 +247,30 @@ class SettingsDialogTest {
 
         composeRule.onNodeWithText(string(R.string.voice_automatic)).assertIsNotSelected()
         composeRule.onNodeWithText(string(R.string.voice_chosen_missing)).assertDoesNotExist()
+    }
+
+    /** The online voice is a setting of the tablet: on even while a user's save runs, its failure said below it. */
+    @Test
+    fun theOnlineQuestionsSwitchTurnsOnAndShowsItsFailure() {
+        page = SettingsPage.Voice
+        show(
+            profiles = ProfilesUiState(leoAndAnna, openProfileId = 1, isWorking = true),
+            onlineQuestions = OnlineQuestionsSetting(isEnabled = false, isNotSaved = true),
+        )
+
+        composeRule.onNodeWithText(string(R.string.online_questions)).performScrollTo().assertIsOff().assertIsEnabled().performClick()
+        composeRule.onNodeWithText(string(R.string.online_questions_not_saved)).performScrollTo().assertIsDisplayed()
+
+        assertEquals(listOf(true), onlineQuestionsChanges)
+    }
+
+    @Test
+    fun aSavedOnlineQuestionsSwitchSaysNoFailure() {
+        page = SettingsPage.Voice
+        show(onlineQuestions = OnlineQuestionsSetting(isEnabled = true))
+
+        composeRule.onNodeWithText(string(R.string.online_questions)).performScrollTo().assertIsOn()
+        composeRule.onNodeWithText(string(R.string.online_questions_not_saved)).assertDoesNotExist()
     }
 
     /** Anna, ouverte, n'est pas protégée ; Léo, premier de la liste, l'est : la ligne suit l'utilisatrice ouverte. */

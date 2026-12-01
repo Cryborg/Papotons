@@ -340,6 +340,181 @@ class RecoveringSpeakerQuestionTest {
         assertTrue(engine(1).spoken.isEmpty())
     }
 
+    private fun RecoveringSpeaker.playing(): RecoveringSpeaker = also {
+        ask(QUESTION)
+        engine(0).synthesizeLast()
+        listener.onStarted(PLAYED_MS)
+        player.stopCount = 0
+    }
+
+    @Test
+    fun `an interrupting sentence cuts the question being played`() {
+        val speaker = readySpeaker().playing()
+
+        speaker.speak("bonjour", interrupt = true)
+
+        assertEquals(1, player.stopCount)
+    }
+
+    @Test
+    fun `stop cuts the question being played`() {
+        val speaker = readySpeaker().playing()
+
+        speaker.stop()
+
+        assertEquals(1, player.stopCount)
+    }
+
+    @Test
+    fun `a voice preview cuts the question being played`() {
+        val speaker = readySpeaker().playing()
+
+        speaker.preview("bonjour", "fr-b", SpeechRate.NORMAL)
+
+        assertEquals(1, player.stopCount)
+    }
+
+    @Test
+    fun `shutdown cuts the question being played`() {
+        val speaker = readySpeaker().playing()
+
+        speaker.shutdown()
+
+        assertEquals(1, player.stopCount)
+    }
+
+    @Test
+    fun `no sound in time while the player reads the file cuts it, and its late sound is ignored`() {
+        val speaker = readySpeaker()
+        speaker.ask(QUESTION)
+        speaker.speak("oui", interrupt = false)
+        engine(0).synthesizeLast()
+        val stopsBefore = player.stopCount
+
+        scheduler.runAll()
+        listener.onStarted(PLAYED_MS)
+        listener.onFinished()
+
+        assertEquals(stopsBefore + 1, player.stopCount)
+        assertEquals(listOf(QUESTION, "oui"), engine(0).spoken)
+        assertTrue(scheduler.pending.isEmpty())
+    }
+
+    @Test
+    fun `the listener of a replaced question is ignored`() {
+        val speaker = readySpeaker()
+        speaker.ask("tu as faim ?")
+        engine(0).synthesizeLast()
+        val stale = listener
+        speaker.ask(QUESTION)
+        speaker.speak("oui", interrupt = false)
+
+        stale.onStarted(PLAYED_MS)
+        stale.onFailed()
+        stale.onFinished()
+
+        assertTrue(engine(0).spoken.isEmpty())
+        assertEquals(QUESTION_PREPARATION_TIMEOUT_MS, scheduler.delays.last())
+        scheduler.runAll()
+        assertEquals(listOf(QUESTION, "oui"), engine(0).spoken)
+    }
+
+    @Test
+    fun `a question asked during the init holds the words touched after it`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.ask(QUESTION)
+        speaker.speak("oui", interrupt = false)
+
+        engine(0).callbacks.onInit(true)
+
+        assertEquals(QUESTION, engine(0).questions.single().text)
+        assertTrue(engine(0).spoken.isEmpty())
+        engine(0).synthesizeLast()
+        listener.onStarted(PLAYED_MS)
+        listener.onFinished()
+        assertEquals(listOf("oui"), engine(0).spoken)
+    }
+
+    @Test
+    fun `a question waiting for an engine without a local voice is said flat, then the words`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.ask(QUESTION)
+        speaker.speak("oui", interrupt = false)
+        engine(0).hasLocalVoice = false
+
+        engine(0).callbacks.onInit(true)
+
+        assertTrue(engine(0).questions.isEmpty())
+        assertEquals(listOf(QUESTION, "oui"), engine(0).spoken)
+    }
+
+    @Test
+    fun `the same engine ready again during a question still holds the words behind it`() {
+        val speaker = readySpeaker()
+        speaker.ask(QUESTION)
+        speaker.speak("oui", interrupt = false)
+
+        engine(0).callbacks.onInit(true)
+
+        assertTrue(engine(0).spoken.isEmpty())
+        engine(0).synthesizeLast()
+        listener.onStarted(PLAYED_MS)
+        listener.onFinished()
+        assertEquals(listOf("oui"), engine(0).spoken)
+    }
+
+    @Test
+    fun `a new question forgets the words waiting behind the previous one`() {
+        val speaker = readySpeaker()
+        speaker.ask("tu as faim ?")
+        speaker.speak("oui", interrupt = false)
+
+        speaker.ask(QUESTION)
+        engine(0).synthesizeLast()
+        listener.onStarted(PLAYED_MS)
+        listener.onFinished()
+
+        assertTrue(engine(0).spoken.isEmpty())
+    }
+
+    @Test
+    fun `a question cut before its end keeps the chosen voice`() {
+        val speaker = readySpeaker()
+        speaker.useVoice("fr-b")
+        speaker.ask(QUESTION)
+
+        engine(0).failLast(errorCode = null)
+
+        assertEquals("fr-b", engine(0).usedVoices.last())
+        assertEquals(listOf(QUESTION), engine(0).spoken)
+    }
+
+    @Test
+    fun `a file or request error keeps the chosen voice`() {
+        val speaker = readySpeaker()
+        speaker.useVoice("fr-b")
+
+        speaker.ask(QUESTION)
+        engine(0).failLast(TextToSpeech.ERROR_OUTPUT)
+        speaker.ask(QUESTION)
+        engine(0).failLast(TextToSpeech.ERROR_INVALID_REQUEST)
+
+        assertEquals("fr-b", engine(0).usedVoices.last())
+        assertEquals(listOf(QUESTION, QUESTION), engine(0).spoken)
+    }
+
+    @Test
+    fun `the online setting reaches the recreated engine`() {
+        val speaker = readySpeaker()
+        speaker.useOnlineQuestions(true)
+        engine(0).refusedText = QUESTION
+
+        speaker.ask(QUESTION)
+        engine(1).callbacks.onInit(true)
+
+        assertTrue(engine(1).questions.single().allowOnlineVoice)
+    }
+
     @Test
     fun `shutdown releases the player`() {
         val speaker = readySpeaker()

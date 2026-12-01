@@ -93,10 +93,10 @@ class AndroidSpeechEngine(
      * énoncé, il n'a jamais à être remis, et le débit de la tablette est relu à chaque fois.
      */
     private fun say(text: String, queueMode: Int, utteranceId: String, rate: SpeechRate): Boolean =
-        textToSpeech.speak(prepare(text, rate), queueMode, null, utteranceId) != TextToSpeech.ERROR
+        textToSpeech.speak(setRateAndCut(text, rate), queueMode, null, utteranceId) != TextToSpeech.ERROR
 
     /** Sets the rate of the next request and returns [text] cut to what the engine accepts. */
-    private fun prepare(text: String, rate: SpeechRate): String {
+    private fun setRateAndCut(text: String, rate: SpeechRate): String {
         val engineRate = engineSpeechRate(tabletSpeechRatePercent(), rate)
         if (textToSpeech.setSpeechRate(engineRate) != TextToSpeech.SUCCESS) Log.w(TAG, "Speech rate $engineRate refused")
         // À partir de la longueur maximale (incluse) le moteur refuse tout, ce qui passerait pour
@@ -136,11 +136,11 @@ class AndroidSpeechEngine(
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
-                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
+                if (utteranceId.isQuestionId()) mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) mainHandler.post { endQuestion(utteranceId, isWritten = false, errorCode = null) }
+                if (utteranceId.isQuestionId()) mainHandler.post { endQuestion(utteranceId, isWritten = false, errorCode = null) }
             }
 
             @Deprecated("Remplacée par onError(String, Int)")
@@ -153,7 +153,7 @@ class AndroidSpeechEngine(
                     Log.w(TAG, "Voice preview failed with error $errorCode")
                     return
                 }
-                if (utteranceId?.startsWith(QUESTION_ID_PREFIX) == true) {
+                if (utteranceId.isQuestionId()) {
                     mainHandler.post { endQuestion(utteranceId, isWritten = false, errorCode = errorCode) }
                     return
                 }
@@ -235,19 +235,21 @@ class AndroidSpeechEngine(
     override fun synthesizeQuestion(text: String, questionId: Long, allowOnlineVoice: Boolean): Boolean {
         // Stopped first, as for a preview: the voice set next must not be flushed.
         stop()
+        // A question is asked only once the previous one is given up: an engine reconnected meanwhile may never end it.
+        forgetPendingQuestions()
         val file = try {
             File.createTempFile(QUESTION_FILE_PREFIX, QUESTION_FILE_SUFFIX, questionsDirectory().apply { mkdirs() })
         } catch (exception: IOException) {
-            Log.e(TAG, "No file to write the question to", exception)
-            mainHandler.post { callbacks.onQuestionSynthesisFailed(questionId, errorCode = null, withOnlineVoice = false) }
-            return true
+            return failWithoutFile(questionId, exception)
+        } catch (exception: SecurityException) {
+            return failWithoutFile(questionId, exception)
         }
         val twin = if (allowOnlineVoice) onlineTwin() else null
         val withOnlineVoice = twin != null && setVoice(twin)
         val utteranceId = QUESTION_ID_PREFIX + ++questionUtteranceCount
         pendingQuestions[utteranceId] = PendingQuestion(questionId, file, withOnlineVoice)
         val isAccepted = try {
-            textToSpeech.synthesizeToFile(prepare(text, wantedRate), null, file, utteranceId) != TextToSpeech.ERROR
+            textToSpeech.synthesizeToFile(setRateAndCut(text, wantedRate), null, file, utteranceId) != TextToSpeech.ERROR
         } catch (exception: RuntimeException) {
             Log.w(TAG, "Question synthesis failed", exception)
             false
@@ -264,6 +266,13 @@ class AndroidSpeechEngine(
             file.delete()
         }
         return isAccepted && isUserVoiceBack
+    }
+
+    /** Accepted, then failed: the question is said flat, as after a synthesis error. */
+    private fun failWithoutFile(questionId: Long, exception: Exception): Boolean {
+        Log.e(TAG, "No file to write the question to", exception)
+        mainHandler.post { callbacks.onQuestionSynthesisFailed(questionId, errorCode = null, withOnlineVoice = false) }
+        return true
     }
 
     /** The online twin of the user's voice, only when that voice itself is in place. */
@@ -286,8 +295,8 @@ class AndroidSpeechEngine(
         return result == TextToSpeech.SUCCESS
     }
 
-    private fun endQuestion(utteranceId: String, isWritten: Boolean, errorCode: Int?) {
-        val question = pendingQuestions.remove(utteranceId) ?: return
+    private fun endQuestion(utteranceId: String?, isWritten: Boolean, errorCode: Int?) {
+        val question = utteranceId?.let(pendingQuestions::remove) ?: return
         if (isWritten) {
             callbacks.onQuestionSynthesized(question.questionId, question.file)
             return
@@ -298,9 +307,13 @@ class AndroidSpeechEngine(
 
     private fun questionsDirectory() = File(context.cacheDir, QUESTIONS_DIRECTORY)
 
-    /** Left by an app killed or an engine shut down while writing a question. */
+    /**
+     * Left by an app killed or an engine shut down while writing a question. Those still being written
+     * stay: the same engine calls `configure` again after a reconnection and may still end its question.
+     */
     private fun deleteQuestionFiles() {
-        questionsDirectory().listFiles()?.forEach(File::delete)
+        val beingWritten = pendingQuestions.values.mapTo(HashSet()) { it.file }
+        questionsDirectory().listFiles()?.filterNot { it in beingWritten }?.forEach(File::delete)
     }
 
     /**
@@ -345,7 +358,15 @@ class AndroidSpeechEngine(
         } catch (exception: RuntimeException) {
             Log.w(TAG, "Text-to-speech shutdown failed", exception)
         }
+        forgetPendingQuestions()
     }
+
+    private fun forgetPendingQuestions() {
+        pendingQuestions.values.forEach { it.file.delete() }
+        pendingQuestions.clear()
+    }
+
+    private fun String?.isQuestionId() = this?.startsWith(QUESTION_ID_PREFIX) == true
 
     private fun Voice.toOption() = VoiceOption(
         name = name,

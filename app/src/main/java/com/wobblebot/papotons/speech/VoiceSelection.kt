@@ -22,6 +22,18 @@ private val MISSING_VOICE_ERRORS = setOf(
     TextToSpeech.ERROR_NOT_INSTALLED_YET,
 )
 
+/** Google's engine names the offline and online voices of a speaker alike, but for this suffix. `null`: no known twin. */
+fun networkTwinName(voiceName: String): String? =
+    if (voiceName.endsWith(LOCAL_VOICE_SUFFIX)) voiceName.removeSuffix(LOCAL_VOICE_SUFFIX) + NETWORK_VOICE_SUFFIX else null
+
+private const val LOCAL_VOICE_SUFFIX = "-local"
+private const val NETWORK_VOICE_SUFFIX = "-network"
+
+/** The question file could not be written, or the request was malformed: no reason to drop the chosen voice. */
+fun isVoiceIndependentError(errorCode: Int): Boolean = errorCode in VOICE_INDEPENDENT_ERRORS
+
+private val VOICE_INDEPENDENT_ERRORS = setOf(TextToSpeech.ERROR_OUTPUT, TextToSpeech.ERROR_INVALID_REQUEST)
+
 enum class VoiceGender { Female, Male }
 
 /** Ce qu'on sait d'une voix du moteur, sans dépendre de `android.speech.tts.Voice`. */
