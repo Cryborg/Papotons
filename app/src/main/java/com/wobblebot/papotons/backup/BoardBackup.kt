@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
 import android.content.ContentResolver
 import android.content.Context

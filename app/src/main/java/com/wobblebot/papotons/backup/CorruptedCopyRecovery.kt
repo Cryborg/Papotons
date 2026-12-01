@@ -1,5 +1,7 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
+import com.wobblebot.papotons.apps.isValidApp
+import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardOrigin
 import com.wobblebot.papotons.data.board.CellEntity
@@ -14,11 +16,9 @@ import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.domain.WordCategory
-import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 
 /** Le premier schéma avec des utilisateurs. */

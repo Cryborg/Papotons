@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.apps.AppsSettingsActions
 import com.wobblebot.papotons.caregiver.Caregiver
 import com.wobblebot.papotons.caregiver.CaregiverActions
 import com.wobblebot.papotons.caregiver.CaregiversUiState

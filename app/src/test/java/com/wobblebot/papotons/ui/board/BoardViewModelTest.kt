@@ -7,8 +7,8 @@ import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import com.wobblebot.papotons.backup.BackupContent
 import com.wobblebot.papotons.data.FakePreferences
-import com.wobblebot.papotons.data.backup.BackupContent
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity

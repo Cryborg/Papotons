@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.backup
+package com.wobblebot.papotons.backup
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement

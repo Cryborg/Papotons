@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.settings
+package com.wobblebot.papotons.apps
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -41,18 +41,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.InstalledApp
-import com.wobblebot.papotons.domain.AppLink
-import com.wobblebot.papotons.domain.DEFAULT_APP_MINUTES
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
-import com.wobblebot.papotons.domain.ONE_HOUR_MINUTES
 import com.wobblebot.papotons.ui.DialogSystemBars
 import com.wobblebot.papotons.ui.board.AppIcon
-import com.wobblebot.papotons.ui.board.AppsFailure
-import com.wobblebot.papotons.ui.board.AppsUiState
 import com.wobblebot.papotons.ui.board.LocalAppAvailability
-import com.wobblebot.papotons.ui.board.appName
+import com.wobblebot.papotons.ui.settings.AddButton
+import com.wobblebot.papotons.ui.settings.FailureText
+import com.wobblebot.papotons.ui.settings.PAGE_PADDING
+import com.wobblebot.papotons.ui.settings.PageExplanation
+import com.wobblebot.papotons.ui.settings.ROW_HORIZONTAL_PADDING
+import com.wobblebot.papotons.ui.settings.ROW_ICON_SPACING
+import com.wobblebot.papotons.ui.settings.ROW_VERTICAL_PADDING
+import com.wobblebot.papotons.ui.settings.SettingsCard
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

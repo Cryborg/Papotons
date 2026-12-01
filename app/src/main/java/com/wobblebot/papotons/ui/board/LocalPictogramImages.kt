@@ -3,7 +3,7 @@ package com.wobblebot.papotons.ui.board
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.domain.AppLink
+import com.wobblebot.papotons.apps.AppLink
 
 /** L'image d'un picto par son identifiant. Sans fournisseur (aperçus, tests), aucune image. */
 val LocalPictogramImages = staticCompositionLocalOf<(Long) -> ImageBitmap?> { { null } }

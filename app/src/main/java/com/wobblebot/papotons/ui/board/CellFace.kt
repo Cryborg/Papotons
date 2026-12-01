@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import com.wobblebot.papotons.apps.AppLink
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.domain.AppLink
 import com.wobblebot.papotons.domain.Picture
 
 private val CELL_CONTENT_PADDING = 6.dp

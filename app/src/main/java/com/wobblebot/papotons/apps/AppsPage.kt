@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.board
+package com.wobblebot.papotons.apps
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +18,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.domain.AppLink
-import com.wobblebot.papotons.domain.APPS_PAGE_COLUMNS
-import com.wobblebot.papotons.domain.APPS_PAGE_ROWS
+import com.wobblebot.papotons.ui.board.BOARD_CARD_BORDER_WIDTH
+import com.wobblebot.papotons.ui.board.BoardCardShape
+import com.wobblebot.papotons.ui.board.CELL_SPACING
+import com.wobblebot.papotons.ui.board.CellFace
+import com.wobblebot.papotons.ui.board.GRID_PADDING
+import com.wobblebot.papotons.ui.board.LocalAppAvailability
+import com.wobblebot.papotons.ui.board.LocalAppLabels
 import kotlinx.collections.immutable.ImmutableList
 
 const val APPS_PAGE_TEST_TAG = "apps_page"

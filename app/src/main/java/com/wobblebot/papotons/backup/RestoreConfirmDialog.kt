@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.backup
+package com.wobblebot.papotons.backup
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
-import com.wobblebot.papotons.data.backup.RecoveryReport
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 

@@ -2,7 +2,7 @@ package com.wobblebot.papotons
 
 import android.app.Application
 import android.util.Log
-import com.wobblebot.papotons.data.backup.BoardBackup
+import com.wobblebot.papotons.backup.BoardBackup
 import com.wobblebot.papotons.data.photo.CellPhotos
 import com.wobblebot.papotons.data.pictogram.PictogramImages
 import dagger.hilt.android.HiltAndroidApp

@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper

@@ -1,5 +1,6 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
+import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FIRST_USER_BOARD_ID
@@ -9,7 +10,6 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

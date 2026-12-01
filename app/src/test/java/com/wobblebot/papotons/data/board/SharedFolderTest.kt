@@ -2,8 +2,8 @@ package com.wobblebot.papotons.data.board
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.FakePreferences
-import com.wobblebot.papotons.data.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.CellContent

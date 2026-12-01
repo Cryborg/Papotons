@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.backup
+package com.wobblebot.papotons.backup
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
@@ -6,12 +6,6 @@ import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.wobblebot.papotons.data.FakePreferences
-import com.wobblebot.papotons.data.backup.BackupContent
-import com.wobblebot.papotons.data.backup.BackupRefusedException
-import com.wobblebot.papotons.data.backup.BackupStore
-import com.wobblebot.papotons.data.backup.PendingRestore
-import com.wobblebot.papotons.data.backup.RecoveryReport
-import com.wobblebot.papotons.data.backup.RefusalReason
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.board.BoardRepository

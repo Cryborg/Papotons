@@ -1,17 +1,12 @@
-package com.wobblebot.papotons.ui.board
+package com.wobblebot.papotons.apps
 
 import android.content.Intent
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppSession
-import com.wobblebot.papotons.apps.InstalledApps
-import com.wobblebot.papotons.apps.canLaunchApp
 import com.wobblebot.papotons.data.board.BoardRepository
-import com.wobblebot.papotons.domain.AppLink
-import com.wobblebot.papotons.domain.DEFAULT_APP_MINUTES
+import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
 import com.wobblebot.papotons.ui.settings.SettingsWork
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList

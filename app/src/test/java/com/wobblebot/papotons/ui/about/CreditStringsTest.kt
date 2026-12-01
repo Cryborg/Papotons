@@ -1,9 +1,9 @@
 package com.wobblebot.papotons.ui.about
 
-import com.wobblebot.papotons.data.backup.ARASAAC_AUTHOR
-import com.wobblebot.papotons.data.backup.ARASAAC_LICENSE_TYPE
-import com.wobblebot.papotons.data.backup.ARASAAC_ORIGIN
-import com.wobblebot.papotons.data.backup.ARASAAC_OWNER
+import com.wobblebot.papotons.backup.ARASAAC_AUTHOR
+import com.wobblebot.papotons.backup.ARASAAC_LICENSE_TYPE
+import com.wobblebot.papotons.backup.ARASAAC_ORIGIN
+import com.wobblebot.papotons.backup.ARASAAC_OWNER
 import com.wobblebot.papotons.resourceStrings
 import org.junit.Assert.assertTrue
 import java.io.File

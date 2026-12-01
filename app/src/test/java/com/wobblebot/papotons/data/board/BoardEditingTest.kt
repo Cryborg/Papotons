@@ -1,6 +1,9 @@
 package com.wobblebot.papotons.data.board
 
 import android.content.Context
+import com.wobblebot.papotons.backup.MAX_BOARD_ID
+import com.wobblebot.papotons.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.BoardSize
@@ -12,9 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import android.database.sqlite.SQLiteConstraintException
 import com.wobblebot.papotons.data.CORRUPTED_DATABASES_DIRECTORY
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
-import com.wobblebot.papotons.data.backup.MAX_BOARD_ID
-import com.wobblebot.papotons.data.backup.MAX_CELLS
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

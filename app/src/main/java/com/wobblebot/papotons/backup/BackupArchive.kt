@@ -1,5 +1,7 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
+import com.wobblebot.papotons.apps.isValidApp
+import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.MAX_SCREEN_POSITION
@@ -12,10 +14,8 @@ import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.data.profile.legacyCoreBoardId
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
-import com.wobblebot.papotons.domain.isValidApp
 import com.wobblebot.papotons.domain.storableVoiceName
 import org.json.JSONArray
 import org.json.JSONException

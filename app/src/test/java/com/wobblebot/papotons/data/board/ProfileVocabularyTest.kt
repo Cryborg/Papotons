@@ -1,7 +1,7 @@
 package com.wobblebot.papotons.data.board
 
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
-import com.wobblebot.papotons.data.backup.MAX_CELLS
+import com.wobblebot.papotons.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.domain.BoardSize
 import org.junit.Assert.assertEquals

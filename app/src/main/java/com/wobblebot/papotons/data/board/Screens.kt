@@ -1,7 +1,7 @@
 package com.wobblebot.papotons.data.board
 
 import android.database.sqlite.SQLiteException
-import com.wobblebot.papotons.data.backup.MAX_BOARDS
+import com.wobblebot.papotons.backup.MAX_BOARDS
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 

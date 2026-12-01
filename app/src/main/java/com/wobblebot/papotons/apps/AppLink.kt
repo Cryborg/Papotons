@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.domain
+package com.wobblebot.papotons.apps
 
 import androidx.compose.runtime.Immutable
 

@@ -1,18 +1,12 @@
-package com.wobblebot.papotons.ui.board
+package com.wobblebot.papotons.apps
 
 import android.content.Context
 import android.content.Intent
-import com.wobblebot.papotons.apps.AppAvailability
-import com.wobblebot.papotons.apps.AppSession
-import com.wobblebot.papotons.apps.InstalledApps
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
-import com.wobblebot.papotons.domain.AppLink
-import com.wobblebot.papotons.domain.DEFAULT_APP_MINUTES
-import com.wobblebot.papotons.domain.MAX_APPS_PER_PROFILE
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers

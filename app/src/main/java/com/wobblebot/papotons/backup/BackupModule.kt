@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.data.backup
+package com.wobblebot.papotons.backup
 
 import dagger.Binds
 import dagger.Module

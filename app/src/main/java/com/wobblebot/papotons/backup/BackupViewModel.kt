@@ -1,4 +1,4 @@
-package com.wobblebot.papotons.ui.backup
+package com.wobblebot.papotons.backup
 
 import android.net.Uri
 import android.database.sqlite.SQLiteException
@@ -7,10 +7,6 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wobblebot.papotons.data.backup.BackupRefusedException
-import com.wobblebot.papotons.data.backup.BackupStore
-import com.wobblebot.papotons.data.backup.PendingRestore
-import com.wobblebot.papotons.data.backup.RefusalReason
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.ui.board.PHOTO_REQUEST_TIMEOUT_MS
 import com.wobblebot.papotons.ui.board.STOP_TIMEOUT_MS
