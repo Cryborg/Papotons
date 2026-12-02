@@ -58,7 +58,6 @@ Points que `plan-reviewer` doit attaquer en plus de sa checklist générique.
 - Décisions actées : `docs/TODO.md` § Décisions actées
 - Procédures : `docs/regles/`
 - Contexte et étude : `docs/ETUDE.md`
-- Bugs résolus et traces : `.claude/memory.md`
 - Mémoire auto : `.claude/memoire-auto/` (lien symbolique depuis `~/.claude/projects/-home-franck-projets-Papotons/memory`)
 - Dette : `docs/TODO.md`
 
