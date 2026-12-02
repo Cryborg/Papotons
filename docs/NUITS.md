@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-02
+
+- Tâches : `testDebugUnitTest` et `lintDebug` verts en une série (55 s), aucun schéma Room neuf ; tournée lancée à la main à 7 h 49.
+- Part : 5 commits importés du cloud (commentaires rendus justes, audit du 2026-12-01, tri du chantier, tranche tournante, état de la tournée) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-11-29
 
 - Tâches : aucune, le lot ne touche ni code ni ressource. 3 commits importés de la tournée cloud.
