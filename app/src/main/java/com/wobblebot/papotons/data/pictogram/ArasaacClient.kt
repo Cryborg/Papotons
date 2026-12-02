@@ -39,8 +39,8 @@ class ResponseTooLargeException(maxBytes: Int) : ArasaacException("Response larg
 class TooManyResultsException(cause: Throwable) : ArasaacException("Too many results", cause)
 
 /**
- * L'API publique d'ARASAAC, seul réseau de l'appli (invariant 1). Couture de test : l'écran de
- * recherche se teste sur la JVM avec un faux.
+ * L'API publique d'ARASAAC, seul serveur que l'appli contacte elle-même (invariant 1). Couture de test :
+ * l'écran de recherche se teste sur la JVM avec un faux.
  */
 interface ArasaacClient {
     /** Au plus [MAX_RESULTS] pictos, sans ceux marqués `sex` ou `violence` (appli pour enfants). */

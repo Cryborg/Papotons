@@ -16,7 +16,7 @@ import com.wobblebot.papotons.R
 private val VERSION_LINE_VERTICAL_PADDING = 16.dp
 
 /**
- * Version de l'appli, en bas des réglages : « Version 1.4.0 (27) ».
+ * Version de l'appli, en bas de la modale À propos (Réglages > À propos) : « Version 1.4.0 (27) ».
  *
  * Chasse fixe : c'est la seule chaîne de l'appli qu'un utilisateur recopie caractère par caractère
  * ou lit à voix haute, et le pas constant y sépare les groupes de chiffres tout en

@@ -388,7 +388,7 @@ abstract class BoardDao {
         updateAppMinutes(profileId, packageName, minutes)
     }
 
-    /** Les autres gardent leur rang : aucune ne change de place sur la page sans que l'adulte la touche. */
+    /** Les autres gardent leur `position` : le menu garde leur ordre, les suivantes remontent d'une ligne. */
     @Query("DELETE FROM profile_apps WHERE profile_id = :profileId AND package_name = :packageName")
     abstract suspend fun removeApp(profileId: Long, packageName: String): Int
 
