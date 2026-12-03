@@ -16,4 +16,5 @@ Toujours préfixer `connectedDebugAndroidTest` par `ANDROID_SERIAL=emulator-5554
 - Pour voir un changement sur la tablette : `adb -s <série de la tablette> install -r app/build/outputs/apk/debug/app-debug.apk` (mise à jour, données gardées), puis `adb -s <série de la tablette> exec-out screencap -p`. Ne rien y créer ni modifier : demander à Franck de le faire.
 - Ne pas lancer d'autre commande adb vers un appareil pendant que la suite instrumentée tourne : le 2026-11-07, une installation sur la tablette en pleine suite a coïncidé avec un test bloqué 25 min (cause non prouvée).
 - Lancer la suite complète avec `timeout 580` devant, pour qu'un test bloqué ne fige pas la session.
+- Plusieurs classes : un appel par classe (`-Pandroid.testInstrumentationRunnerArguments.class=<classe>`), puis compter les `classname` du XML de `app/build/outputs/androidTest-results/connected/debug/`. Le 2026-12-03, `class=A,B,C` passé par la file Gradle n'a lancé que A, avec un BUILD SUCCESSFUL (cause non cherchée).
 - Vérifier `adb devices` avant toute installation ; arrêter l'émulateur à la fin (`adb -s emulator-5554 emu kill`).
