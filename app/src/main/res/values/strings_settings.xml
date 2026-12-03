@@ -51,7 +51,11 @@
     <!-- Size name, then rows × columns of its home, taken from BoardSize. -->
     <string name="board_size_title">%1$s (%2$d × %3$d)</string>
     <!-- Cell count of its home, then what the size suits. -->
-    <string name="board_size_description">%1$d cases : %2$s</string>
+    <plurals name="board_size_description">
+        <item quantity="one">%1$d case : %2$s</item>
+        <item quantity="many">%1$d cases : %2$s</item>
+        <item quantity="other">%1$d cases : %2$s</item>
+    </plurals>
     <string name="board_size_large_cells">Grandes cases</string>
     <string name="board_size_large_cells_description">premiers pas, difficultés pour viser, téléphone même couché.</string>
     <string name="board_size_medium">Moyennes</string>

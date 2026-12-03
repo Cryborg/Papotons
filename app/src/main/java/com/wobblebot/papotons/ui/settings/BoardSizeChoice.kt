@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -67,7 +68,10 @@ private fun BoardSize.usage(): Int = when (this) {
 internal fun BoardSize.title(): String = stringResource(R.string.board_size_title, stringResource(label()), homeRowCount, homeColumnCount)
 
 @Composable
-private fun BoardSize.description(): String = stringResource(R.string.board_size_description, homeRowCount * homeColumnCount, stringResource(usage()))
+private fun BoardSize.description(): String {
+    val cellCount = homeRowCount * homeColumnCount
+    return pluralStringResource(R.plurals.board_size_description, cellCount, cellCount, stringResource(usage()))
+}
 
 /**
  * Les trois tailles en cartes empilées (lisibles à police agrandie), groupe radio : le bouton radio dit
