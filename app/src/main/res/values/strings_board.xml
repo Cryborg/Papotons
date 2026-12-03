@@ -10,9 +10,12 @@
     <string name="message_question">Poser la question</string>
     <string name="message_delete_last">Effacer le dernier mot</string>
     <string name="message_clear">Tout effacer</string>
-    <!-- Titre de la liste ouverte par un appui long sur la ligne de la phrase, et action TalkBack qui l'ouvre. -->
+    <!-- Titre de la liste ouverte par un appui long sur la ligne de la phrase. -->
     <string name="sentence_history">Phrases déjà dites</string>
     <string name="sentence_history_close">Fermer les phrases déjà dites</string>
+    <string name="sentence_history_open">Ouvrir les phrases déjà dites</string>
+    <!-- Read by TalkBack on the sentence line while the list is open. -->
+    <string name="sentence_history_shown">Phrases déjà dites ouvertes</string>
     <string name="sentence_history_empty">Aucune phrase dite pour l\'instant</string>
     <string name="sentence_history_remove">Retirer « %1$s » de l\'historique</string>
     <!-- Alerte de la barre du haut et titre de la modale, quand la base a été trouvée vide. -->

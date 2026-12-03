@@ -50,19 +50,19 @@ import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 private const val SCRIM_ALPHA = 0.32f
 private val MENU_CORNER = 16.dp
 private val MENU_ELEVATION = 3.dp
-private val MENU_ENTRY_MIN_HEIGHT = 48.dp
-private val MENU_ENTRY_PADDING = 16.dp
+internal val MENU_ENTRY_MIN_HEIGHT = 48.dp
+internal val MENU_ENTRY_PADDING = 16.dp
 private val MENU_ENTRY_ICON_SPACING = 12.dp
 
-/** What the scrim covers leaves TalkBack and the keyboard focus too: only the bottom bar and the menu answer. */
+/** What the scrim covers leaves TalkBack and the keyboard focus too: only what it leaves uncovered answers. */
 internal val CoveredByBarMenu: Modifier = Modifier
     .clearAndSetSemantics {}
     .focusProperties { onEnter = { cancelFocusChange() } }
     .focusGroup()
 
 /**
- * Over the top bar and the grid while the menu is open: it takes every touch and closes nothing, so
- * no entry of the menu ever stands where the child expects a cell that would answer.
+ * Over what the menu covers while it is open: it takes every touch and closes nothing, so no entry of
+ * the menu ever stands where the child expects a cell that would answer.
  */
 @Composable
 internal fun BarMenuScrim(modifier: Modifier = Modifier) {
@@ -111,8 +111,11 @@ internal const val READ_AFTER_THE_BAR = 1f
 /** TalkBack reads a menu opened from the bar's first button before the bar, instead of after all of it. */
 internal const val READ_BEFORE_THE_BAR = -1f
 
+/** TalkBack reads a menu where it stands, between the bar it opened from and what follows. */
+internal const val READ_IN_PLACE = 0f
+
 /**
- * A menu of the bottom bar, resting on it above the scrim. It scrolls when the window is too low for
+ * A menu of a bar, resting on it above the scrim. It scrolls when the window is too low for
  * its entries. [content] receives the focus requester of its first entry to attach where the keyboard
  * and switch users should land, instead of searching for the menu. [traversalIndex]: where TalkBack
  * reads it, the grid and the top bar being hidden from it meanwhile.

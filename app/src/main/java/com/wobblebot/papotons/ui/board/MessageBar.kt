@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,12 +26,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
@@ -41,6 +48,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
@@ -53,6 +61,9 @@ private val SENTENCE_CONTENT_PADDING = 12.dp
 private val WORD_VERTICAL_PADDING = 4.dp
 private val WORD_SPACING = 12.dp
 private val COMPACT_WORD_PICTURE_SPACING = 4.dp
+
+/** The keys that press a button, as foundation's `clickable` reads them. */
+private val ACTIVATION_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.Spacebar)
 
 /**
  * The current sentence, « ? » that ends it as a question, and its erase buttons, as tall as the top bar.
@@ -74,7 +85,8 @@ fun MessageBar(
 ) {
     val hasWords = words.isNotEmpty()
     val tapLabel = stringResource(if (isHistoryOpen) R.string.sentence_history_close else R.string.message_speak)
-    val historyLabel = stringResource(if (isHistoryOpen) R.string.sentence_history_close else R.string.sentence_history)
+    val openHistoryLabel = stringResource(R.string.sentence_history_open)
+    val openHistoryState = stringResource(R.string.sentence_history_shown)
     val canTap = hasWords || isHistoryOpen
     val onTap = if (isHistoryOpen) onToggleHistory else onSpeak
     val interactionSource = remember { MutableInteractionSource() }
@@ -82,6 +94,7 @@ fun MessageBar(
     val currentCanTap by rememberUpdatedState(canTap)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnToggleHistory by rememberUpdatedState(onToggleHistory)
+    var isKeyLongPress by remember { mutableStateOf(false) }
     val hint = stringResource(R.string.message_hint)
     // LazyRow ne compose que les mots visibles : TalkBack lirait une phrase tronquée.
     val sentence = if (hasWords) sentenceText(words) else hint
@@ -99,8 +112,9 @@ fun MessageBar(
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
-                    // TalkBack lit toute la phrase, puis annonce ses actions, posées ici plutôt que par un
-                    // `clickable` : une ligne vide ne propose aucun appui simple qui ne ferait rien.
+                    // Not a `clickable`, which would offer an empty line a tap that does nothing: TalkBack reads
+                    // the whole sentence, then the actions set here; the keys a `clickable` handles are handled
+                    // below, a long key press opening the sentences already said as a long touch does.
                     .semantics(mergeDescendants = true) {
                         contentDescription = sentence
                         role = Role.Button
@@ -110,13 +124,34 @@ fun MessageBar(
                                 true
                             }
                         }
-                        onLongClick(label = historyLabel) {
-                            onToggleHistory()
-                            true
+                        if (isHistoryOpen) {
+                            stateDescription = openHistoryState
+                        } else {
+                            onLongClick(label = openHistoryLabel) {
+                                onToggleHistory()
+                                true
+                            }
                         }
                     }
                     .clip(BoardCardShape)
                     .indication(interactionSource, ripple())
+                    .onKeyEvent { event ->
+                        if (event.key !in ACTIVATION_KEYS) return@onKeyEvent false
+                        // Acts on the release only: opened on the long press, the list would take the focus and
+                        // the release would choose its first sentence in place of the line.
+                        when (event.type) {
+                            KeyEventType.KeyDown -> {
+                                if (event.nativeKeyEvent.repeatCount == 0) isKeyLongPress = false
+                                if (event.nativeKeyEvent.isLongPress) isKeyLongPress = true
+                            }
+                            KeyEventType.KeyUp -> when {
+                                isKeyLongPress -> currentOnToggleHistory()
+                                currentCanTap -> currentOnTap()
+                            }
+                        }
+                        true
+                    }
+                    .focusable(interactionSource = interactionSource)
                     .pointerInput(interactionSource) {
                         detectTapGestures(
                             onPress = { offset ->

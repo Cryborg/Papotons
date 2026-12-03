@@ -743,10 +743,23 @@ fun BoardScreen(
     BackHandler(enabled = isMenuOpen || isHistoryOpen, onBack = closeMenus)
     // Editing replaces the sentence line: no list left open over the edit banner.
     LaunchedEffect(state.isEditing) { if (state.isEditing) isHistoryOpen = false }
-    /** Any other action of the top bar closes the list first. */
-    fun closingHistory(action: () -> Unit): () -> Unit = {
-        isHistoryOpen = false
-        action()
+    // Remembered: wrappers made anew at each composition would recompose the top bar at each word touched.
+    val closing = remember(actions) {
+        fun closingHistory(action: () -> Unit): () -> Unit = {
+            isHistoryOpen = false
+            action()
+        }
+        actions.copy(
+            onBack = closingHistory(actions.onBack),
+            onHome = closingHistory(actions.onHome),
+            onSpeechAlertClick = closingHistory(actions.onSpeechAlertClick),
+            onMutedAlertClick = closingHistory(actions.onMutedAlertClick),
+            onLostBoardsAlertClick = closingHistory(actions.onLostBoardsAlertClick),
+            onStartEditing = closingHistory(actions.onStartEditing),
+            onAskQuestion = closingHistory(actions.onAskQuestion),
+            onDeleteLastWord = closingHistory(actions.onDeleteLastWord),
+            onClearMessage = closingHistory(actions.onClearMessage),
+        )
     }
     // The list emptied in the Settings, or editing started: no empty menu left open.
     LaunchedEffect(hasAppsButton) { if (!hasAppsButton && openMenu == BarMenuKind.Apps) openMenu = null }
@@ -770,12 +783,12 @@ fun BoardScreen(
                         speechStatus = state.speechStatus,
                         hasLostBoards = state.hasLostBoards,
                         isMuted = state.isMuted,
-                        onBack = closingHistory(actions.onBack),
-                        onHome = closingHistory(actions.onHome),
-                        onSpeechAlertClick = closingHistory(actions.onSpeechAlertClick),
-                        onMutedAlertClick = closingHistory(actions.onMutedAlertClick),
-                        onLostBoardsAlertClick = closingHistory(actions.onLostBoardsAlertClick),
-                        onStartEditing = closingHistory(actions.onStartEditing).takeIf { state.isCaregiverMode && !state.isEditing && state.board != null },
+                        onBack = closing.onBack,
+                        onHome = closing.onHome,
+                        onSpeechAlertClick = closing.onSpeechAlertClick,
+                        onMutedAlertClick = closing.onMutedAlertClick,
+                        onLostBoardsAlertClick = closing.onLostBoardsAlertClick,
+                        onStartEditing = closing.onStartEditing.takeIf { state.isCaregiverMode && !state.isEditing && state.board != null },
                     ) { hasQuestionButton ->
                         if (state.isEditing) {
                             EditBanner(
@@ -794,10 +807,10 @@ fun BoardScreen(
                                     openMenu = null
                                     isHistoryOpen = !isHistoryOpen
                                 },
-                                onAskQuestion = closingHistory(actions.onAskQuestion),
+                                onAskQuestion = closing.onAskQuestion,
                                 hasQuestionButton = hasQuestionButton,
-                                onDeleteLastWord = closingHistory(actions.onDeleteLastWord),
-                                onClear = closingHistory(actions.onClearMessage),
+                                onDeleteLastWord = closing.onDeleteLastWord,
+                                onClear = closing.onClearMessage,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -996,3 +1009,5 @@ private fun BoardScreenPreview() {
         )
     }
 }
+
+/** The top bar's actions, each closing the sentences already said first. */

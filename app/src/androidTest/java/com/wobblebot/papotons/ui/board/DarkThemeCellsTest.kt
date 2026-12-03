@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,6 +26,7 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.grammar.GrammaticalPerson
+import com.wobblebot.papotons.grammar.SentenceToken
 import com.wobblebot.papotons.grammar.Tense
 import com.wobblebot.papotons.grammar.VerbForms
 import com.wobblebot.papotons.grammar.VerbFormsGrid
@@ -137,5 +140,19 @@ class DarkThemeCellsTest {
         }
 
         assertLightWithDarkLabel("form", composeRule.onNodeWithContentDescription(context.getString(R.string.conjugation_infinitive_description, "aimer")))
+    }
+
+    @Test
+    fun theSentencesAlreadySaidStayLightOnTheDarkPage() {
+        val sentence = SaidSentence(1, persistentListOf(SentenceToken("je", persistentListOf()), SentenceToken("veux", persistentListOf())))
+        composeRule.setContent {
+            PapotonsTheme(isDark = true) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SentenceHistoryMenu(persistentListOf(sentence), onChosen = {}, onRemoved = {})
+                }
+            }
+        }
+
+        assertLightWithDarkLabel("sentence already said", composeRule.onNode(hasClickAction() and hasContentDescription("je veux")))
     }
 }

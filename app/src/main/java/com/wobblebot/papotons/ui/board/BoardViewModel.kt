@@ -38,6 +38,7 @@ import com.wobblebot.papotons.speech.Speaker
 import com.wobblebot.papotons.speech.VoiceOption
 import com.wobblebot.papotons.ui.settings.SettingsPage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -332,11 +333,11 @@ class BoardViewModel @Inject constructor(
                 editor = secondary.editor,
                 pictogramSearch = secondary.pictogramSearch,
             )
-        }.combine(combine(verbForms, keyboard, sentenceHistory, ::Triple)) { state, (page, typing, history) ->
+        }.combine(combine(verbForms, keyboard, saidSentences(), ::Triple)) { state, (page, typing, history) ->
             state.copy(
                 verbForms = page,
                 keyboard = typing,
-                sentenceHistory = history.map { SaidSentence(it.id, sentenceTokens(it.words).toImmutableList()) }.toImmutableList(),
+                sentenceHistory = history,
             )
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
@@ -539,11 +540,15 @@ class BoardViewModel @Inject constructor(
         viewModelScope.launch { repository.recordSentence(profileId, words) }
     }
 
+    /** Shaped for the screen once per change of the history, not at each word touched. */
+    private fun saidSentences(): Flow<ImmutableList<SaidSentence>> =
+        sentenceHistory.map { history -> history.map { SaidSentence(it.id, sentenceTokens(it.words).toImmutableList()) }.toImmutableList() }
+
     /** The [count] words said leave the line at the end of their reading; words touched meanwhile stay. */
     private fun clearingWordsSaid(count: Int): () -> Unit {
         val editsWhenSaid = sentenceEdits
         return {
-            if (sentenceEdits == editsWhenSaid) message.update { words -> words.subList(count.coerceAtMost(words.size), words.size).toPersistentList() }
+            if (sentenceEdits == editsWhenSaid) message.update { words -> words.drop(count).toPersistentList() }
         }
     }
 

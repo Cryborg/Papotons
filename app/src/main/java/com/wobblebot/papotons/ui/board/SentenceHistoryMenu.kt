@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,18 +29,19 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.data.history.MAX_HISTORY_SENTENCES
 import com.wobblebot.papotons.grammar.sentenceText
+import com.wobblebot.papotons.ui.theme.LightCellColors
 import kotlinx.collections.immutable.ImmutableList
 
 private val HISTORY_PICTURE_SIZE = 32.dp
 private val HISTORY_WORD_SPACING = 8.dp
-private val HISTORY_EMPTY_PADDING = 16.dp
-private val HISTORY_EMPTY_MIN_HEIGHT = 48.dp
 
 /**
  * The sentences already said, newest first, under the top bar. Touching one puts it back in the line;
- * its cross removes it. The keyboard and switch focus lands on the first sentence (or on the empty
- * notice), and after a removal on the sentence that took its place, never back at the top of the screen.
+ * its cross, a target of its own beside it, removes it. The keyboard and switch focus lands on the first
+ * sentence (or on the empty notice), and after a removal on the sentence that took its place, else on the
+ * one before, never back at the top of the screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,69 +51,72 @@ internal fun SentenceHistoryMenu(
     onRemoved: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusRequesters = remember { HashMap<Long, FocusRequester>() }
-    val emptyNotice = remember { FocusRequester() }
-    // The sentence that takes the focus once the removed one is gone; `null`: none pending.
-    var focusAfterRemoval by remember { mutableStateOf<FocusTarget?>(null) }
-    LaunchedEffect(sentences) {
-        val target = focusAfterRemoval ?: return@LaunchedEffect
-        when (target) {
-            is FocusTarget.Sentence -> focusRequesters[target.id]?.takeIf { sentences.any { it.id == target.id } }?.requestFocus()
-            FocusTarget.EmptyNotice -> if (sentences.isEmpty()) emptyNotice.requestFocus()
-        }
-        focusAfterRemoval = null
-    }
-    BarMenu(title = stringResource(R.string.sentence_history), modifier = modifier, traversalIndex = 0f) { firstEntry ->
-        if (sentences.isEmpty()) {
-            Text(
-                text = stringResource(R.string.sentence_history_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .heightIn(min = HISTORY_EMPTY_MIN_HEIGHT)
-                    .padding(horizontal = HISTORY_EMPTY_PADDING)
-                    .focusRequester(firstEntry)
-                    .focusRequester(emptyNotice)
-                    .focusable(),
-            )
-        }
-        sentences.forEachIndexed { index, sentence ->
-            val requester = focusRequesters.getOrPut(sentence.id) { FocusRequester() }
-            val text = sentenceText(sentence.words)
-            BarMenuEntry(
-                onClick = { onChosen(sentence.id) },
-                modifier = Modifier.focusRequester(requester).then(if (index == 0) Modifier.focusRequester(firstEntry) else Modifier),
-            ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = text },
-                    horizontalArrangement = Arrangement.spacedBy(HISTORY_WORD_SPACING),
-                    verticalArrangement = Arrangement.Center,
-                    itemVerticalAlignment = Alignment.CenterVertically,
+    // One per place in the list: after a removal the focus goes to a place, whichever sentence holds it.
+    val focusRequesters = remember { List(MAX_HISTORY_SENTENCES) { FocusRequester() } }
+    var removedIndex by remember { mutableStateOf<Int?>(null) }
+    // The sentences hold pictograms: light, like the cells and the sentence line.
+    LightCellColors {
+        BarMenu(title = stringResource(R.string.sentence_history), modifier = modifier, traversalIndex = READ_IN_PLACE) { firstEntry ->
+            LaunchedEffect(sentences) {
+                val index = removedIndex ?: return@LaunchedEffect
+                removedIndex = null
+                val place = if (index < sentences.size) index else index - 1
+                (focusRequesters.getOrNull(place) ?: firstEntry).requestFocus()
+            }
+            if (sentences.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.sentence_history_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .heightIn(min = MENU_ENTRY_MIN_HEIGHT)
+                        .padding(horizontal = MENU_ENTRY_PADDING)
+                        .focusRequester(firstEntry)
+                        .focusable(),
+                )
+            }
+            sentences.forEachIndexed { index, sentence ->
+                val text = sentenceText(sentence.words)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = MENU_ENTRY_PADDING),
+                    horizontalArrangement = Arrangement.spacedBy(TARGET_SPACING),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    sentence.words.forEach { word ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            word.pictures.forEach { picture -> CellPicture(picture, Modifier.size(HISTORY_PICTURE_SIZE)) }
-                            Text(text = word.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    BarMenuEntry(
+                        onClick = { onChosen(sentence.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(focusRequesters.getOrNull(index)?.let { Modifier.focusRequester(it) } ?: Modifier)
+                            .then(if (index == 0) Modifier.focusRequester(firstEntry) else Modifier),
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = text },
+                            horizontalArrangement = Arrangement.spacedBy(HISTORY_WORD_SPACING),
+                            verticalArrangement = Arrangement.Center,
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            sentence.words.forEach { word ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    word.pictures.forEach { picture -> CellPicture(picture, Modifier.size(HISTORY_PICTURE_SIZE)) }
+                                    Text(text = word.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
                         }
                     }
+                    IconButton(
+                        onClick = {
+                            removedIndex = index
+                            onRemoved(sentence.id)
+                        },
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_clear),
+                            contentDescription = stringResource(R.string.sentence_history_remove, text),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                ChildIconButton(
-                    painter = painterResource(R.drawable.ic_clear),
-                    label = stringResource(R.string.sentence_history_remove, text),
-                    onClick = {
-                        focusAfterRemoval = sentences.getOrNull(index + 1)?.let { FocusTarget.Sentence(it.id) }
-                            ?: sentences.getOrNull(index - 1)?.let { FocusTarget.Sentence(it.id) }
-                            ?: FocusTarget.EmptyNotice
-                        onRemoved(sentence.id)
-                    },
-                )
             }
         }
     }
-}
-
-private sealed interface FocusTarget {
-    data class Sentence(val id: Long) : FocusTarget
-
-    data object EmptyNotice : FocusTarget
 }

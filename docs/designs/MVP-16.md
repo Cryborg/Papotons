@@ -2,11 +2,11 @@
 
 Source : `docs/TODO.md` § Feuille de route, MVP-16 (Franck, 2026-12-03). Tranché : les 10 dernières phrases, une phrase redite remonte en tête (pas de doublon), pas dans la sauvegarde `.obz`.
 
-Choix d'interface pris par défaut (question posée à Franck le 2026-12-03, sans réponse, à confirmer) : grille voilée sous la liste ; liste ouverte, toucher la ligne la ferme seulement ; la phrase choisie remplace celle de la ligne.
+Choix d'interface pris par défaut (question posée à Franck le 2026-12-03, sans réponse, à confirmer) : grille voilée sous la liste ; liste ouverte, toucher la ligne la ferme seulement ; la phrase choisie remplace celle de la ligne. À trancher aussi, levé par la revue : un enfant qui appuie longtemps sur la ligne pour parler ouvre la liste au lieu de dire la phrase (avant, tout appui la disait), et une phrase choisie ensuite remplace la phrase en cours, jamais dite donc absente de l'historique.
 
 ## 1. Contrat et fichiers touchés
 
-**Comportement.** Chaque phrase dite en entier (toucher la ligne de la phrase, ou « ? ») entre en tête de l'historique de l'utilisateur ouvert. Un appui long sur la ligne de la phrase (vide ou non) ouvre, sous la barre du haut, la liste des phrases déjà dites, la plus récente en haut. Toucher une phrase la remet dans la ligne (elle remplace la phrase en cours, sans la dire) et ferme la liste. La croix à droite d'une phrase la retire de l'historique. Historique vide : la liste dit « Aucune phrase dite pour l'instant ».
+**Comportement.** Chaque phrase dite (toucher la ligne de la phrase, ou « ? » ; enregistrée au toucher, même si sa lecture est ensuite coupée) entre en tête de l'historique de l'utilisateur ouvert. Un appui long sur la ligne de la phrase (vide ou non) ouvre, sous la barre du haut, la liste des phrases déjà dites, la plus récente en haut. Toucher une phrase la remet dans la ligne (elle remplace la phrase en cours, sans la dire) et ferme la liste. La croix à droite d'une phrase la retire de l'historique. Historique vide : la liste dit « Aucune phrase dite pour l'instant ».
 
 - Par utilisateur ; changer d'utilisateur montre le sien.
 - Au plus 10 phrases ; la 11e fait tomber la plus ancienne. Une phrase égale (égalité de `List<SentenceWord>` : libellé, catégorie, image, forme conjuguée) à une phrase de l'historique la remplace en tête.
@@ -32,8 +32,8 @@ Choix d'interface pris par défaut (question posée à Franck le 2026-12-03, san
 - `data/board/BoardRepository.kt` : `observeSentenceHistory`, `recordSentence`, `removeHistorySentence` hors de `write {}` (pas dans la sauvegarde, pas de pastille) ; échecs (`RuntimeException`, `CancellationException` relancée) journalisés et avalés ; `photosToDelete`.
 - `backup/CorruptedCopyRecovery.kt` : `LATEST_SCHEMA = 11`.
 - `ui/board/BoardViewModel.kt` : enregistre à `onSpeakMessage` (après `speaker.speak`), observe l'historique de l'utilisateur ouvert, `onHistorySentenceChosen(id)`, `onHistorySentenceRemoved(id)`.
-- `ui/board/BoardUiState.kt` : `sentenceHistory: ImmutableList<HistorySentence>` (`HistorySentence(id, tokens)`).
-- `ui/board/MessageBar.kt` : ligne en `combinedClickable` (appui long actif même vide), action TalkBack « Phrases déjà dites ».
+- `ui/board/BoardUiState.kt` : `sentenceHistory: ImmutableList<SaidSentence>` (`SaidSentence(id, tokens)`, mis en forme une fois par changement de l'historique).
+- `ui/board/MessageBar.kt` : pas de `clickable` (il proposerait sur une ligne vide un appui simple qui ne fait rien) : actions TalkBack posées en sémantique (« Dire la phrase » seulement si la ligne a des mots, « Ouvrir les phrases déjà dites » liste fermée, état « ouvertes » liste ouverte), gestes au toucher par `detectTapGestures`, touches d'activation (Entrée, centre du pavé, espace) gérées par la ligne focusable, un appui long de touche ouvrant la liste. La liste reste claire en thème sombre (pictos sur fond clair, comme les cases), sa croix est une cible à part, à `TARGET_SPACING` de la phrase.
 - `ui/board/SentenceHistoryMenu.kt` (nouveau) : la liste, sur le modèle visuel de `BarMenu` (`paneTitle`, focus sur la première entrée ; état vide focusable ; après un retrait, focus sur l'entrée suivante, sinon la précédente, sinon l'état vide).
 - `ui/board/BoardScreen.kt` : état d'ouverture de la liste, à part de `BarMenuKind` (son voile ne couvre que la grille), fermé par les actions listées ci-dessus et un `LaunchedEffect(state.isEditing)`.
 - `res/values/strings_board.xml`, `test/…/FakeBoardDao.kt` (tables en mémoire, cascade imitée comme `removeAppsOfMissingProfiles`), `androidTest` : `MigrationTest`, `BoardDaoTest`, test de la barre.

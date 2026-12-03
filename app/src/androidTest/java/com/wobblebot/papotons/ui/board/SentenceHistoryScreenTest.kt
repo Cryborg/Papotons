@@ -3,6 +3,7 @@ package com.wobblebot.papotons.ui.board
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -15,8 +16,11 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.R
@@ -32,7 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** MVP-16 on screen: the long press on the sentence line, the list under it, its crosses, and the focus. */
+/** The sentences already said on screen: the long press on the sentence line, the list under it, its crosses, and the focus. */
 @RunWith(AndroidJUnit4::class)
 class SentenceHistoryScreenTest {
     @get:Rule
@@ -74,6 +78,13 @@ class SentenceHistoryScreenTest {
     private fun show(state: BoardUiState) = show({ state })
 
     private fun line() = composeRule.onNodeWithContentDescription(context.getString(R.string.message_hint))
+
+    private fun removeButton(text: String) = composeRule.onNodeWithContentDescription(context.getString(R.string.sentence_history_remove, text))
+
+    private fun showRemovable() {
+        var state by mutableStateOf(homeState)
+        show({ state }) { removedId -> state = state.copy(sentenceHistory = state.sentenceHistory.filterNot { it.id == removedId }.toImmutableList()) }
+    }
 
     private fun entry(text: String) = composeRule.onNode(hasClickAction() and hasContentDescription(text))
 
@@ -121,14 +132,66 @@ class SentenceHistoryScreenTest {
 
     @Test
     fun afterACrossTheFocusMovesToTheNextSentence() {
-        var state by mutableStateOf(homeState)
-        show({ state }) { removedId -> state = state.copy(sentenceHistory = state.sentenceHistory.filterNot { it.id == removedId }.toImmutableList()) }
+        showRemovable()
         line().performTouchInput { longClick() }
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.sentence_history_remove, "je veux")).performClick()
+        removeButton("je veux").performClick()
 
         entry("je veux").assertDoesNotExist()
         entry("eau").assertIsFocused()
+    }
+
+    @Test
+    fun afterTheLastSentenceIsRemovedTheFocusMovesToTheOneBefore() {
+        showRemovable()
+        line().performTouchInput { longClick() }
+
+        removeButton("maman").performClick()
+
+        entry("eau").assertIsFocused()
+    }
+
+    @Test
+    fun afterEverySentenceIsRemovedTheFocusIsOnTheEmptyNotice() {
+        showRemovable()
+        line().performTouchInput { longClick() }
+
+        listOf("je veux", "eau", "maman").forEach { removeButton(it).performClick() }
+
+        composeRule.onNodeWithText(context.getString(R.string.sentence_history_empty)).assertIsFocused()
+    }
+
+    @Test
+    fun backClosesTheListWithoutLeavingTheScreen() {
+        show(homeState)
+        line().performTouchInput { longClick() }
+
+        Espresso.pressBack()
+
+        entry("eau").assertDoesNotExist()
+        line().assertIsDisplayed()
+    }
+
+    @Test
+    fun clearingTheLineClosesTheList() {
+        show(homeState.copy(message = persistentListOf(SentenceToken("chat", persistentListOf()))))
+        composeRule.onNodeWithContentDescription("chat").performTouchInput { longClick() }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.message_clear)).performClick()
+
+        entry("eau").assertDoesNotExist()
+    }
+
+    /** A keyboard or a switch set as keys reaches the line: Enter says the sentence, as a touch does. */
+    @Test
+    fun enterOnTheFocusedLineSaysTheSentence() {
+        show(homeState.copy(message = persistentListOf(SentenceToken("chat", persistentListOf()))))
+        val sentenceLine = composeRule.onNodeWithContentDescription("chat")
+
+        sentenceLine.performSemanticsAction(SemanticsActions.RequestFocus)
+        sentenceLine.performKeyInput { pressKey(Key.Enter) }
+
+        assertEquals(1, spokenCount)
     }
 
     @Test
