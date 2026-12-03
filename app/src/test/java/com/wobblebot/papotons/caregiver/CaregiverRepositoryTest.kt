@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -36,6 +37,40 @@ class CaregiverRepositoryTest {
         assertFalse(repository.verify(idOf("Marie"), "1234"))
         assertTrue(repository.verify(idOf("Paul"), "1234"))
         assertFalse(repository.verify(42, "4721"))
+    }
+
+    @Test
+    fun `the id of a deleted caregiver is never given again`() = runTest {
+        repository.add("Marie", "4721")
+        repository.add("Paul", "1234")
+        val paul = idOf("Paul")
+        repository.delete(paul)
+
+        repository.add("Jean", "5555")
+
+        assertNotEquals(paul, idOf("Jean"))
+    }
+
+    @Test
+    fun `ids keep growing once every caregiver is deleted`() = runTest {
+        repository.add("Marie", "4721")
+        val marie = idOf("Marie")
+        repository.delete(marie)
+
+        repository.add("Paul", "1234")
+
+        assertTrue(idOf("Paul") > marie)
+    }
+
+    @Test
+    fun `a file written before the last id was kept goes on from its highest id`() = runTest {
+        val salt = Base64.getEncoder().encodeToString(REFERENCE_SALT)
+        val before = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to
+            "[{\"id\":3,\"name\":\"Marie\",\"codeHash\":\"$REFERENCE_HASH_OF_4721\",\"codeSalt\":\"$salt\"}]")))
+
+        before.add("Paul", "1234")
+
+        assertEquals(4L, before.observeCaregivers().first().single { it.name == "Paul" }.id)
     }
 
     @Test

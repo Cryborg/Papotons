@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.data.profile.isValidProfileName
@@ -22,6 +23,9 @@ import javax.inject.Singleton
 
 private const val TAG = "CaregiverRepository"
 private val CAREGIVERS = stringPreferencesKey("caregivers")
+
+/** A caregiver mode stays opened by an id: a deleted caregiver's id must never be given again. */
+private val LAST_CAREGIVER_ID = longPreferencesKey("last_caregiver_id")
 
 /** L'accompagnant visé a disparu entre la lecture et l'écriture. */
 class CaregiverNotFoundException(caregiverId: Long) : IOException("Caregiver $caregiverId not found")
@@ -56,7 +60,8 @@ class CaregiverRepository @Inject constructor(@CaregiversStore private val store
         var addedId = 0L
         store.edit { preferences ->
             val caregivers = read(preferences)
-            addedId = (caregivers.maxOfOrNull { it.id } ?: 0) + 1
+            addedId = maxOf(preferences[LAST_CAREGIVER_ID] ?: 0, caregivers.maxOfOrNull { it.id } ?: 0) + 1
+            preferences[LAST_CAREGIVER_ID] = addedId
             preferences[CAREGIVERS] = (caregivers + StoredCaregiver(addedId, name, hash, salt, codeResetAtMs = null)).toJson()
         }
         Log.i(TAG, "Caregiver $addedId added")
