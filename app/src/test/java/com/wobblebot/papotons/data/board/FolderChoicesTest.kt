@@ -125,7 +125,7 @@ class FolderChoicesTest {
 
     @Test
     fun `a screen of unknown size counts as standard`() {
-        val unknownHome = home.copy(coreBoardId = null)
+        val unknownHome = home.copy(rowCount = 6, columnCount = 6)
 
         val choices = folderChoices(listOf(unknownHome, food, games, fruits, ime, imeFood), cells, targetBoardId = fruits.id, BoardSize.STANDARD)
 
@@ -151,6 +151,23 @@ class FolderChoicesTest {
         val choices = folderChoices(boards, withLoop, targetBoardId = fruits.id, BoardSize.STANDARD)
 
         assertEquals(listOf(games.id, imeFood.id), choices.map { it.boardId })
+    }
+
+    /** La taille d'un écran se lit à ses dimensions : un écran agrandi n'est plus de son ancienne taille. */
+    @Test
+    fun `a resized screen counts with its new size`() {
+        val grownIme = ime.copy(rowCount = BoardSize.STANDARD.homeRowCount, columnCount = BoardSize.STANDARD.homeColumnCount)
+
+        val choices = folderChoices(listOf(home, food, games, fruits, grownIme, imeFood), cells, targetBoardId = games.id, BoardSize.STANDARD)
+
+        assertFalse(choices.first { it.boardId == imeFood.id }.isOtherSize)
+    }
+
+    /** Ce que le changement de taille d'un écran entraîne : ses dossiers, pas ceux qu'un autre écran atteint aussi. */
+    @Test
+    fun `a screen's own folders leave out the ones another screen reaches`() {
+        assertEquals(setOf(imeFood.id), ownFoldersOf(ime.id, boards, cells))
+        assertEquals(setOf(games.id), ownFoldersOf(home.id, boards, cells))
     }
 
     @Test

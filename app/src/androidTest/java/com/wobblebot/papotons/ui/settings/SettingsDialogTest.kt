@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
@@ -83,6 +84,8 @@ class SettingsDialogTest {
     private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val deletedScreens = mutableListOf<Long>()
+    private val editedScreens = mutableListOf<Triple<Long, String, BoardSize?>>()
+    private var blockedSizes = emptyMap<BoardSize, String>()
     private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
     private val homeAndHouse = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
     private var shownScreens by mutableStateOf<ImmutableList<Screen>>(homeAndHouse)
@@ -139,7 +142,7 @@ class SettingsDialogTest {
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex -> screenMoves += id to targetIndex }),
+                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onEdit = { id, name, size -> editedScreens += Triple(id, name, size) }, loadBlockedSizes = { blockedSizes }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex -> screenMoves += id to targetIndex }),
                     voiceActions = VoiceActions(
                         onChosen = { id, name -> chosenVoices += id to name },
                         onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
@@ -594,6 +597,46 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
 
         assertEquals(listOf(Triple("École", BoardSize.LARGE_CELLS, false)), createdScreens)
+    }
+
+    private fun sizeCard(title: String) = composeRule.onNode(hasText(title) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+
+    /** La modale d'un écran coche sa taille, grise celle où il ne tient pas en nommant la grille qui l'en empêche, et envoie la taille choisie. */
+    @Test
+    fun theScreenDialogChangesTheSizeOnlyToOneThatFits() {
+        page = SettingsPage.Screens
+        blockedSizes = mapOf(BoardSize.LARGE_CELLS to "Repas")
+        show()
+
+        composeRule.onNodeWithContentDescription(string(R.string.screen_edit_description, "Accueil")).performClick()
+
+        sizeCard("Standard (7\u00A0×\u00A08)").performScrollTo().assertIsSelected()
+        sizeCard("Grandes cases (3\u00A0×\u00A04)").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.board_size_blocked, "Repas")).assertExists()
+        sizeCard("Moyennes (5\u00A0×\u00A06)").performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.screen_save)).performClick()
+
+        assertEquals(listOf(Triple(1L, "Accueil", BoardSize.MEDIUM)), editedScreens)
+    }
+
+    /** Renommer seulement n'envoie pas de taille ; un écran de taille non reconnue n'en coche aucune, et rien d'inchangé ne part. */
+    @Test
+    fun aRenameSendsNoSizeAndAnUnknownSizeIsLeftAlone() {
+        page = SettingsPage.Screens
+        show(screens = persistentListOf(homeAndHouse[0], Screen(5, "Ancien", size = null)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.screen_edit_description, "Ancien")).performClick()
+        BoardSize.entries.forEach { size ->
+            composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))[size.ordinal].assertIsNotSelected()
+        }
+        composeRule.onNodeWithText(string(R.string.screen_save)).performClick()
+        assertEquals(emptyList<Triple<Long, String, BoardSize?>>(), editedScreens)
+
+        composeRule.onNodeWithContentDescription(string(R.string.screen_edit_description, "Accueil")).performClick()
+        composeRule.onNodeWithText(string(R.string.screen_name)).performTextReplacement("Maison de Léo")
+        composeRule.onNodeWithText(string(R.string.screen_save)).performClick()
+
+        assertEquals(listOf(Triple(1L, "Maison de Léo", null)), editedScreens)
     }
 
     /** Toute la ligne coche « Partir du vocabulaire de base », et le choix arrive à la création. */

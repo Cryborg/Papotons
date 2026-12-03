@@ -21,8 +21,6 @@ data class DisplayedBoard(
     val name: String,
     val grid: ImmutableList<ImmutableList<Cell?>>,
     val canGoBack: Boolean,
-    /** L'id d'origine (`CoreVocabulary`) du bas de la pile, dont on lit la taille ; `null` pour une grille de l'adulte. */
-    val rootCoreBoardId: Long? = null,
     /** Le bas de la pile : l'écran dont l'onglet est marqué. */
     val rootId: Long = id,
     /** Les écrans de l'utilisateur, dans l'ordre des onglets ; arrivés avec la grille. */
@@ -83,8 +81,8 @@ data class BoardUiState(
     /** "Back" exists: a board opened from a folder, or a page in place of the grid (even over the home board). */
     val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen
 
-    /** La taille des cases de l'écran ouvert, lue sur son accueil d'origine ; `null` pour un écran hors des tailles. */
-    val boardSize: BoardSize? get() = BoardSize.withHome(board?.rootCoreBoardId)
+    /** La taille des cases de l'écran ouvert, même dans un de ses dossiers ; `null` pour un écran hors des tailles. */
+    val boardSize: BoardSize? get() = board?.let { shown -> shown.screens.firstOrNull { it.id == shown.rootId }?.size }
 
     /** A new screen takes the open board's size, the standard one before it is read. */
     val newScreenSize: BoardSize get() = boardSize ?: BoardSize.STANDARD

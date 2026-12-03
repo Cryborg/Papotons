@@ -27,6 +27,10 @@ class ScreenNotFoundException(boardId: Long) : SQLiteException("Board $boardId i
 /** L'ordre n'a pas changé : l'écran était déjà à ce rang. */
 class ScreenNotMovedException(boardId: Long, targetIndex: Int) : SQLiteException("Screen $boardId is already at index $targetIndex")
 
+/** Une case de [blockingBoardId] tomberait hors de la taille demandée pour l'écran [boardId] : rien n'a changé. */
+class ScreenDoesNotFitException(boardId: Long, blockingBoardId: Long) :
+    SQLiteException("Screen $boardId does not fit the size: board $blockingBoardId has cells outside")
+
 /** Supprimer le dernier écran d'un utilisateur ne lui laisserait rien à ouvrir : refusé. */
 class LastScreenException(boardId: Long) : SQLiteException("Screen $boardId is the last one of its profile")
 

@@ -522,7 +522,8 @@ private fun BoardSettingsDialog(
     val screenActions = remember(screensViewModel) {
         ScreenActions(
             onCreate = screensViewModel::onCreate,
-            onRename = screensViewModel::onRename,
+            onEdit = screensViewModel::onEdit,
+            loadBlockedSizes = screensViewModel::blockedSizes,
             onDelete = screensViewModel::onDelete,
             onMove = screensViewModel::onMove,
         )
@@ -666,7 +667,7 @@ private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, Board
         target = ScreenDialogTarget.New(state.newScreenSize),
         onSave = { name, size, withCoreVocabulary ->
             onClose()
-            onCreate(name, size, withCoreVocabulary)
+            onCreate(name, size ?: state.newScreenSize, withCoreVocabulary)
         },
         onClose = onClose,
     )

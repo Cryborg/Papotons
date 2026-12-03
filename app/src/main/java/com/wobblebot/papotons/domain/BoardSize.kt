@@ -1,11 +1,11 @@
 package com.wobblebot.papotons.domain
 
 /**
- * Une taille de cases = un jeu de grilles à part dans `CoreVocabulary` : son accueil a un id fixe
- * ([homeBoardId], vérifié par le générateur et par CoreVocabularyTest), et ses dossiers ont leur
- * taille, reprise par les dossiers que l'adulte y crée. Un écran reçoit à sa création la copie du jeu
- * de sa taille, ou seulement une racine sans case aux dimensions de son accueil ; on reconnaît sa taille
- * au `core_board_id` de sa racine.
+ * Une taille de cases : un jeu de grilles dans `CoreVocabulary`, dont l'accueil a un id fixe ([homeBoardId],
+ * vérifié par le générateur et par CoreVocabularyTest). Un écran reçoit à sa création la copie du jeu de sa
+ * taille, ou seulement une racine sans case aux dimensions de son accueil, et peut en changer ensuite. Sa
+ * taille se lit aux dimensions de sa racine ; ses dossiers ont les dimensions de dossier de sa taille,
+ * reprises par les dossiers que l'adulte y crée.
  */
 enum class BoardSize(
     val homeBoardId: Long,
@@ -20,7 +20,11 @@ enum class BoardSize(
     STANDARD(homeBoardId = HOME_BOARD_ID, homeRowCount = 7, homeColumnCount = 8, folderRowCount = 4, folderColumnCount = 6);
 
     companion object {
-        /** La taille dont [coreBoardId] (l'id d'origine d'une grille) est l'accueil, `null` pour toute autre grille. */
-        fun withHome(coreBoardId: Long?): BoardSize? = entries.firstOrNull { it.homeBoardId == coreBoardId }
+        /**
+         * La taille d'un écran dont la racine a ces dimensions, `null` hors des tailles. Pour une racine
+         * d'écran seulement : un dossier moyen fait 3 × 4, comme l'accueil des grandes cases.
+         */
+        fun ofHome(rowCount: Int, columnCount: Int): BoardSize? =
+            entries.firstOrNull { it.homeRowCount == rowCount && it.homeColumnCount == columnCount }
     }
 }

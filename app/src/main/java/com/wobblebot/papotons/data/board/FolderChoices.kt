@@ -20,12 +20,10 @@ fun folderChoices(boards: List<BoardEntity>, cells: List<CellEntity>, targetBoar
     val links = folderCells.groupBy({ it.boardId }, { checkNotNull(it.linkedBoardId) })
     val leadingToTarget = reachableFrom(targetBoardId, folderCells.groupBy({ checkNotNull(it.linkedBoardId) }, { it.boardId }))
     val openedFromTarget = links[targetBoardId].orEmpty().toSet()
-    // A folder is reached from a screen through folders only: another screen's folders are its own.
-    val linksToFolders = links.mapValues { (_, opened) -> opened.filter { boardsById[it]?.screenPosition == null } }
     val screensByFolder = LinkedHashMap<Long, MutableList<BoardEntity>>()
-    for (screen in boards.filter { it.screenPosition != null }.sortedBy { it.screenPosition }) {
-        for (boardId in reachableFrom(screen.id, linksToFolders)) {
-            if (boardId == screen.id || boardId !in boardsById || boardId in leadingToTarget || boardId in openedFromTarget) continue
+    for ((screen, folders) in foldersByScreen(boards, folderCells)) {
+        for (boardId in folders) {
+            if (boardId in leadingToTarget || boardId in openedFromTarget) continue
             screensByFolder.getOrPut(boardId) { ArrayList() } += screen
         }
     }
@@ -41,9 +39,31 @@ fun folderChoices(boards: List<BoardEntity>, cells: List<CellEntity>, targetBoar
             category = openingCell?.category?.let(WordCategory::fromStoredName),
             rowCount = board.rowCount,
             columnCount = board.columnCount,
-            isOtherSize = screens.none { (BoardSize.withHome(it.coreBoardId) ?: BoardSize.STANDARD) == size },
+            isOtherSize = screens.none { (BoardSize.ofHome(it.rowCount, it.columnCount) ?: BoardSize.STANDARD) == size },
         )
     }
+}
+
+/**
+ * Les dossiers que chaque écran de [boards] atteint, dans l'ordre des onglets : par des dossiers seulement
+ * (une case qui ouvre un autre écran ne mène pas à ses dossiers), dans l'ordre où on les atteint, sans
+ * l'écran lui-même ni une grille disparue.
+ */
+private fun foldersByScreen(boards: List<BoardEntity>, folderCells: List<CellEntity>): Map<BoardEntity, Set<Long>> {
+    val boardsById = boards.associateBy { it.id }
+    val linksToFolders = folderCells.mapNotNull { cell -> cell.linkedBoardId?.let { cell.boardId to it } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, opened) -> opened.filter { boardsById[it]?.screenPosition == null } }
+    return boards.filter { it.screenPosition != null }.sortedBy { it.screenPosition }.associateWith { screen ->
+        reachableFrom(screen.id, linksToFolders).filterTo(LinkedHashSet()) { it != screen.id && it in boardsById }
+    }
+}
+
+/** Les dossiers de l'écran [screenId] qu'aucun autre écran n'atteint, dans l'ordre où on les atteint. */
+fun ownFoldersOf(screenId: Long, boards: List<BoardEntity>, folderCells: List<CellEntity>): Set<Long> {
+    val folders = foldersByScreen(boards, folderCells)
+    val ofOthers = folders.filterKeys { it.id != screenId }.values.flatten().toSet()
+    return folders.entries.firstOrNull { it.key.id == screenId }?.value.orEmpty().filterTo(LinkedHashSet()) { it !in ofOthers }
 }
 
 /** Vrai si une case de [boardId] qui ouvrirait [folderBoardId] ferait un cycle : [boardId] s'atteint depuis le dossier, lui compris. */

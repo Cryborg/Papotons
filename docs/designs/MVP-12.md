@@ -83,6 +83,7 @@ Le mécanisme qui rend vraie la règle « on ajoute » de l'invariant 3 : un mot
 Une **fonction pure** décide, à partir de la graine, de la version courante et des grilles d'un écran, quelles cases poser et quelles grilles copier ; le DAO ne fait qu'appliquer. Pour chaque grille de l'écran dont `core_board_id` est connu et la version comprise entre 1 et la courante exclue :
 
 - **Grille ignorée** si ses dimensions diffèrent de celles de sa grille de base (couvre aussi les `core_board_id` devinés pour d'anciennes grilles de l'adulte par les migrations et l'import), ou s'il ne lui reste plus aucune case de base (dossier vidé et détourné par l'adulte).
+  - Révisé le 2026-12-03 : un écran peut changer de taille avec ses dossiers propres (`SCREEN-SIZE-CHANGE.md`). Une grille redimensionnée n'est donc pas ignorée pour ses seules dimensions : une case de base n'y est posée que si sa place existe dans les dimensions actuelles. Le critère « dimensions d'origine » ne vaut plus que pour les `core_board_id` devinés, et la refonte ne fait pas grandir un dossier dont l'adulte a changé la taille.
 - Chaque case de base plus récente que la version de la grille :
   - emplacement libre : la case est copiée ;
   - emplacement pris par une case de l'utilisateur, même déplacée par glisser-déposer : rien n'est posé, la case de l'utilisateur ne bouge pas ;

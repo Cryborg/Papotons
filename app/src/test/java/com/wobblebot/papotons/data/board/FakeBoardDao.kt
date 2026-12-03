@@ -383,9 +383,13 @@ class FakeBoardDao(
         return renameBoard(boardId, name)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeCoreBoardId(boardId: Long): Flow<Long?> = areReadsHeld.flatMapLatest { isHeld ->
-        if (isHeld) emptyFlow() else boards.map { all -> all.firstOrNull { it.id == boardId }?.coreBoardId }
+    override suspend fun setBoardDimensions(boardId: Long, rowCount: Int, columnCount: Int) {
+        boards.value = boards.value.map { if (it.id == boardId) it.copy(rowCount = rowCount, columnCount = columnCount) else it }
+    }
+
+    override suspend fun cellSlotsOfProfile(profileId: Long): List<CellSlot> {
+        val boardIds = boards.value.filter { it.profileId == profileId }.map { it.id }.toSet()
+        return cells.value.filter { it.boardId in boardIds }.map { CellSlot(it.boardId, it.row, it.column) }
     }
 
     override suspend fun photoFilesOfProfile(profileId: Long): List<String> {

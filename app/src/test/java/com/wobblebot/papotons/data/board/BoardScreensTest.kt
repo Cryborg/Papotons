@@ -129,9 +129,8 @@ class BoardScreensTest {
         assertEquals(BoardSize.MEDIUM.homeRowCount to BoardSize.MEDIUM.homeColumnCount, screen.rowCount to screen.columnCount)
         assertEquals("Moyen", screen.name)
         assertEquals(cellsBefore, dao.cells.value)
+        // Ce que lisent les Réglages, et l'éditeur pour donner leur taille aux dossiers créés dans l'écran.
         assertEquals(BoardSize.MEDIUM, repository.observeScreensOfOwner(screenId).first().single { it.id == screenId }.size)
-        // Ce que l'éditeur lit pour donner leur taille aux dossiers créés dans l'écran.
-        assertEquals(BoardSize.MEDIUM, BoardSize.withHome(repository.observeCoreBoardId(screenId).first()))
     }
 
     @Test
@@ -192,7 +191,7 @@ class BoardScreensTest {
         val boards = dao.boards.value
 
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.deleteScreen(folderId) } }
-        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.renameScreen(folderId, "Autre") } }
+        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.editScreen(folderId, "Autre", size = null) } }
         assertEquals(boards, dao.boards.value)
     }
 
@@ -215,7 +214,7 @@ class BoardScreensTest {
         val repository = freshRepository(dao)
         val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
 
-        repository.renameScreen(house, "Chez papi")
+        repository.editScreen(house, "Chez papi", size = null)
 
         assertEquals("Chez papi", dao.boards.value.single { it.id == house }.name)
     }
@@ -347,7 +346,7 @@ class BoardScreensTest {
         assertThrows(LastScreenException::class.java) { runBlocking { repository.deleteScreen(annaHome) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.deleteScreen(leoHouse) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.moveScreen(leoHouse, 0) } }
-        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.renameScreen(leoHouse, "Volé") } }
+        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.editScreen(leoHouse, "Volé", BoardSize.STANDARD) } }
         assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(annaHome, 0) } }
 
         assertEquals(boards, dao.boards.value)

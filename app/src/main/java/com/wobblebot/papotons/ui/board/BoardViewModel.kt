@@ -255,8 +255,6 @@ class BoardViewModel @Inject constructor(
         if (stack.isEmpty()) {
             flowOf(null)
         } else {
-            // L'id d'origine du bas de la pile dit la taille de ses cases, même ouvert dans un dossier.
-            // `distinctUntilChanged` : toute écriture dans `boards` relit l'id d'origine, sans raison de redessiner.
             // Les onglets dans la même émission que la grille : jamais une grille qui glisse sous le doigt
             // quand ils arrivent ; et ceux de l'utilisateur de la pile, pas de l'utilisateur ouvert, qui
             // change avant elle.
@@ -268,10 +266,9 @@ class BoardViewModel @Inject constructor(
             val ancestorNames = if (ancestorIds.isEmpty()) flowOf(emptyMap()) else repository.observeBoardNames(ancestorIds).distinctUntilChanged()
             combine(
                 repository.observeBoard(stack.last()),
-                repository.observeCoreBoardId(stack.first()).distinctUntilChanged(),
                 repository.observeScreensOfOwner(stack.first()).distinctUntilChanged(),
                 ancestorNames,
-            ) { board, rootCoreBoardId, screens, names -> display(board, stack, rootCoreBoardId, screens, names) }
+            ) { board, screens, names -> display(board, stack, screens, names) }
                 .filterNotNull()
         }
     }
@@ -833,7 +830,6 @@ class BoardViewModel @Inject constructor(
     private fun display(
         board: Board?,
         stack: PersistentList<Long>,
-        rootCoreBoardId: Long?,
         screens: List<Screen>,
         ancestorNames: Map<Long, String>,
     ): DisplayedBoard? {
@@ -868,7 +864,6 @@ class BoardViewModel @Inject constructor(
             name = board.name,
             grid = layoutGrid(board.rowCount, board.columnCount, board.cells),
             canGoBack = stack.size > 1,
-            rootCoreBoardId = rootCoreBoardId,
             rootId = stack.first(),
             screens = screens.toImmutableList(),
             ancestors = ancestorIds.mapNotNull { ancestorNames[it] }.toImmutableList(),

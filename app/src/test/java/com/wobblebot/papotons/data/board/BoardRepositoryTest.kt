@@ -345,25 +345,21 @@ class BoardRepositoryTest {
         val board = BoardEntity(id = HOME_BOARD_ID, name = "new home", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID, screenPosition = 0)
         val lost = mockk<BoardDao> {
             every { observeBoard(any()) } returns failing()
-            every { observeCoreBoardId(any()) } returns failing()
             every { observeScreensOfOwner(any()) } returns failing()
             every { observeProfiles() } returns failing()
         }
         val new = mockk<BoardDao> {
             every { observeBoard(any()) } returns flowOf(BoardWithCells(board, emptyList()))
-            every { observeCoreBoardId(any()) } returns flowOf(HOME_BOARD_ID)
             every { observeScreensOfOwner(any()) } returns flowOf(listOf(board))
             every { observeProfiles() } returns flowOf(listOf(ProfileEntity(id = FIRST_PROFILE_ID, name = "Moi", startBoardId = null)))
         }
         val test = TestDatabases(lost, new)
         val repository = BoardRepository(test.databases, preferences, context)
         val boards = mutableListOf<Board?>()
-        val coreBoardIds = mutableListOf<Long?>()
         val screens = mutableListOf<List<Screen>>()
         val profiles = mutableListOf<List<Profile>>()
         val unconfined = UnconfinedTestDispatcher(testScheduler)
         backgroundScope.launch(unconfined) { repository.observeBoard(HOME_BOARD_ID).toList(boards) }
-        backgroundScope.launch(unconfined) { repository.observeCoreBoardId(HOME_BOARD_ID).toList(coreBoardIds) }
         backgroundScope.launch(unconfined) { repository.observeScreensOfOwner(HOME_BOARD_ID).toList(screens) }
         backgroundScope.launch(unconfined) { repository.observeProfiles().toList(profiles) }
 
@@ -373,7 +369,6 @@ class BoardRepositoryTest {
         runCurrent()
 
         assertEquals(listOf("new home"), boards.map { it?.name })
-        assertEquals(listOf<Long?>(HOME_BOARD_ID), coreBoardIds)
         assertEquals(listOf(listOf("new home")), screens.map { list -> list.map { it.name } })
         assertEquals(listOf(listOf("Moi")), profiles.map { list -> list.map { it.name } })
     }

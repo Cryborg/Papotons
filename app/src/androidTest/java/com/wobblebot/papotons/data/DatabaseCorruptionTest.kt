@@ -93,15 +93,14 @@ class DatabaseCorruptionTest {
         try {
             runBlocking {
                 val emissions = Channel<BoardWithCells?>(Channel.UNLIMITED)
-                // Comme l'écran : la grille, son id d'origine et ses onglets, dans un même `combine`, plus
+                // Comme l'écran : la grille et ses onglets, dans un même `combine`, plus
                 // une seconde lecture de la grille : deux requêtes peuvent buter ensemble sur la page abîmée.
                 val collector = launch(Dispatchers.Default) {
                     combine(
                         opened.databases.observe { it.observeBoard(FOLDER_ID) },
-                        opened.databases.observe { it.observeCoreBoardId(FOLDER_ID) },
                         opened.databases.observe { it.observeScreensOfOwner(FOLDER_ID) },
                         opened.databases.observe { it.observeBoard(FOLDER_ID) },
-                    ) { board, _, _, _ -> board }.collect { emissions.send(it) }
+                    ) { board, _, _ -> board }.collect { emissions.send(it) }
                 }
 
                 assertNull(withTimeout(EMISSION_TIMEOUT_MS) { emissions.receive() })

@@ -211,9 +211,52 @@ abstract class BoardDao {
     @Query("UPDATE boards SET name = :name WHERE id = :boardId AND profile_id = :profileId AND screen_position IS NOT NULL")
     abstract suspend fun renameScreen(profileId: Long, boardId: Long, name: String): Int
 
-    /** `null` pour une grille de l'adulte ou absente. */
-    @Query("SELECT core_board_id FROM boards WHERE id = :boardId")
-    abstract fun observeCoreBoardId(boardId: Long): Flow<Long?>
+    @Query("UPDATE boards SET row_count = :rowCount, column_count = :columnCount WHERE id = :boardId")
+    abstract suspend fun setBoardDimensions(boardId: Long, rowCount: Int, columnCount: Int)
+
+    /** Sans liste d'ids : un écran restauré peut avoir plus de 999 dossiers (limite de SQLite sous l'API 31). */
+    @Query("SELECT board_id AS boardId, grid_row AS `row`, grid_column AS `column` FROM cells WHERE board_id IN (SELECT id FROM boards WHERE profile_id = :profileId)")
+    abstract suspend fun cellSlotsOfProfile(profileId: Long): List<CellSlot>
+
+    /** Pour chaque taille où l'écran [boardId] de [profileId] ne tiendrait pas, le nom de la première grille qui l'en empêche. */
+    @Transaction
+    open suspend fun blockedScreenSizes(profileId: Long, boardId: Long): Map<BoardSize, String> {
+        val boards = boardsWithScreen(profileId, boardId)
+        val folderCells = folderCellsOfProfile(profileId)
+        val slots = cellSlotsOfProfile(profileId)
+        val names = boards.associate { it.id to it.name }
+        return BoardSize.entries.mapNotNull { size ->
+            blockingBoardOf(screenResize(boardId, size, boards, folderCells), boards, slots)?.let { size to names.getValue(it) }
+        }.toMap()
+    }
+
+    /**
+     * Renomme l'écran [boardId] de [profileId] et, si [size] n'est pas `null`, le passe à cette taille avec ses
+     * dossiers propres ([screenResize]), ensemble ou pas du tout : refusé ([ScreenDoesNotFitException]) si une
+     * case ne tiendrait plus à sa place. Tout est vérifié avant la première écriture. Rend le nombre de grilles
+     * redimensionnées.
+     */
+    @Transaction
+    open suspend fun editScreen(profileId: Long, boardId: Long, name: String, size: BoardSize?): Int {
+        val boards = boardsWithScreen(profileId, boardId)
+        val changed = if (size == null) {
+            emptyMap()
+        } else {
+            val resize = screenResize(boardId, size, boards, folderCellsOfProfile(profileId))
+            blockingBoardOf(resize, boards, cellSlotsOfProfile(profileId))?.let { throw ScreenDoesNotFitException(boardId, it) }
+            val boardsById = boards.associateBy { it.id }
+            resize.filter { (id, target) -> boardsById[id]?.let { BoardDimensions(it.rowCount, it.columnCount) != target } == true }
+        }
+        renameScreen(profileId, boardId, name)
+        changed.forEach { (id, target) -> setBoardDimensions(id, target.rowCount, target.columnCount) }
+        return changed.size
+    }
+
+    /** Les grilles de [profileId], dont l'écran [boardId] ([ScreenNotFoundException] sinon). */
+    private suspend fun boardsWithScreen(profileId: Long, boardId: Long): List<BoardEntity> =
+        boardsOfProfile(profileId).also { boards ->
+            if (boards.none { it.id == boardId && it.screenPosition != null }) throw ScreenNotFoundException(boardId)
+        }
 
     /**
      * Un nouvel utilisateur et sa copie du vocabulaire de base ([seed], ids de `CoreVocabulary`),

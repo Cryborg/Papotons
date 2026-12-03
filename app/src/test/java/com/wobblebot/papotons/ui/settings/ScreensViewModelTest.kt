@@ -35,7 +35,6 @@ import java.io.File
 private const val HOUSE_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000c.jpg"
 private const val HOME_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000d.jpg"
 
-/** Un échange de rangs : l'écran au rang temporaire, le voisin à sa place, l'écran à celle du voisin. */
 /** Deux écrans qui échangent leur rang : chacun passe par un rang négatif, puis prend le sien. */
 private const val TWO_SCREENS_SWAP_WRITES = 4
 
@@ -186,5 +185,39 @@ class ScreensViewModelTest {
         assertEquals(listOf(house, HOME_BOARD_ID), screenIds())
         assertEquals(TWO_SCREENS_SWAP_WRITES, dao.screenPositionWrites)
         assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    private fun screenOf(id: Long) = dao.boards.value.single { it.id == id }
+
+    @Test
+    fun `an edit writes the name, the size, or both`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = false)
+        val viewModel = viewModel()
+
+        viewModel.onEdit(house, "Chez papi", size = null)
+        assertEquals("Chez papi" to (3 to 4), screenOf(house).let { it.name to (it.rowCount to it.columnCount) })
+
+        viewModel.onEdit(house, "Chez papi", BoardSize.MEDIUM)
+        assertEquals("Chez papi" to (5 to 6), screenOf(house).let { it.name to (it.rowCount to it.columnCount) })
+
+        viewModel.onEdit(house, "Maison", BoardSize.STANDARD)
+        assertEquals("Maison" to (7 to 8), screenOf(house).let { it.name to (it.rowCount to it.columnCount) })
+        assertNull(viewModel.uiState.value.failure)
+    }
+
+    /** Nom et taille ensemble ou pas du tout : la taille refusée ne laisse pas le nouveau nom. */
+    @Test
+    fun `a size that does not fit is said, and the name is not changed either`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val house = repository.createScreen("Maison", BoardSize.MEDIUM, withCoreVocabulary = false)
+        dao.cells.value += CellEntity(boardId = house, row = 4, column = 0, label = "loin", linkedBoardId = null, pictogramId = null, category = null)
+        val viewModel = viewModel()
+
+        viewModel.onEdit(house, "Chez papi", BoardSize.LARGE_CELLS)
+
+        assertEquals(ScreenFailure.DoesNotFit, viewModel.uiState.value.failure)
+        assertEquals("Maison" to (5 to 6), screenOf(house).let { it.name to (it.rowCount to it.columnCount) })
+        assertEquals(mapOf(BoardSize.LARGE_CELLS to "Maison"), viewModel.blockedSizes(house))
     }
 }

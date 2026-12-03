@@ -867,10 +867,13 @@ class BoardViewModelTest {
 
     private fun BoardViewModel.cellNamed(label: String): Cell = checkNotNull(state().board).grid.flatten().filterNotNull().first { it.label == label }
 
-    // Deux écrans : l'accueil (1, standard) et « grandes cases » (13, et son dossier 14, à la taille de ses
-    // dossiers), plus l'accueil moyen (7) caché, comme sur un appareil d'avant les écrans.
-    private val screenBoards = boards.map { if (it.id == HOME_BOARD_ID) it.copy(screenPosition = 0) else it } + listOf(
-        BoardEntity(id = BoardSize.LARGE_CELLS.homeBoardId, name = "large", rowCount = 1, columnCount = 2, screenPosition = 1),
+    // Deux écrans, dont la taille se lit à leurs dimensions : l'accueil (1, standard) et « grandes cases » (13,
+    // et son dossier 14, à la taille de ses dossiers), plus l'accueil moyen (7) caché, comme sur un appareil
+    // d'avant les écrans.
+    private val screenBoards = boards.map {
+        if (it.id == HOME_BOARD_ID) it.copy(screenPosition = 0, rowCount = BoardSize.STANDARD.homeRowCount, columnCount = BoardSize.STANDARD.homeColumnCount) else it
+    } + listOf(
+        BoardEntity(id = BoardSize.LARGE_CELLS.homeBoardId, name = "large", rowCount = BoardSize.LARGE_CELLS.homeRowCount, columnCount = BoardSize.LARGE_CELLS.homeColumnCount, screenPosition = 1),
         BoardEntity(id = 14, name = "large food", rowCount = 2, columnCount = 3),
         BoardEntity(id = BoardSize.MEDIUM.homeBoardId, name = "medium", rowCount = 1, columnCount = 1),
     )
@@ -1013,6 +1016,24 @@ class BoardViewModelTest {
         val folder = dao.boards.value.single { it.name == "Animaux" }
         assertEquals(BoardSize.LARGE_CELLS.folderRowCount to BoardSize.LARGE_CELLS.folderColumnCount, folder.rowCount to folder.columnCount)
         assertNull(folder.screenPosition)
+    }
+
+    /** Agrandi en moyennes, l'écran donne leur taille à ses nouveaux dossiers, même ouvert dans un dossier. */
+    @Test
+    fun `after a resize a new folder takes the folder size of the new size`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        dao.editScreen(FIRST_PROFILE_ID, BoardSize.LARGE_CELLS.homeBoardId, "large", BoardSize.MEDIUM)
+        val viewModel = startViewModel(dao)
+        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.tap("food")
+        assertEquals(BoardSize.MEDIUM, viewModel.state().boardSize)
+        viewModel.startEditingAsCaregiver()
+
+        viewModel.onEmptySlotClick(2, 3)
+        viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
+
+        val folder = dao.boards.value.single { it.name == "Animaux" }
+        assertEquals(BoardSize.MEDIUM.folderRowCount to BoardSize.MEDIUM.folderColumnCount, folder.rowCount to folder.columnCount)
     }
 
     /** Dans « large food » (14), au premier emplacement libre : un éditeur de nouvelle case. */

@@ -41,29 +41,29 @@ sealed interface ScreenDialogTarget {
     /** Un nouvel écran, taille présélectionnée [initialSize]. */
     data class New(val initialSize: BoardSize) : ScreenDialogTarget
 
-    data class Existing(val name: String) : ScreenDialogTarget
+    /** [size] `null` : taille non reconnue, aucune cochée. [blockedSizes] : les tailles où il ne tiendrait pas. */
+    data class Existing(val name: String, val size: BoardSize?, val blockedSizes: Map<BoardSize, String>) : ScreenDialogTarget
 }
 
 /**
- * Créer un écran (nom, taille, vide ou avec le vocabulaire de base) ou en renommer un. Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
+ * Créer un écran (nom, taille, vide ou avec le vocabulaire de base) ou en modifier un (nom, taille). Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
  * rotation la ferme, et aucun brouillon ne revient après la mort du processus. Le corps défile : nom,
  * tailles, case à cocher et clavier ouvert sur un téléphone couché ne tiennent pas d'un coup.
  */
 @Composable
 fun ScreenDialog(
     target: ScreenDialogTarget,
-    onSave: (name: String, size: BoardSize, withCoreVocabulary: Boolean) -> Unit,
+    onSave: (name: String, size: BoardSize?, withCoreVocabulary: Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     val existing = target as? ScreenDialogTarget.Existing
     val focusManager = LocalFocusManager.current
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
-    // La taille ne compte qu'à la création : un écran existant garde la sienne.
     var size by remember {
         mutableStateOf(
             when (target) {
                 is ScreenDialogTarget.New -> target.initialSize
-                is ScreenDialogTarget.Existing -> BoardSize.STANDARD
+                is ScreenDialogTarget.Existing -> target.size
             }
         )
     }
@@ -94,10 +94,13 @@ fun ScreenDialog(
                     // À la création, Entrée ferme le clavier et découvre les tailles : rien n'est créé sans les avoir vues.
                     onDone = if (existing != null) save else { { focusManager.clearFocus() } },
                 )
+                Text(stringResource(R.string.settings_board_size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 if (existing == null) {
-                    Text(stringResource(R.string.settings_board_size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                     BoardSizeChoice(selected = size, onChosen = { size = it })
                     CoreVocabularyChoice(isChecked = withCoreVocabulary, onCheckedChange = { withCoreVocabulary = it })
+                } else {
+                    Text(stringResource(R.string.screen_size_explanation), style = MaterialTheme.typography.bodyMedium)
+                    BoardSizeChoice(selected = size, onChosen = { size = it }, blocked = existing.blockedSizes)
                 }
             }
         },

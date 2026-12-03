@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -49,7 +50,9 @@ import kotlinx.collections.immutable.ImmutableList
 @Immutable
 data class ScreenActions(
     val onCreate: (name: String, size: BoardSize, withCoreVocabulary: Boolean) -> Unit,
-    val onRename: (Long, String) -> Unit,
+    /** [size] `null` : la taille ne change pas. */
+    val onEdit: (screenId: Long, name: String, size: BoardSize?) -> Unit,
+    val loadBlockedSizes: suspend (screenId: Long) -> Map<BoardSize, String>,
     val onDelete: (Long) -> Unit,
     val onMove: (screenId: Long, targetIndex: Int) -> Unit,
 )
@@ -139,7 +142,7 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
             target = ScreenDialogTarget.New(newScreenSize),
             onSave = { name, size, withCoreVocabulary ->
                 close()
-                actions.onCreate(name, size, withCoreVocabulary)
+                actions.onCreate(name, size ?: newScreenSize, withCoreVocabulary)
             },
             onClose = close,
         )
@@ -147,11 +150,13 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
         screens.firstOrNull { it.id == editedScreenId }?.let { screen ->
             // Un état par écran : jamais le brouillon d'un autre.
             key(screen.id) {
+                val blockedSizes by produceState(emptyMap<BoardSize, String>()) { value = actions.loadBlockedSizes(screen.id).filterKeys { it != screen.size } }
                 ScreenDialog(
-                    target = ScreenDialogTarget.Existing(screen.name),
-                    onSave = { name, _, _ ->
+                    target = ScreenDialogTarget.Existing(screen.name, screen.size, blockedSizes),
+                    onSave = { name, size, _ ->
                         close()
-                        if (name != screen.name) actions.onRename(screen.id, name)
+                        val newSize = size?.takeIf { it != screen.size }
+                        if (name != screen.name || newSize != null) actions.onEdit(screen.id, name, newSize)
                     },
                     onClose = close,
                 )
@@ -273,7 +278,8 @@ private fun DeleteScreenDialog(name: String, onConfirm: () -> Unit, onCancel: ()
 internal val ScreenFailure.message: Int
     get() = when (this) {
         ScreenFailure.NotCreated -> R.string.screen_not_created
-        ScreenFailure.NotRenamed -> R.string.screen_not_renamed
+        ScreenFailure.NotChanged -> R.string.screen_not_changed
+        ScreenFailure.DoesNotFit -> R.string.screen_does_not_fit
         ScreenFailure.NotDeleted -> R.string.screen_not_deleted
         ScreenFailure.NotMoved -> R.string.screen_not_moved
         ScreenFailure.StillLinked -> R.string.screen_still_linked

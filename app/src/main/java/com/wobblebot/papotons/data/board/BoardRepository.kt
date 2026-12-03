@@ -340,7 +340,7 @@ class BoardRepository @Inject constructor(
 
     /** Les écrans de l'utilisateur à qui appartient [boardId], dans l'ordre des onglets. */
     fun observeScreensOfOwner(boardId: Long): Flow<List<Screen>> = databases.observe { it.observeScreensOfOwner(boardId) }.map { screens ->
-        screens.map { Screen(it.id, it.name, BoardSize.withHome(it.coreBoardId)) }
+        screens.map { Screen(it.id, it.name, BoardSize.ofHome(it.rowCount, it.columnCount)) }
     }
 
     /** The name of each board of [boardIds] that exists, by id. */
@@ -361,11 +361,18 @@ class BoardRepository @Inject constructor(
         return boardId
     }
 
-    suspend fun renameScreen(boardId: Long, name: String) {
+    /** Le nom, et la taille si [size] n'est pas `null`, ensemble (voir [BoardDao.editScreen]). */
+    suspend fun editScreen(boardId: Long, name: String, size: BoardSize?) {
         require(isValidProfileName(name)) { "Invalid screen name" }
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
-        val count = write { boardDao.renameScreen(profileId, boardId, name) }
-        if (count == 0) throw ScreenNotFoundException(boardId)
+        val resizedCount = write { boardDao.editScreen(profileId, boardId, name, size) }
+        if (size != null) Log.i(TAG, "Screen $boardId of profile $profileId resized to $size with $resizedCount boards")
+    }
+
+    /** Les tailles où l'écran [boardId] ne tiendrait pas, avec le nom de la grille qui l'en empêche. */
+    suspend fun blockedScreenSizes(boardId: Long): Map<BoardSize, String> {
+        val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
+        return boardDao.blockedScreenSizes(profileId, boardId)
     }
 
     /**
@@ -390,9 +397,6 @@ class BoardRepository @Inject constructor(
         if (!isMoved) throw ScreenNotMovedException(boardId, targetIndex)
         Log.i(TAG, "Screen $boardId of profile $profileId moved to index $targetIndex")
     }
-
-    /** `null` pour une grille de l'adulte : c'est par lui que l'écran connaît la taille de ses cases. */
-    fun observeCoreBoardId(boardId: Long): Flow<Long?> = databases.observe { it.observeCoreBoardId(boardId) }
 
     /**
      * Vrai tant qu'une perte des grilles constatée par [ensureHomeBoard] (au lancement, ou quand

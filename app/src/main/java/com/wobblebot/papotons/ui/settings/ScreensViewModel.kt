@@ -1,9 +1,12 @@
 package com.wobblebot.papotons.ui.settings
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wobblebot.papotons.data.board.BoardRepository
+import com.wobblebot.papotons.data.board.ScreenDoesNotFitException
 import com.wobblebot.papotons.data.board.ScreenStillLinkedException
 import com.wobblebot.papotons.data.board.TooManyScreensException
 import com.wobblebot.papotons.data.photo.PhotoStore
@@ -19,7 +22,7 @@ import javax.inject.Inject
 private const val TAG = "ScreensViewModel"
 
 /** Une action sur les écrans qui n'a rien changé. */
-enum class ScreenFailure { NotCreated, NotRenamed, NotDeleted, NotMoved, StillLinked, TooMany }
+enum class ScreenFailure { NotCreated, NotChanged, DoesNotFit, NotDeleted, NotMoved, StillLinked, TooMany }
 
 /** What [ScreensViewModel.onCreate] fails with. */
 val CREATION_FAILURES = setOf(ScreenFailure.NotCreated, ScreenFailure.TooMany)
@@ -53,7 +56,20 @@ class ScreensViewModel @Inject constructor(
         onCreated(repository.createScreen(name, size, withCoreVocabulary))
     }
 
-    fun onRename(screenId: Long, name: String) = work.run(ScreenFailure.NotRenamed, screenId) { repository.renameScreen(screenId, name) }
+    /** Le nom, et la taille si [size] n'est pas `null`, ensemble. */
+    fun onEdit(screenId: Long, name: String, size: BoardSize?) = work.run(::editFailure, screenId) { repository.editScreen(screenId, name, size) }
+
+    /** Pour la modale d'un écran. Vide si la lecture échoue : le refus à l'enregistrement le dira. */
+    suspend fun blockedSizes(screenId: Long): Map<BoardSize, String> =
+        try {
+            repository.blockedScreenSizes(screenId)
+        } catch (exception: SQLiteException) {
+            Log.e(TAG, "Blocked sizes of screen $screenId not read", exception)
+            emptyMap()
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "Blocked sizes of screen $screenId not read", exception)
+            emptyMap()
+        }
 
     /** Les photos de ses cases sont effacées après la suppression en base : jamais avant. */
     fun onDelete(screenId: Long) = work.run(::deletionFailure, screenId) {
@@ -65,6 +81,9 @@ class ScreensViewModel @Inject constructor(
 
     private fun creationFailure(exception: Exception) =
         if (exception is TooManyScreensException) ScreenFailure.TooMany else ScreenFailure.NotCreated
+
+    private fun editFailure(exception: Exception) =
+        if (exception is ScreenDoesNotFitException) ScreenFailure.DoesNotFit else ScreenFailure.NotChanged
 
     private fun deletionFailure(exception: Exception) =
         if (exception is ScreenStillLinkedException) ScreenFailure.StillLinked else ScreenFailure.NotDeleted
