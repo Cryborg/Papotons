@@ -16,4 +16,4 @@ Forme vérifiée sur l'appareil de Franck le 2026-11-30 (appli arrêtée avant, 
 adb shell "run-as com.wobblebot.papotons sh -c 'mkdir -p /data/data/com.wobblebot.papotons/files/datastore && printf \"\\377\\377\\377\\377\" > /data/data/com.wobblebot.papotons/files/datastore/caregivers.preferences_pb'"
 ```
 
-Voir aussi [[tests-instrumentes-emulateur-seul]].
+Voir aussi [[instrumented-tests-on-dev-tablet]].

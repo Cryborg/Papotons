@@ -13,4 +13,4 @@ Prouvé le 2026-12-03 (TODO-71, `SettingsDialogTest`) : 40 passes du test seul e
 - Avant de chercher une instabilité dans un test instrumenté qui échoue sans message, lire `/tmp/adb.1000.log` à l'heure de l'échec : `adb server killed by remote request` suivi d'un `blame_kill.cpp` qui nomme le processus tueur. S'il y est, relancer le test, ne rien corriger.
 - Le remède est côté Godot (`export/android/shutdown_adb_on_exit = false`) : à proposer à Franck, il touche tous ses projets Godot.
 
-Voir [[tests-instrumentes-emulateur-seul]].
+Voir [[instrumented-tests-on-dev-tablet]].
