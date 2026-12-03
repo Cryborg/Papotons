@@ -1,6 +1,6 @@
 # TODO
 
-Une entrée par sujet, avec un ID stable. Une entrée livrée est SUPPRIMÉE dans le commit qui la livre : pas d'archive, la leçon va en mémoire (skill `socle:lessons`). Une entrée qui dépend d'une mesure ou d'une donnée porte un bloc **Prérequis**.
+Une entrée par sujet, avec un ID stable. Un ID ne se réutilise jamais : une nouvelle entrée prend le plus grand numéro **jamais donné** plus un, cherché aussi dans `docs/designs/` et `git log` (pas le plus grand du fichier, que les livraisons font redescendre : TODO-70 a resservi le 2026-12-02 alors que `docs/designs/TODO-70.md` portait l'ancien). Une entrée livrée est SUPPRIMÉE dans le commit qui la livre : pas d'archive, la leçon va en mémoire (skill `socle:lessons`). Une entrée qui dépend d'une mesure ou d'une donnée porte un bloc **Prérequis**.
 
 ## Décisions actées
 
