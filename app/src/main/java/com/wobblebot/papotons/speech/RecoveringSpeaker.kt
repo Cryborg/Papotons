@@ -54,7 +54,8 @@ internal const val QUESTION_PLAYBACK_MARGIN_MS = 1_000L
  * not renew the refusal budget: only a sound started or a flat fallback accepted does.
  *
  * End of a sentence (`onSpoken`): it travels with its utterance (queue, replay by a new engine, question
- * said flat) and is called once, at the end the engine reports, or when the question's sound ends. Every
+ * said flat) and is called once, at the end the engine reports, or when the question's sound ends or runs
+ * past its length. Every
  * cut forgets it (interruption, [stop], preview, question started, engine replaced or down): a sentence
  * not heard to its end must stay in the line.
  */
@@ -63,7 +64,7 @@ class RecoveringSpeaker @Inject constructor(
     private val scheduler: MainThreadScheduler,
     private val questionPlayer: QuestionPlayer,
 ) : Speaker {
-    private class Utterance(val text: String, val isQuestion: Boolean, val onSpoken: (() -> Unit)? = null)
+    private class Utterance(val text: String, val isQuestion: Boolean, val onSpoken: (() -> Unit)?)
 
     private class ActiveQuestion(val id: Long, val text: String, val onSpoken: (() -> Unit)?)
 

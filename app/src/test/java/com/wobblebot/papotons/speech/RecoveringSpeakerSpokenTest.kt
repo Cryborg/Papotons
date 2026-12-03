@@ -11,7 +11,7 @@ private const val SENTENCE = "je veux de l'eau"
 private const val QUESTION = "tu veux de l'eau ?"
 private const val PLAYED_MS = 800L
 
-/** MVP-15: the end of a sentence is reported once, only when the sentence was heard to its end. */
+/** The end of a sentence is reported once, only when the sentence was heard to its end. */
 class RecoveringSpeakerSpokenTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -186,5 +186,92 @@ class RecoveringSpeakerSpokenTest {
         listener.onFinished()
 
         assertEquals(0, endsHeard)
+    }
+
+    @Test
+    fun `a sentence cut by the engine replaced is never reported by the new engine's numbers`() {
+        val speaker = readySpeaker()
+        engine(0).refusedText = "gâteau"
+        speaker.speak(SENTENCE, interrupt = true, onSpoken)
+        // Refused: a new engine says it, under the number the sentence had on the old one.
+        speaker.speak("gâteau", interrupt = false)
+        engine(1).callbacks.onInit(true)
+
+        engine(1).finish("gâteau")
+
+        assertEquals(0, endsHeard)
+    }
+
+    @Test
+    fun `a sentence cut by a broken chosen voice is never reported`() {
+        val speaker = readySpeaker()
+        speaker.useVoice("fr-b")
+        speaker.speak(SENTENCE, interrupt = true, onSpoken)
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).finish(SENTENCE)
+
+        assertEquals(listOf("fr-b", null), engine(0).usedVoices.takeLast(2))
+        assertEquals(0, endsHeard)
+    }
+
+    @Test
+    fun `a sentence cut by the engine going down is never reported`() {
+        val speaker = readySpeaker()
+        speaker.speak(SENTENCE, interrupt = true, onSpoken)
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).finish(SENTENCE)
+
+        assertEquals(SpeechStatus.Unavailable, speaker.status.value)
+        assertEquals(0, endsHeard)
+    }
+
+    @Test
+    fun `a question asked while the engine starts is reported at its end`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.ask(QUESTION, onSpoken)
+        engine(0).callbacks.onInit(true)
+        engine(0).playLastQuestion()
+
+        listener.onFinished()
+
+        assertEquals(1, endsHeard)
+    }
+
+    @Test
+    fun `a question said flat for want of a local voice is reported at its end`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        engine(0).hasLocalVoice = false
+        engine(0).callbacks.onInit(true)
+        speaker.ask(QUESTION, onSpoken)
+
+        engine(0).finish(QUESTION)
+
+        assertEquals(1, endsHeard)
+    }
+
+    @Test
+    fun `a question asked again on a new engine after a refusal is reported at its end`() {
+        val speaker = readySpeaker()
+        engine(0).refusedText = QUESTION
+        speaker.ask(QUESTION, onSpoken)
+        engine(1).callbacks.onInit(true)
+        engine(1).playLastQuestion()
+
+        listener.onFinished()
+
+        assertEquals(1, endsHeard)
+    }
+
+    @Test
+    fun `a question with no sound in time is said flat and reported at the end of the flat sentence`() {
+        val speaker = readySpeaker()
+        speaker.ask(QUESTION, onSpoken)
+
+        scheduler.runAll()
+        engine(0).finish(QUESTION)
+
+        assertEquals(1, endsHeard)
     }
 }

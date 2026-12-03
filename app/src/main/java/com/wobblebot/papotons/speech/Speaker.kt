@@ -11,16 +11,17 @@ interface Speaker {
     val voices: StateFlow<List<VoiceOption>>
 
     /**
-     * Prononce [text] après ce qui se dit déjà (des mots touchés vite s'entendent tous), ou en
-     * coupant tout si [interrupt] (la phrase entière remplace les mots en attente). [onSpoken] : appelé
-     * une fois, à la fin de [text] dite en entier ; jamais s'il est coupé ou ne peut pas se dire.
+     * Says [text] after what is being said (words touched fast are all heard), or cutting everything if
+     * [interrupt] (the whole sentence replaces the waiting words). [onSpoken]: called once, at the end of
+     * [text] said whole; never if it is cut or cannot be said.
      */
     fun speak(text: String, interrupt: Boolean, onSpoken: (() -> Unit)? = null)
 
     /**
      * Says [text] as a question, cutting everything (as [speak] with `interrupt`): its end rises even
      * with a voice that ignores « ? ». Words touched meanwhile are said after it, in order. When the rise
-     * fails, the sentence is said flat. [onSpoken]: as for [speak].
+     * fails, the sentence is said flat. [onSpoken]: as for [speak], or once the question has played past its
+     * length (its sound may still be ending).
      */
     fun ask(text: String, onSpoken: (() -> Unit)? = null)
 

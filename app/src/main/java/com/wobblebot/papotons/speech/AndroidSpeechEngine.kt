@@ -81,11 +81,13 @@ class AndroidSpeechEngine(
     /** Une ROM qui refuse la lecture la refuse à chaque mot : on ne le journalise qu'une fois. */
     private var isTabletRateRefusalLogged = false
 
+    private var isUnknownEndLogged = false
+
     override fun speak(text: String, interrupt: Boolean): Long? {
         val utteranceNumber = ++utteranceCount
         if (interrupt) firstLiveUtterance = utteranceNumber
         val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        return utteranceNumber.takeIf { say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber, wantedRate) }
+        return if (say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber, wantedRate)) utteranceNumber else null
     }
 
     /**
@@ -140,9 +142,14 @@ class AndroidSpeechEngine(
                     mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
                     return
                 }
-                // A preview or an engine that gives no id: nothing waits for its end.
-                val utteranceNumber = utteranceId?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull() ?: return
-                mainHandler.post { callbacks.onUtteranceDone(utteranceNumber) }
+                val utteranceNumber = utteranceId.utteranceNumber()
+                if (utteranceNumber != null) {
+                    mainHandler.post { callbacks.onUtteranceDone(utteranceNumber) }
+                } else if (utteranceId?.startsWith(PREVIEW_ID_PREFIX) != true && !isUnknownEndLogged) {
+                    // Nothing waits for the end of a preview; an engine that gives no id never clears a sentence said.
+                    Log.i(TAG, "Utterance end without a known id ($utteranceId): a sentence said is not cleared at its end")
+                    isUnknownEndLogged = true
+                }
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
@@ -164,7 +171,7 @@ class AndroidSpeechEngine(
                     return
                 }
                 // Certains moteurs ne donnent pas l'id : l'erreur compte alors.
-                val utteranceNumber = utteranceId?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull()
+                val utteranceNumber = utteranceId.utteranceNumber()
                 mainHandler.post {
                     if (utteranceNumber == null || utteranceNumber >= firstLiveUtterance) callbacks.onUtteranceError(errorCode)
                 }
@@ -385,3 +392,5 @@ class AndroidSpeechEngine(
         override fun create(callbacks: SpeechEngine.Callbacks): SpeechEngine = AndroidSpeechEngine(context, callbacks)
     }
 }
+
+private fun String?.utteranceNumber(): Long? = this?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull()

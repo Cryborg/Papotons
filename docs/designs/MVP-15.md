@@ -49,6 +49,8 @@ Source : `docs/TODO.md` § Feuille de route, MVP-15 (Franck, 2026-12-03). Livré
 - Un `onDone` d'un énoncé inconnu ou coupé est ignoré sans bruit (normal après une interruption). Un moteur qui n'appelle jamais `onDone` laisse la phrase (dégradation sans perte, invisible : on ne journalise pas une absence).
 - Les échecs de voix existants restent journalisés tels quels ; un énoncé perdu avec un moteur tombé l'est déjà (`waiting words dropped`).
 - Réglage non enregistré : `ProfileFailure.SentenceClearingNotSaved`, affiché sous l'interrupteur, et `SettingsWork` journalise l'exception.
+- Accepté : si l'historique refuse d'enregistrer la phrase (base perdue, échec journalisé), la ligne s'efface quand même à la fin de la lecture ; la phrase n'est alors ni dans la ligne ni dans l'historique. Rare, et l'historique est un appoint : la parole, elle, a eu lieu.
+- Un moteur qui ne rend jamais l'identifiant de l'énoncé à sa fin rend l'option inerte : `AndroidSpeechEngine` le journalise une fois (`Log.i`).
 
 ## 4. Retries et limites
 

@@ -25,17 +25,19 @@ class FakeSpeaker : Speaker {
     val asked = mutableListOf<String>()
     val onlineQuestions = mutableListOf<Boolean>()
 
-    /** The ends waited for, of the sentences said or asked, in order. */
+    /** The ends waited for, of the sentences said or asked, in order; forgotten at each cut, as by the real voice. */
     val spokenCallbacks = mutableListOf<() -> Unit>()
 
     override fun speak(text: String, interrupt: Boolean, onSpoken: (() -> Unit)?) {
         spoken += text
         interruptions += interrupt
+        if (interrupt) spokenCallbacks.clear()
         onSpoken?.let(spokenCallbacks::add)
     }
 
     override fun ask(text: String, onSpoken: (() -> Unit)?) {
         asked += text
+        spokenCallbacks.clear()
         onSpoken?.let(spokenCallbacks::add)
     }
 
@@ -68,6 +70,7 @@ class FakeSpeaker : Speaker {
 
     override fun stop() {
         stopCount++
+        spokenCallbacks.clear()
     }
 
     override fun recoverIfNeeded() {

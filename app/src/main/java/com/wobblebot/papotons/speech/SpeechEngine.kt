@@ -9,9 +9,9 @@ import java.io.File
  */
 interface SpeechEngine {
     /**
-     * Met [text] à la suite de ce qui se dit, ou coupe tout avant si [interrupt]. Rend le numéro de
-     * l'énoncé, que [Callbacks.onUtteranceDone] redonne à sa fin ; `null` quand le moteur le refuse
-     * (service plus lié).
+     * Queues [text] after what is being said, or cuts everything first if [interrupt]. Returns the
+     * utterance's number, which [Callbacks.onUtteranceDone] gives back at its end; `null` when the engine
+     * refuses it (service no longer bound).
      */
     fun speak(text: String, interrupt: Boolean): Long?
 
