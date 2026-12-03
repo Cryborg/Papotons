@@ -302,13 +302,13 @@ class BoardRepository @Inject constructor(
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 
-    /** Une écriture de grilles : l'option part dans la sauvegarde. */
+    /** A board write: the option goes into the backup. */
     suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean) {
         val count = write { boardDao.setClearsSentenceAfterSpeaking(profileId, isOn) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 
-    /** Une écriture de grilles : l'option part dans la sauvegarde. */
+    /** A board write: the option goes into the backup. */
     suspend fun setReturnsHomeAfterFolderWord(profileId: Long, isOn: Boolean) {
         val count = write { boardDao.setReturnsHomeAfterFolderWord(profileId, isOn) }
         if (count == 0) throw ProfileNotFoundException(profileId)
@@ -391,7 +391,8 @@ class BoardRepository @Inject constructor(
      * Supprime [profileId] et toutes ses grilles ; jamais le dernier qui a des grilles
      * ([LastProfileException]). L'utilisateur ouvert passe d'abord au plus ancien des autres qui en a,
      * puis est supprimé : si la suppression échoue ensuite, l'autre reste ouvert. Rend les photos de
-     * ses cases à effacer, même celles de la phrase s'il était ouvert (la bascule vide la phrase).
+     * ses cases à effacer, même celles de la phrase s'il était ouvert (la bascule vide la phrase), jamais
+     * celles qu'une phrase de l'historique montre.
      */
     suspend fun deleteProfile(profileId: Long): List<String> {
         val wasOpen = profileId == openProfile.value
@@ -524,8 +525,8 @@ class BoardRepository @Inject constructor(
 
     /**
      * Le contenu seulement ; un dossier renommé renomme sa grille (titre lu par TalkBack) et toutes les
-     * cases qui l'ouvrent. Rend la photo d'avant, que la case l'ait gardée ou non, sauf si un mot de la
-     * phrase la montre.
+     * cases qui l'ouvrent. Rend la photo d'avant quand la case en a changé, sauf si un mot de la phrase
+     * ou une phrase de l'historique la montre.
      */
     suspend fun updateCell(cell: Cell, content: CellContent): String? {
         val previousPhoto = write {
@@ -540,7 +541,7 @@ class BoardRepository @Inject constructor(
                 content.spokenText,
             )
         }
-        return previousPhoto?.let { photosToDelete(listOf(it)).firstOrNull() }
+        return previousPhoto?.takeIf { it != content.photoFile }?.let { photosToDelete(listOf(it)).firstOrNull() }
     }
 
     /**

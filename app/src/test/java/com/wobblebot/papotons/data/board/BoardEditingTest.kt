@@ -329,8 +329,9 @@ class BoardEditingTest {
         val repository = repository(dao)
         val cell = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single()
 
-        repository.updateCell(cell, CellContent("Mamou", cell.pictogramId, cell.category, cell.photoFile, cell.spokenText))
+        val toDelete = repository.updateCell(cell, CellContent("Mamou", cell.pictogramId, cell.category, cell.photoFile, cell.spokenText))
 
+        assertNull(toDelete)
         val updated = dao.cells.value.single()
         assertEquals(Triple("Mamou", "m.jpg", "Mamie Jeanne"), Triple(updated.label, updated.photoFile, updated.spokenText))
     }

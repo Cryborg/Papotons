@@ -4,7 +4,7 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import com.wobblebot.papotons.grammar.SentenceWord
 
-/** At most this many sentences per user: the 11th said drops the oldest. */
+/** At most this many sentences per user: one more said drops the oldest. */
 const val MAX_HISTORY_SENTENCES = 10
 
 data class SentenceWithWords(

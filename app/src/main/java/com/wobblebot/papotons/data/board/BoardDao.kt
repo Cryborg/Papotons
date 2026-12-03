@@ -397,8 +397,8 @@ abstract class BoardDao {
     /**
      * Remplace toute la base, ensemble ou pas du tout : une restauration qui échoue laisse les grilles
      * d'avant. Les cases d'abord (un dossier vise sa grille en RESTRICT), puis les grilles (elles
-     * visent leur utilisateur en RESTRICT), puis les utilisateurs, qui emportent leurs applis
-     * (CASCADE) ; à l'insertion, l'ordre inverse.
+     * visent leur utilisateur en RESTRICT), puis les utilisateurs, qui emportent leurs applis et leur
+     * historique de phrases (CASCADE) ; à l'insertion, l'ordre inverse.
      */
     @Transaction
     open suspend fun replaceAll(profiles: List<ProfileEntity>, boards: List<BoardEntity>, cells: List<CellEntity>, apps: List<ProfileAppEntity>) {
