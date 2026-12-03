@@ -147,26 +147,20 @@ class ProfilesViewModelTest {
         assertFalse(viewModel.uiState.value.isWorking)
     }
 
+    /** Two users: an option written to every user, or to the other option's column, shows. */
     @Test
-    fun `the sentence clearing is saved, and a refused write is reported under its own switch`() = runTest(dispatcher) {
-        repository.ensureHomeBoard()
+    fun `each sentence option is saved for its user alone, and a refused write is reported under its switch`() = runTest(dispatcher) {
+        val anna = leoAndAnna()
         val viewModel = viewModel()
 
-        viewModel.onClearsSentenceChanged(FIRST_PROFILE_ID, isOn = true)
-        assertTrue(viewModel.uiState.value.profiles.single().clearsSentenceAfterSpeaking)
+        viewModel.onClearsSentenceChanged(anna, isOn = true)
+        viewModel.onReturnsHomeChanged(FIRST_PROFILE_ID, isOn = true)
 
+        val byId = viewModel.uiState.value.profiles.associateBy { it.id }
+        assertEquals(listOf(false, true), listOf(FIRST_PROFILE_ID, anna).map { byId.getValue(it).clearsSentenceAfterSpeaking })
+        assertEquals(listOf(true, false), listOf(FIRST_PROFILE_ID, anna).map { byId.getValue(it).returnsHomeAfterFolderWord })
         viewModel.onClearsSentenceChanged(42, isOn = false)
         assertEquals(ProfileFailure.SentenceClearingNotSaved, viewModel.uiState.value.failure)
-    }
-
-    @Test
-    fun `the home return is saved, and a refused write is reported under its own switch`() = runTest(dispatcher) {
-        repository.ensureHomeBoard()
-        val viewModel = viewModel()
-
-        viewModel.onReturnsHomeChanged(FIRST_PROFILE_ID, isOn = true)
-        assertTrue(viewModel.uiState.value.profiles.single().returnsHomeAfterFolderWord)
-
         viewModel.onReturnsHomeChanged(42, isOn = false)
         assertEquals(ProfileFailure.HomeReturnNotSaved, viewModel.uiState.value.failure)
     }

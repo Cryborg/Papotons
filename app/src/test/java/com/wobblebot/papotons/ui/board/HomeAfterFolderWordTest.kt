@@ -1,23 +1,14 @@
 package com.wobblebot.papotons.ui.board
 
-import android.content.Context
-import androidx.lifecycle.SavedStateHandle
-import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardEntity
-import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
-import com.wobblebot.papotons.grammar.FakeConjugations
 import com.wobblebot.papotons.keyboard.KeyboardInput
-import com.wobblebot.papotons.speech.OnlineQuestionsStore
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -27,20 +18,15 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 private const val DRINKS_ID = 2L
 private const val FRUITS_ID = 3L
 
-/** IDEE-6 (slice): with the option on, a word taken in a folder brings the screen back to its root. */
+/** With the option on, a word taken in a folder brings the screen back to its root. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeAfterFolderWordTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val speaker = FakeSpeaker()
-    private val context = mockk<Context> {
-        every { getString(any()) } answers { "label${firstArg<Int>()}" }
-        every { filesDir } answers { File("build/tmp/no-files") }
-    }
     private val dao = FakeBoardDao(
         boards = listOf(
             BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 1, columnCount = 2, profileId = FIRST_PROFILE_ID, screenPosition = 0),
@@ -57,7 +43,7 @@ class HomeAfterFolderWordTest {
         ),
         profiles = listOf(ProfileEntity(FIRST_PROFILE_ID, "Léo", startBoardId = null)),
     )
-    private val repository = BoardRepository(dao, FakePreferences(), context).also { it.fileDispatcher = dispatcher }
+    private val repository = fixtureRepository(dao, dispatcher)
 
     @Before
     fun setUp() {
@@ -72,28 +58,10 @@ class HomeAfterFolderWordTest {
     private suspend fun TestScope.startViewModel(returnsHome: Boolean = true): BoardViewModel {
         // Through the repository and its profiles: a column the mapping forgets would leave the option off.
         repository.setReturnsHomeAfterFolderWord(FIRST_PROFILE_ID, returnsHome)
-        val viewModel = BoardViewModel(
-            repository,
-            speaker,
-            FakeMediaVolume(),
-            FakeArasaacClient(),
-            FakePictogramStore(),
-            FakePhotoStore(),
-            FakeConjugations(),
-            OnlineQuestionsStore(FakePreferences()),
-            SavedStateHandle(),
-        )
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        return viewModel
+        return startBoardViewModel(repository, speaker)
     }
 
-    private fun BoardViewModel.cell(label: String) = checkNotNull(uiState.value.board).grid.flatten().filterNotNull().first { it.label == label }
-
-    private fun BoardViewModel.touch(vararg labels: String) = labels.forEach { onCellClick(cell(it)) }
-
     private fun BoardViewModel.boardId() = uiState.value.board?.id
-
-    private fun BoardViewModel.line() = uiState.value.message.map { it.text }
 
     @Test
     fun `a word of a folder is said, then the screen goes back to its root`() = runTest(dispatcher) {
@@ -140,7 +108,7 @@ class HomeAfterFolderWordTest {
     fun `a form of a verb taken in a folder goes back to the root`() = runTest(dispatcher) {
         val viewModel = startViewModel()
         viewModel.touch("boissons")
-        viewModel.onCellLongClick(viewModel.cell("ai"))
+        viewModel.onCellLongClick(viewModel.shownCell("ai"))
 
         viewModel.onVerbFormClick("ai eu")
 

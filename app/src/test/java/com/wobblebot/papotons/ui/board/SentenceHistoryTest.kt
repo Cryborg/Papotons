@@ -1,27 +1,19 @@
 package com.wobblebot.papotons.ui.board
 
-import android.content.Context
 import android.database.SQLException
-import androidx.lifecycle.SavedStateHandle
-import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardEntity
-import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.history.MAX_HISTORY_SENTENCES
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.Picture
-import com.wobblebot.papotons.grammar.FakeConjugations
 import com.wobblebot.papotons.grammar.SentenceWord
-import com.wobblebot.papotons.speech.OnlineQuestionsStore
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -29,38 +21,36 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 private const val SECOND_PROFILE_ID = 2L
 private const val SECOND_HOME_ID = 20L
+private const val SECOND_SCREEN_ID = 30L
 
-/** MVP-16: the sentences said, per user, newest first, and the photos they keep alive. */
+/** The sentences said, per user, newest first, and the photos they keep alive. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SentenceHistoryTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val speaker = FakeSpeaker()
-    private val preferences = FakePreferences()
-    private val context = mockk<Context> {
-        every { getString(any()) } answers { "label${firstArg<Int>()}" }
-        every { filesDir } answers { File("build/tmp/no-files") }
-    }
     private val dao = FakeBoardDao(
         boards = listOf(
             BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 1, columnCount = 3, profileId = FIRST_PROFILE_ID, screenPosition = 0),
             BoardEntity(id = SECOND_HOME_ID, name = "home", rowCount = 1, columnCount = 1, profileId = SECOND_PROFILE_ID, screenPosition = 0),
+            BoardEntity(id = SECOND_SCREEN_ID, name = "famille", rowCount = 1, columnCount = 1, profileId = FIRST_PROFILE_ID, screenPosition = 1),
         ),
         cells = listOf(
             CellEntity(id = 1, boardId = HOME_BOARD_ID, row = 0, column = 0, label = "je", linkedBoardId = null, pictogramId = 10, category = null),
             CellEntity(id = 2, boardId = HOME_BOARD_ID, row = 0, column = 1, label = "veux", linkedBoardId = null, pictogramId = null, category = "VERB"),
             CellEntity(id = 3, boardId = HOME_BOARD_ID, row = 0, column = 2, label = "maman", linkedBoardId = null, pictogramId = null, category = null, photoFile = "maman.jpg"),
-            CellEntity(id = 4, boardId = SECOND_HOME_ID, row = 0, column = 0, label = "papa", linkedBoardId = null, pictogramId = null, category = null),
+            CellEntity(id = 4, boardId = SECOND_HOME_ID, row = 0, column = 0, label = "papa", linkedBoardId = null, pictogramId = null, category = null, photoFile = "papa.jpg"),
+            CellEntity(id = 5, boardId = SECOND_SCREEN_ID, row = 0, column = 0, label = "mamie", linkedBoardId = null, pictogramId = null, category = null, photoFile = "mamie.jpg"),
         ),
         profiles = listOf(ProfileEntity(FIRST_PROFILE_ID, "Léo", startBoardId = null), ProfileEntity(SECOND_PROFILE_ID, "Anna", startBoardId = null)),
     )
-    private val repository = BoardRepository(dao, preferences, context).also { it.fileDispatcher = dispatcher }
+    private val repository = fixtureRepository(dao, dispatcher)
 
     @Before
     fun setUp() {
@@ -72,25 +62,11 @@ class SentenceHistoryTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.startViewModel(): BoardViewModel {
-        val viewModel = BoardViewModel(
-            repository,
-            speaker,
-            FakeMediaVolume(),
-            FakeArasaacClient(),
-            FakePictogramStore(),
-            FakePhotoStore(),
-            FakeConjugations(),
-            OnlineQuestionsStore(FakePreferences()),
-            SavedStateHandle(),
-        )
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        return viewModel
-    }
+    private fun TestScope.startViewModel() = startBoardViewModel(repository, speaker)
 
     private fun BoardViewModel.say(vararg labels: String) {
         onClearMessage()
-        labels.forEach { label -> onCellClick(checkNotNull(uiState.value.board).grid.flatten().filterNotNull().first { it.label == label }) }
+        touch(*labels)
         onSpeakMessage()
     }
 
@@ -144,7 +120,7 @@ class SentenceHistoryTest {
         val viewModel = startViewModel()
         viewModel.say("je", "veux")
         viewModel.onClearMessage()
-        viewModel.onCellClick(checkNotNull(viewModel.uiState.value.board).grid.flatten().filterNotNull().first { it.label == "maman" })
+        viewModel.touch("maman")
         val spokenBefore = speaker.spoken.toList()
 
         viewModel.onHistorySentenceChosen(viewModel.uiState.value.sentenceHistory.single().id)
@@ -219,5 +195,43 @@ class SentenceHistoryTest {
 
         assertTrue(repository.observeSentenceHistory(SECOND_PROFILE_ID).first().isEmpty())
         assertTrue(dao.historyWords.value.isEmpty())
+    }
+
+    @Test
+    fun `a photo replaced in its cell but shown by the history is not deleted`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        repository.recordSentence(FIRST_PROFILE_ID, listOf(SentenceWord("maman", null, Picture.Photo("maman.jpg"))))
+        val photoCell = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single { it.label == "maman" }
+
+        val toDelete = repository.updateCell(photoCell, CellContent("maman", pictogramId = 5, category = null, photoFile = null, spokenText = null))
+
+        assertNull(toDelete)
+    }
+
+    @Test
+    fun `a screen deleted keeps the photo the history shows`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        repository.recordSentence(FIRST_PROFILE_ID, listOf(SentenceWord("mamie", null, Picture.Photo("mamie.jpg"))))
+
+        assertTrue(repository.deleteScreen(SECOND_SCREEN_ID).isEmpty())
+    }
+
+    @Test
+    fun `a user deleted keeps the photos another user's history shows`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        repository.recordSentence(FIRST_PROFILE_ID, listOf(SentenceWord("papa", null, Picture.Photo("papa.jpg"))))
+
+        assertTrue(repository.deleteProfile(SECOND_PROFILE_ID).isEmpty())
+    }
+
+    @Test
+    fun `a history that cannot be read deletes no photo, the sweep decides later`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        dao.historyReadFailure = SQLException("connection is closed")
+        val photoCell = checkNotNull(repository.observeBoard(HOME_BOARD_ID).first()).cells.single { it.label == "maman" }
+
+        val toDelete = repository.deleteCell(photoCell, HOME_BOARD_ID, openRootBoardId = HOME_BOARD_ID)
+
+        assertTrue(toDelete.isEmpty())
     }
 }

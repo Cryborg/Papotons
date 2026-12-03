@@ -520,7 +520,8 @@ class BoardDaoTest {
     private fun sentence(vararg labels: String, photo: String? = null) =
         labels.map { SentenceWord(it, category = null, picture = photo?.let(Picture::Photo)) }
 
-    private suspend fun historyOf(profileId: Long) = boardDao.sentenceHistory(profileId).sortedByDescending { it.sentence.id }.map { it.toWords() }
+    /** As the board reads it: the order is the query's own, newest first. */
+    private suspend fun historyOf(profileId: Long) = boardDao.observeSentenceHistory(profileId).first().map { it.toWords() }
 
     @Test
     fun aSentenceSaidAgainMovesToTheHeadAndTheOldestDropsPastTheLimit() = runBlocking {
@@ -577,5 +578,29 @@ class BoardDaoTest {
         assertEquals(setOf(11L, 12L), referenced.pictogramIds)
         assertEquals(setOf("cell.jpg", "mamie.jpg"), referenced.photoFiles)
         assertEquals(listOf("mamie.jpg"), boardDao.historyPhotoFiles())
+    }
+
+    @Test
+    fun eachUserKeepsTheirOwnSentencesWhateverTheOtherSays() = runBlocking {
+        boardDao.insertProfile(ProfileEntity(id = 2, name = "Anna", startBoardId = null))
+        boardDao.recordSentence(2, sentence("je", "veux"))
+        boardDao.recordSentence(LEO.id, sentence("je", "veux"))
+
+        repeat(MAX_HISTORY_SENTENCES) { index -> boardDao.recordSentence(LEO.id, sentence("mot$index")) }
+
+        assertEquals(listOf(sentence("je", "veux")), historyOf(2))
+        assertEquals(MAX_HISTORY_SENTENCES, historyOf(LEO.id).size)
+    }
+
+    @Test
+    fun eachSentenceOptionIsWrittenToItsOwnColumnAndUser() = runBlocking {
+        boardDao.insertProfile(ProfileEntity(id = 2, name = "Anna", startBoardId = null))
+
+        assertEquals(1, boardDao.setClearsSentenceAfterSpeaking(2, true))
+        assertEquals(1, boardDao.setReturnsHomeAfterFolderWord(LEO.id, true))
+
+        val profiles = boardDao.observeProfiles().first().associateBy { it.id }
+        assertEquals(listOf(false, true), listOf(LEO.id, 2L).map { profiles.getValue(it).clearsSentenceAfterSpeaking })
+        assertEquals(listOf(true, false), listOf(LEO.id, 2L).map { profiles.getValue(it).returnsHomeAfterFolderWord })
     }
 }

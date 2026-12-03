@@ -261,7 +261,13 @@ class FakeBoardDao(
     /** Thrown by every write of the history while set: a lost or full database. */
     var historyWriteFailure: RuntimeException? = null
 
-    override suspend fun historyPhotoFiles(): List<String> = historyWords.value.mapNotNull { it.photoFile }.distinct()
+    /** Thrown by the reading of the history's photos, as by a database lost mid-session. */
+    var historyReadFailure: RuntimeException? = null
+
+    override suspend fun historyPhotoFiles(): List<String> {
+        historyReadFailure?.let { throw it }
+        return historyWords.value.mapNotNull { it.photoFile }.distinct()
+    }
 
     override fun observeSentenceHistory(profileId: Long): Flow<List<SentenceWithWords>> =
         combine(historySentences, historyWords) { sentences, words -> historyOf(sentences, words, profileId) }
@@ -271,11 +277,15 @@ class FakeBoardDao(
     private fun historyOf(sentences: List<SentenceHistoryEntity>, words: List<SentenceHistoryWordEntity>, profileId: Long) =
         sentences.filter { it.profileId == profileId }.sortedByDescending { it.id }.map { sentence -> SentenceWithWords(sentence, words.filter { it.sentenceId == sentence.id }) }
 
-    /** Imite la clé étrangère vers l'utilisateur ; les ids montent, comme l'auto-incrément. */
+    /** AUTOINCREMENT: an id removed is never given again. */
+    private var lastHistorySentenceId = 0L
+
+    /** Checks the foreign key to the user, as the database does. */
+
     override suspend fun insertHistorySentence(sentence: SentenceHistoryEntity): Long {
         historyWriteFailure?.let { throw it }
         if (profiles.value.none { it.id == sentence.profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (sentence of profile ${sentence.profileId})")
-        val id = (historySentences.value.maxOfOrNull { it.id } ?: 0) + 1
+        val id = ++lastHistorySentenceId
         historySentences.value += sentence.copy(id = id)
         return id
     }

@@ -1,22 +1,13 @@
 package com.wobblebot.papotons.ui.board
 
-import android.content.Context
-import androidx.lifecycle.SavedStateHandle
-import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardEntity
-import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
-import com.wobblebot.papotons.grammar.FakeConjugations
-import com.wobblebot.papotons.speech.OnlineQuestionsStore
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -27,17 +18,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
-/** MVP-15: with the option on, the words said leave the line at the end of their reading, and only then. */
+/** With the option on, the words said leave the line at the end of their reading, and only then. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClearSentenceAfterSpeakingTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val speaker = FakeSpeaker()
-    private val context = mockk<Context> {
-        every { getString(any()) } answers { "label${firstArg<Int>()}" }
-        every { filesDir } answers { File("build/tmp/no-files") }
-    }
     private val dao = FakeBoardDao(
         boards = listOf(BoardEntity(id = HOME_BOARD_ID, name = "home", rowCount = 1, columnCount = 4, profileId = FIRST_PROFILE_ID, screenPosition = 0)),
         cells = listOf("je", "veux", "eau", "ça va ?").mapIndexed { index, label ->
@@ -45,7 +31,7 @@ class ClearSentenceAfterSpeakingTest {
         },
         profiles = listOf(ProfileEntity(FIRST_PROFILE_ID, "Léo", startBoardId = null)),
     )
-    private val repository = BoardRepository(dao, FakePreferences(), context).also { it.fileDispatcher = dispatcher }
+    private val repository = fixtureRepository(dao, dispatcher)
 
     @Before
     fun setUp() {
@@ -60,25 +46,8 @@ class ClearSentenceAfterSpeakingTest {
     private suspend fun TestScope.startViewModel(clearsSentence: Boolean = true): BoardViewModel {
         // Through the repository and its profiles: a column the mapping forgets would leave the option off.
         repository.setClearsSentenceAfterSpeaking(FIRST_PROFILE_ID, clearsSentence)
-        val viewModel = BoardViewModel(
-            repository,
-            speaker,
-            FakeMediaVolume(),
-            FakeArasaacClient(),
-            FakePictogramStore(),
-            FakePhotoStore(),
-            FakeConjugations(),
-            OnlineQuestionsStore(FakePreferences()),
-            SavedStateHandle(),
-        )
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        return viewModel
+        return startBoardViewModel(repository, speaker)
     }
-
-    private fun BoardViewModel.touch(vararg labels: String) =
-        labels.forEach { label -> onCellClick(checkNotNull(uiState.value.board).grid.flatten().filterNotNull().first { it.label == label }) }
-
-    private fun BoardViewModel.line(): List<String> = uiState.value.message.map { it.text }
 
     @Test
     fun `a sentence said leaves the line at the end of its reading`() = runTest(dispatcher) {
@@ -111,6 +80,7 @@ class ClearSentenceAfterSpeakingTest {
         viewModel.onSpeakMessage()
         speaker.finishSpeaking()
 
+        assertEquals(listOf("ça va ?"), speaker.asked)
         assertTrue(viewModel.line().isEmpty())
     }
 
@@ -153,5 +123,30 @@ class ClearSentenceAfterSpeakingTest {
         speaker.finishSpeaking()
 
         assertEquals(listOf("je", "veux", "eau"), viewModel.line())
+    }
+
+    @Test
+    fun `a word touched after the line was cleared during the reading stays`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.touch("je", "veux", "eau")
+        viewModel.onSpeakMessage()
+
+        viewModel.onClearMessage()
+        viewModel.touch("eau")
+        speaker.finishSpeaking()
+
+        assertEquals(listOf("eau"), viewModel.line())
+    }
+
+    @Test
+    fun `the option is read when the sentence is said, not at its end`() = runTest(dispatcher) {
+        val viewModel = startViewModel()
+        viewModel.touch("je", "veux")
+        viewModel.onSpeakMessage()
+
+        repository.setClearsSentenceAfterSpeaking(FIRST_PROFILE_ID, false)
+        speaker.finishSpeaking()
+
+        assertTrue(viewModel.line().isEmpty())
     }
 }
