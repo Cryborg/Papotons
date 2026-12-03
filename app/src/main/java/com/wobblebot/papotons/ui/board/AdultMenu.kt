@@ -115,10 +115,10 @@ internal const val READ_BEFORE_THE_BAR = -1f
 internal const val READ_IN_PLACE = 0f
 
 /**
- * A menu of a bar, resting on it above the scrim. It scrolls when the window is too low for
+ * A menu of a bar, resting against the bar it opened from, above the scrim. It scrolls when the window is too low for
  * its entries. [content] receives the focus requester of its first entry to attach where the keyboard
  * and switch users should land, instead of searching for the menu. [traversalIndex]: where TalkBack
- * reads it, the grid and the top bar being hidden from it meanwhile.
+ * reads it, the parts it covers being hidden from it meanwhile.
  */
 @Composable
 internal fun BarMenu(

@@ -1009,5 +1009,3 @@ private fun BoardScreenPreview() {
         )
     }
 }
-
-/** The top bar's actions, each closing the sentences already said first. */
