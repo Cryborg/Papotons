@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -127,6 +128,17 @@ class AdultGateDialogTest {
         composeRule.waitUntil { passedCount == 1 }
         assertEquals(listOf(paul.id to "Lune 7!"), verified)
         assertEquals(listOf<Long?>(paul.id), passedCaregivers)
+    }
+
+    /** Le clavier cacherait les noms tant que personne n'est choisi, puis le code se tape sans toucher le champ. */
+    @Test
+    fun choosingACaregiverMovesTheFocusToTheCode() {
+        show(listOf(marie, paul))
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).assertIsNotFocused()
+
+        composeRule.onNodeWithText("Marie").performClick()
+
+        composeRule.onNodeWithText(string(R.string.caregiver_code)).assertIsFocused()
     }
 
     /** Touché dans la liste des personnes : son code seul, sans la liste, le champ prêt à la saisie. */

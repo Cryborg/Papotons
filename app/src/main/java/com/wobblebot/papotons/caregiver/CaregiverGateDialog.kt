@@ -201,13 +201,13 @@ private fun CodeStep(
                         }
                     }
                 }
-                // Le clavier ne monte d'emblée que s'il n'y a personne à choisir : il cacherait les noms.
+                // Le clavier ne monte qu'une fois l'accompagnant connu : avant, il cacherait les noms à choisir.
                 CaregiverCodeField(
                     value = code,
                     onValueChange = { code = it },
                     label = stringResource(R.string.caregiver_code),
                     onDone = submit,
-                    requestsFocus = !isChoosing,
+                    requestsFocus = chosen != null,
                 )
                 TextButton(onClick = onForgotten, enabled = chosen != null && !isChecking) { Text(stringResource(R.string.caregiver_gate_forgotten)) }
             }
