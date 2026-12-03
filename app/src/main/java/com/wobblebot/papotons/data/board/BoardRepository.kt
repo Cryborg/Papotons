@@ -17,7 +17,7 @@ import com.wobblebot.papotons.data.PapotonsDatabases
 import com.wobblebot.papotons.data.photo.CELL_PHOTOS_DIRECTORY
 import com.wobblebot.papotons.data.photo.CELL_PHOTO_NAME
 import com.wobblebot.papotons.data.pictogram.DOWNLOADED_PICTOGRAMS_DIRECTORY
-import com.wobblebot.papotons.data.pictogram.PICTOGRAM_FILE_EXTENSION
+import com.wobblebot.papotons.data.pictogram.pictogramIdOf
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import com.wobblebot.papotons.domain.Board
 import com.wobblebot.papotons.domain.BoardSize
@@ -61,9 +61,6 @@ private const val TAG = "BoardRepository"
  * candidat (dates arrondies à la seconde, horloge qui recule un peu).
  */
 private const val SWEEP_MODIFICATION_MARGIN_MS = 2_000L
-
-/** Les seuls noms que le ménage efface : ceux qu'écrivent les pictos téléchargés et les photos. */
-private val PICTOGRAM_FILE_NAME = Regex("""(\d+)""" + Regex.escape(PICTOGRAM_FILE_EXTENSION))
 
 private fun CellContent.toEntity(boardId: Long, row: Int, column: Int, linkedBoardId: Long?) = CellEntity(
     boardId = boardId,
@@ -705,7 +702,7 @@ class BoardRepository @Inject constructor(
     /** Rend le nombre de pictos et de photos effacés. */
     private fun deleteAllOrphans(referenced: ReferencedImages, kept: Set<Picture>, cutoffMs: Long): Pair<Int, Int> {
         val pictograms = deleteOrphans(File(context.filesDir, DOWNLOADED_PICTOGRAMS_DIRECTORY), cutoffMs) { name ->
-            val id = PICTOGRAM_FILE_NAME.matchEntire(name)?.groupValues?.get(1)?.toLongOrNull()
+            val id = pictogramIdOf(name)
             id != null && id !in referenced.pictogramIds && Picture.Pictogram(id) !in kept
         }
         val photos = deleteOrphans(File(context.filesDir, CELL_PHOTOS_DIRECTORY), cutoffMs) { name ->

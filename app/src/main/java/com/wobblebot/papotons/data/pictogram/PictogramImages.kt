@@ -28,8 +28,15 @@ import javax.inject.Singleton
 
 private const val TAG = "PictogramImages"
 private const val DIRECTORY = "pictograms"
-/** L'extension d'un fichier de picto, embarqué ou téléchargé : l'export la relit pour reconnaître les pictos visés. */
-const val PICTOGRAM_FILE_EXTENSION = ".png"
+private const val PICTOGRAM_FILE_EXTENSION = ".png"
+private val PICTOGRAM_FILE_NAME = Regex("""(\d+)""" + Regex.escape(PICTOGRAM_FILE_EXTENSION))
+
+/** The file of a pictogram, bundled or downloaded. The export and the startup sweep recognize pictograms by it. */
+fun pictogramFileName(pictogramId: Long) = "$pictogramId$PICTOGRAM_FILE_EXTENSION"
+
+/** The pictogram a [pictogramFileName] names; `null` for any name the app never writes, which the sweep must leave. */
+fun pictogramIdOf(fileName: String): Long? =
+    PICTOGRAM_FILE_NAME.matchEntire(fileName)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { pictogramFileName(it) == fileName }
 
 /**
  * Les pictos sont livrés en 300 px et s'affichent autour de 150 px sur les tablettes visées :
@@ -70,9 +77,7 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
     private val mutex = Mutex()
     private val downloadedDirectory = File(context.filesDir, DOWNLOADED_PICTOGRAMS_DIRECTORY)
 
-    private fun downloadedFile(pictogramId: Long) = File(downloadedDirectory, "$pictogramId$PICTOGRAM_FILE_EXTENSION")
-
-    private fun pictogramIdOf(fileName: String): Long? = fileName.removeSuffix(PICTOGRAM_FILE_EXTENSION).toLongOrNull()
+    private fun downloadedFile(pictogramId: Long) = File(downloadedDirectory, pictogramFileName(pictogramId))
 
     /**
      * Les ids embarqués : « embarqué » se décide par la liste des assets, pas par « déjà décodé ».
@@ -137,7 +142,7 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
 
     /** L'image d'un picto pour une sauvegarde ; `null` s'il n'est pas sur l'appareil. À fermer par l'appelant. */
     suspend fun open(pictogramId: Long): InputStream? {
-        if (pictogramId in bundledIds.await()) return withContext(Dispatchers.IO) { context.assets.open("$DIRECTORY/$pictogramId$PICTOGRAM_FILE_EXTENSION") }
+        if (pictogramId in bundledIds.await()) return withContext(Dispatchers.IO) { context.assets.open("$DIRECTORY/${pictogramFileName(pictogramId)}") }
         return withContext(Dispatchers.IO) { downloadedFile(pictogramId).takeIf { it.isFile }?.inputStream() }
     }
 
