@@ -24,7 +24,7 @@
     <string name="profile_not_created">L\'utilisateur n\'a pas pu être créé. Réessayez.</string>
     <string name="profile_not_renamed">Le prénom n\'a pas pu être changé. Réessayez.</string>
     <string name="profile_not_deleted">L\'utilisateur n\'a pas pu être supprimé. Réessayez.</string>
-    <string name="profile_exit_lock_not_saved">L\'option n\'a pas pu être enregistrée. Réessayez.</string>
+    <string name="profile_option_not_saved">L\'option n\'a pas pu être enregistrée. Réessayez.</string>
     <string name="profile_not_switched">L\'utilisateur n\'a pas pu être ouvert. Réessayez.</string>
     <string name="profile_too_many">Impossible d\'ajouter un utilisateur : la limite de l\'appli est atteinte. Faites de la place en supprimant ce qui ne sert plus (dossiers, écrans ou utilisateurs).</string>
     <!-- Entre deux prénoms d'une liste (confirmation de restauration). -->

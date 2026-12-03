@@ -90,6 +90,7 @@ private const val KEY_EXIT_LOCKED = "ext_papotons_exit_locked"
 private const val KEY_VOICE = "ext_papotons_voice"
 private const val KEY_SPEECH_RATE = "ext_papotons_speech_rate"
 private const val KEY_THEME = "ext_papotons_theme"
+private const val KEY_CLEARS_SENTENCE = "ext_papotons_clears_sentence"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
@@ -298,6 +299,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
                 .apply { appsByProfile[profile.id]?.let { put(KEY_APPS, appsJson(it)) } }
                 .apply { SpeechRate.fromPercent(profile.speechRatePercent).takeIf { it != SpeechRate.NORMAL }?.let { put(KEY_SPEECH_RATE, it.percent) } }
                 .apply { ThemeChoice.fromStored(profile.theme).takeIf { it != ThemeChoice.LIGHT }?.let { put(KEY_THEME, it.storedValue) } }
+                .apply { if (profile.clearsSentenceAfterSpeaking) put(KEY_CLEARS_SENTENCE, true) }
         }))
     val all = linkedMapOf(MANIFEST_PATH to manifest.toString()) + entries
     // Ce que la restauration refuserait ne s'écrit pas : une sauvegarde de Papotons se restaure toujours.
@@ -356,6 +358,8 @@ fun readManifest(text: String): BackupManifest = parse {
             // Jamais refusée : un réglage de confort ne rend pas une sauvegarde irrestaurable.
             speechRatePercent = SpeechRate.fromPercent(profile.opt(KEY_SPEECH_RATE) as? Int).percent,
             theme = ThemeChoice.fromStored(profile.opt(KEY_THEME) as? String).storedValue,
+            // Absent (off, or a backup from before the option) or unreadable: off, never refused.
+            clearsSentenceAfterSpeaking = profile.opt(KEY_CLEARS_SENTENCE) == true,
         )
     }
     BackupManifest(version, boardPaths, profileEntities, apps)

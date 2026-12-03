@@ -160,6 +160,16 @@ class BoardViewModel @Inject constructor(
         .flatMapLatest { profileId -> if (profileId == null) flowOf(emptyList()) else repository.observeSentenceHistory(profileId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** The open user's option: a sentence said leaves its line at the end of its reading. */
+    private var clearsSentenceAfterSpeaking = false
+
+    /**
+     * Counts the changes of the sentence other than a word added at its end (word erased, line cleared,
+     * sentence from the history, user switched): a sentence said is cleared at its end only if none came
+     * in between, never by comparing words (a sentence from the history may start the same way).
+     */
+    private var sentenceEdits = 0L
+
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
     private var conjugationTable = ConjugationTable.EMPTY
 
@@ -384,6 +394,7 @@ class BoardViewModel @Inject constructor(
         }.filterNotNull()
         viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
         viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
+        viewModelScope.launch { openProfile.collect { clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking } }
         viewModelScope.launch { isOnlineQuestionsEnabled.collect(speaker::useOnlineQuestions) }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
@@ -502,15 +513,25 @@ class BoardViewModel @Inject constructor(
         val words = message.value
         if (words.isEmpty()) return
         val text = sentenceText(sentenceTokens(words))
-        if (endsWithQuestion(words)) speaker.ask(text) else speaker.speak(text, interrupt = true)
+        val onSpoken = if (clearsSentenceAfterSpeaking) clearingWordsSaid(words.size) else null
+        if (endsWithQuestion(words)) speaker.ask(text, onSpoken) else speaker.speak(text, interrupt = true, onSpoken)
         mediaVolume.refresh()
         val profileId = repository.openProfileId.value ?: return
         viewModelScope.launch { repository.recordSentence(profileId, words) }
     }
 
+    /** The [count] words said leave the line at the end of their reading; words touched meanwhile stay. */
+    private fun clearingWordsSaid(count: Int): () -> Unit {
+        val editsWhenSaid = sentenceEdits
+        return {
+            if (sentenceEdits == editsWhenSaid) message.update { words -> words.subList(count.coerceAtMost(words.size), words.size).toPersistentList() }
+        }
+    }
+
     /** A sentence of the history back in the line, in place of the one there, without saying it. */
     fun onHistorySentenceChosen(sentenceId: Long) {
         val words = sentenceHistory.value.firstOrNull { it.id == sentenceId }?.words ?: return
+        sentenceEdits++
         message.value = words.toPersistentList()
     }
 
@@ -528,12 +549,14 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onDeleteLastWord() {
+        sentenceEdits++
         message.update { words -> if (words.isEmpty()) words else words.removingAt(words.lastIndex) }
     }
 
     fun onClearMessage() {
         // Des mots touchés en rafale peuvent encore attendre leur tour : effacer les fait taire.
         speaker.stop()
+        sentenceEdits++
         message.value = persistentListOf()
     }
 
@@ -618,6 +641,7 @@ class BoardViewModel @Inject constructor(
     /** Un autre utilisateur : ses grilles, et pas la phrase de l'autre. */
     private fun onProfileSwitched() {
         speaker.stop()
+        sentenceEdits++
         message.value = persistentListOf()
         reopenFromStart()
     }

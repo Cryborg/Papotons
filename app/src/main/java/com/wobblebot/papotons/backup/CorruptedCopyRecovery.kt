@@ -134,7 +134,14 @@ private fun recoverProfiles(
         if (id in profiles) {
             // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
             // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
-            profiles[id] = profiles.getValue(id).copy(name = defaultProfileName, isExitLocked = true, voiceName = null, speechRatePercent = SpeechRate.NORMAL.percent, theme = ThemeChoice.LIGHT.storedValue)
+            profiles[id] = profiles.getValue(id).copy(
+                name = defaultProfileName,
+                isExitLocked = true,
+                voiceName = null,
+                speechRatePercent = SpeechRate.NORMAL.percent,
+                theme = ThemeChoice.LIGHT.storedValue,
+                clearsSentenceAfterSpeaking = false,
+            )
             degrade("profile id repeated")
             continue
         }
@@ -149,6 +156,9 @@ private fun recoverProfiles(
         val speechRate = SpeechRate.fromPercent(row.int("speech_rate_percent"))
         // Missing from a copy older than themes, or scrambled: light.
         val theme = ThemeChoice.fromStored(row.readableText("theme"))
+        // Missing from a copy older than the option, or scrambled: off. Not `!= 0L` as for the exit lock,
+        // which a missing column turns on.
+        val clearsSentenceAfterSpeaking = row.long("clears_sentence_after_speaking") == 1L
         profiles[id] = ProfileEntity(
             id = id,
             name = name,
@@ -157,6 +167,7 @@ private fun recoverProfiles(
             voiceName = voiceName,
             speechRatePercent = speechRate.percent,
             theme = theme.storedValue,
+            clearsSentenceAfterSpeaking = clearsSentenceAfterSpeaking,
         )
     }
     return profiles

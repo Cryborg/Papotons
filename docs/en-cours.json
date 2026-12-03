@@ -65,6 +65,11 @@
       "chemin": "docs/designs/MVP-16.md",
       "reste": "Historique des phrases (appui long sur la ligne) : codé, testé sur la JVM et revu ; reste à lancer les tests instrumentés sur l'émulateur (migration 10 → 11, requêtes Room, liste et focus) et l'essai à la main au TalkBack et au contacteur.",
       "depuis": "2026-12-03"
+    },
+    {
+      "chemin": "docs/designs/MVP-15.md",
+      "reste": "Phrase effacée à la fin de sa lecture (réglage par utilisateur) : codée et testée sur la JVM ; reste l'essai à la main sur un vrai moteur de voix (fin d'énoncé rapportée, question avec intonation) et le test instrumenté des Réglages à lancer sur l'émulateur.",
+      "depuis": "2026-12-03"
     }
   ],
   "termines": [

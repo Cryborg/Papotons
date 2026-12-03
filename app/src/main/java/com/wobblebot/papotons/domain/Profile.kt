@@ -13,6 +13,8 @@ data class Profile(
     val voiceName: String?,
     val speechRate: SpeechRate,
     val theme: ThemeChoice,
+    /** La phrase dite en touchant sa ligne s'efface à la fin de sa lecture. */
+    val clearsSentenceAfterSpeaking: Boolean = false,
 )
 
 /**

@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -78,6 +80,7 @@ class SettingsDialogTest {
     private var page by mutableStateOf(SettingsPage.Home)
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
+    private val sentenceClearingChanges = mutableListOf<Pair<Long, Boolean>>()
     private var shareCount = 0
     private var printCount = 0
     private var signOutCount = 0
@@ -140,6 +143,7 @@ class SettingsDialogTest {
                         onRename = { _, _ -> },
                         onDelete = {},
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
+                        onClearsSentenceChanged = { id, isOn -> sentenceClearingChanges += id to isOn },
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
@@ -329,6 +333,16 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.settings_exit_lock_not_pinned)).assertDoesNotExist()
     }
 
+    @Test
+    fun theSentenceClearingRowTogglesTheOpenProfileAndShowsOnlyItsOwnFailure() {
+        show(profiles = ProfilesUiState(leoAndAnna, openProfileId = 2, failure = ProfileFailure.SentenceClearingNotSaved))
+
+        composeRule.onNodeWithText(string(R.string.settings_clears_sentence)).assertIsOff().performClick()
+
+        assertEquals(listOf(2L to true), sentenceClearingChanges)
+        composeRule.onAllNodesWithText(string(R.string.profile_option_not_saved)).assertCountEquals(1)
+    }
+
     /** Coché ne veut pas dire épinglé : l'adulte le lit sous l'option. */
     @Test
     fun aLockedProfileWhoseAppIsNotPinnedSaysSo() {
@@ -356,7 +370,7 @@ class SettingsDialogTest {
         show(profiles = ProfilesUiState(leoAndAnna, openProfileId = 1, isWorking = true, failure = ProfileFailure.ExitLockNotSaved))
 
         composeRule.onNodeWithText(string(R.string.settings_exit_lock)).assertIsOn().assertIsNotEnabled().performClick()
-        composeRule.onNodeWithText(string(R.string.profile_exit_lock_not_saved)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.profile_option_not_saved)).assertIsDisplayed()
         assertEquals(emptyList<Pair<Long, Boolean>>(), exitLockChanges)
     }
 
@@ -375,7 +389,7 @@ class SettingsDialogTest {
         show(profiles = ProfilesUiState(leoAndAnna, openProfileId = 1, failure = ProfileFailure.ExitLockNotSaved))
 
         composeRule.onNodeWithText(string(R.string.profile_add)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.profile_exit_lock_not_saved)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.profile_option_not_saved)).assertDoesNotExist()
     }
 
     @Test

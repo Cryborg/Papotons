@@ -338,7 +338,7 @@ class MigrationTest {
         }
     }
 
-    /** Version 11: an empty history of sentences, cleared with its user; nothing else moves (invariant 4). */
+    /** Version 11: an empty history of sentences, cleared with its user, and the users' new options off; nothing else moves (invariant 4). */
     @Test
     fun version10GainsAnEmptySentenceHistoryAndKeepsEverything() {
         helper.createDatabase(DATABASE_NAME, 10).apply {
@@ -350,9 +350,12 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DATABASE_NAME, 11, true).apply {
             query("SELECT COUNT(*) FROM sentence_history").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            query("SELECT name, is_exit_locked, voice_name, speech_rate_percent, theme FROM profiles").use {
+            query("SELECT name, is_exit_locked, voice_name, speech_rate_percent, theme, clears_sentence_after_speaking FROM profiles").use {
                 it.moveToFirst()
-                assertEquals(listOf<Any?>("Léo", 0, "fr-a", 80, "dark"), listOf(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3), it.getString(4)))
+                assertEquals(
+                    listOf<Any?>("Léo", 0, "fr-a", 80, "dark", 0),
+                    listOf(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3), it.getString(4), it.getInt(5)),
+                )
             }
             query("SELECT label, pictogram_id, photo_file FROM cells").use {
                 it.moveToFirst()

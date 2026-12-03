@@ -23,14 +23,21 @@ internal class FakeEngine(val callbacks: SpeechEngine.Callbacks) : SpeechEngine 
     /** Les vitesses et les mots, dans l'ordre où le moteur les a reçus. */
     val events = mutableListOf<String>()
 
-    override fun speak(text: String, interrupt: Boolean): Boolean {
+    /** The numbers given to the utterances accepted, in order, as [speak] returned them. */
+    val utteranceNumbers = mutableListOf<Long>()
+
+    override fun speak(text: String, interrupt: Boolean): Long? {
         val accepts = acceptsSpeech && text != refusedText
-        if (accepts) {
-            events += "say $text"
-            spoken += text
-            interruptions += interrupt
-        }
-        return accepts
+        if (!accepts) return null
+        events += "say $text"
+        spoken += text
+        interruptions += interrupt
+        return (utteranceNumbers.size + 1L).also { utteranceNumbers += it }
+    }
+
+    /** The engine reports the end of the utterance that said [text] (its last one with that text). */
+    fun finish(text: String) {
+        callbacks.onUtteranceDone(utteranceNumbers[spoken.lastIndexOf(text)])
     }
 
     override fun stop() {

@@ -148,6 +148,18 @@ class ProfilesViewModelTest {
     }
 
     @Test
+    fun `the sentence clearing is saved, and a refused write is reported under its own switch`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val viewModel = viewModel()
+
+        viewModel.onClearsSentenceChanged(FIRST_PROFILE_ID, isOn = true)
+        assertTrue(viewModel.uiState.value.profiles.single().clearsSentenceAfterSpeaking)
+
+        viewModel.onClearsSentenceChanged(42, isOn = false)
+        assertEquals(ProfileFailure.SentenceClearingNotSaved, viewModel.uiState.value.failure)
+    }
+
+    @Test
     fun `the voice is saved for its profile only, and a refused write is reported`() = runTest(dispatcher) {
         val anna = leoAndAnna()
         val viewModel = viewModel()

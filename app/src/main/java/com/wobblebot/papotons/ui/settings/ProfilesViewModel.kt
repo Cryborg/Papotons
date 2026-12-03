@@ -23,7 +23,18 @@ import javax.inject.Inject
 private const val TAG = "ProfilesViewModel"
 
 /** Une action sur les utilisateurs qui n'a rien changé. */
-enum class ProfileFailure { NotCreated, NotRenamed, NotDeleted, NotSwitched, ExitLockNotSaved, VoiceNotSaved, SpeechRateNotSaved, ThemeNotSaved, TooMany }
+enum class ProfileFailure {
+    NotCreated,
+    NotRenamed,
+    NotDeleted,
+    NotSwitched,
+    ExitLockNotSaved,
+    SentenceClearingNotSaved,
+    VoiceNotSaved,
+    SpeechRateNotSaved,
+    ThemeNotSaved,
+    TooMany,
+}
 
 @Immutable
 data class ProfilesUiState(
@@ -68,6 +79,9 @@ class ProfilesViewModel @Inject constructor(
 
     fun onExitLockChanged(profileId: Long, isLocked: Boolean) =
         work.run(ProfileFailure.ExitLockNotSaved, profileId) { repository.setExitLocked(profileId, isLocked) }
+
+    fun onClearsSentenceChanged(profileId: Long, isOn: Boolean) =
+        work.run(ProfileFailure.SentenceClearingNotSaved, profileId) { repository.setClearsSentenceAfterSpeaking(profileId, isOn) }
 
     /** `null` : la voix automatique. Comparé à la voix enregistrée, pas à la coche : une voix absente se remplace bien par « Automatique ». */
     fun onVoiceChosen(profileId: Long, voiceName: String?) =

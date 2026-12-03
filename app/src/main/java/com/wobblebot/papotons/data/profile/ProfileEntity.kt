@@ -38,6 +38,7 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * [speechRatePercent] : sa vitesse de parole, en pourcentage du débit de la tablette (relue par
  * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale). [theme] : son thème, en
  * valeur stockée de `ThemeChoice` (relue par `ThemeChoice.fromStored` : inconnue, claire).
+ * [clearsSentenceAfterSpeaking] : la phrase dite s'efface de sa ligne à la fin de sa lecture ; éteint par défaut.
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -48,4 +49,5 @@ data class ProfileEntity(
     @ColumnInfo(name = "voice_name") val voiceName: String? = null,
     @ColumnInfo(name = "speech_rate_percent", defaultValue = "$NORMAL_SPEECH_RATE_PERCENT") val speechRatePercent: Int = NORMAL_SPEECH_RATE_PERCENT,
     @ColumnInfo(name = "theme", defaultValue = LIGHT_THEME_STORED_VALUE) val theme: String = LIGHT_THEME_STORED_VALUE,
+    @ColumnInfo(name = "clears_sentence_after_speaking", defaultValue = "0") val clearsSentenceAfterSpeaking: Boolean = false,
 )

@@ -12,16 +12,17 @@ interface Speaker {
 
     /**
      * Prononce [text] après ce qui se dit déjà (des mots touchés vite s'entendent tous), ou en
-     * coupant tout si [interrupt] (la phrase entière remplace les mots en attente).
+     * coupant tout si [interrupt] (la phrase entière remplace les mots en attente). [onSpoken] : appelé
+     * une fois, à la fin de [text] dite en entier ; jamais s'il est coupé ou ne peut pas se dire.
      */
-    fun speak(text: String, interrupt: Boolean)
+    fun speak(text: String, interrupt: Boolean, onSpoken: (() -> Unit)? = null)
 
     /**
      * Says [text] as a question, cutting everything (as [speak] with `interrupt`): its end rises even
      * with a voice that ignores « ? ». Words touched meanwhile are said after it, in order. When the rise
-     * fails, the sentence is said flat.
+     * fails, the sentence is said flat. [onSpoken]: as for [speak].
      */
-    fun ask(text: String)
+    fun ask(text: String, onSpoken: (() -> Unit)? = null)
 
     /** Whether questions may use the online twin of the chosen voice, which sends them to its publisher. */
     fun useOnlineQuestions(isEnabled: Boolean)

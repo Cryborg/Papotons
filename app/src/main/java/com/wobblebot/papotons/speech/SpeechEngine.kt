@@ -9,10 +9,11 @@ import java.io.File
  */
 interface SpeechEngine {
     /**
-     * Met [text] à la suite de ce qui se dit, ou coupe tout avant si [interrupt].
-     * Faux quand le moteur refuse l'énoncé (service plus lié).
+     * Met [text] à la suite de ce qui se dit, ou coupe tout avant si [interrupt]. Rend le numéro de
+     * l'énoncé, que [Callbacks.onUtteranceDone] redonne à sa fin ; `null` quand le moteur le refuse
+     * (service plus lié).
      */
-    fun speak(text: String, interrupt: Boolean): Boolean
+    fun speak(text: String, interrupt: Boolean): Long?
 
     /** Coupe ce qui se dit et vide la file. */
     fun stop()
@@ -52,6 +53,9 @@ interface SpeechEngine {
 
         /** Un énoncé accepté et non coupé n'a pas pu être prononcé (voix absente, réseau exigé, moteur tombé). */
         fun onUtteranceError(errorCode: Int)
+
+        /** The utterance numbered [utteranceNumber] by [speak] was said to its end. */
+        fun onUtteranceDone(utteranceNumber: Long)
 
         /** The question is in [file], which the receiver deletes once read. */
         fun onQuestionSynthesized(questionId: Long, file: File)

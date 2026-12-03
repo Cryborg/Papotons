@@ -242,7 +242,19 @@ class BoardRepository @Inject constructor(
         null
     }
 
-    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles -> profiles.map { Profile(it.id, it.name, it.isExitLocked, it.voiceName, SpeechRate.fromPercent(it.speechRatePercent), ThemeChoice.fromStored(it.theme)) } }
+    fun observeProfiles(): Flow<List<Profile>> = databases.observe { it.observeProfiles() }.map { profiles ->
+        profiles.map {
+            Profile(
+                id = it.id,
+                name = it.name,
+                isExitLocked = it.isExitLocked,
+                voiceName = it.voiceName,
+                speechRate = SpeechRate.fromPercent(it.speechRatePercent),
+                theme = ThemeChoice.fromStored(it.theme),
+                clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking,
+            )
+        }
+    }
 
     /** Un nouvel utilisateur avec un vocabulaire de base neuf, en taille standard ; il ne devient pas l'utilisateur ouvert. */
     suspend fun createProfile(name: String): Long {
@@ -286,6 +298,12 @@ class BoardRepository @Inject constructor(
     /** Une écriture de grilles : la vitesse part dans la sauvegarde. */
     suspend fun setSpeechRate(profileId: Long, rate: SpeechRate) {
         val count = write { boardDao.setSpeechRate(profileId, rate.percent) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : l'option part dans la sauvegarde. */
+    suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean) {
+        val count = write { boardDao.setClearsSentenceAfterSpeaking(profileId, isOn) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 

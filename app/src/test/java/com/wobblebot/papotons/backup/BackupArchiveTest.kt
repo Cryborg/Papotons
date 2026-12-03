@@ -463,6 +463,28 @@ class BackupArchiveTest {
         assertFalse(written.getJSONObject(2).has("ext_papotons_theme"))
     }
 
+    @Test
+    fun `a profile clearing its sentences comes back so, and the option off is not written`() {
+        val zoe = ProfileEntity(id = 5, name = "Zoé", startBoardId = null)
+        val boards = content.boards + BoardEntity(id = 5000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 5, coreBoardId = 1, screenPosition = 0)
+        val archive = entries(content.copy(profiles = listOf(leo.copy(clearsSentenceAfterSpeaking = true), zoe), boards = boards))
+        val written = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONArray("ext_papotons_profiles")
+
+        assertEquals(listOf(true, false), restore(archive).profiles.map { it.clearsSentenceAfterSpeaking })
+        assertFalse(written.getJSONObject(1).has("ext_papotons_clears_sentence"))
+    }
+
+    /** A backup from before the option, or a value that is not a boolean: off, never refused (invariant 4). */
+    @Test
+    fun `a missing or unknown sentence clearing comes back off`() {
+        for (value in listOf<Any>("true", 1, JSONObject.NULL)) {
+            val archive = withFirstProfileChanged { it.put("ext_papotons_clears_sentence", value) }
+
+            assertFalse("$value", restore(archive).profiles.single().clearsSentenceAfterSpeaking)
+        }
+        assertFalse(restore(withFirstProfileChanged { it.remove("ext_papotons_clears_sentence") }).profiles.single().clearsSentenceAfterSpeaking)
+    }
+
     /** Un réglage de confort ne rend jamais une sauvegarde irrestaurable (invariant 4). */
     @Test
     fun `any unknown theme comes back light, never refused`() {

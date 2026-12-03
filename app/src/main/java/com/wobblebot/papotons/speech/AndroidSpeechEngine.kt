@@ -81,11 +81,11 @@ class AndroidSpeechEngine(
     /** Une ROM qui refuse la lecture la refuse à chaque mot : on ne le journalise qu'une fois. */
     private var isTabletRateRefusalLogged = false
 
-    override fun speak(text: String, interrupt: Boolean): Boolean {
+    override fun speak(text: String, interrupt: Boolean): Long? {
         val utteranceNumber = ++utteranceCount
         if (interrupt) firstLiveUtterance = utteranceNumber
         val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        return say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber, wantedRate)
+        return utteranceNumber.takeIf { say(text, queueMode, UTTERANCE_ID_PREFIX + utteranceNumber, wantedRate) }
     }
 
     /**
@@ -136,7 +136,13 @@ class AndroidSpeechEngine(
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
-                if (utteranceId.isQuestionId()) mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
+                if (utteranceId.isQuestionId()) {
+                    mainHandler.post { endQuestion(utteranceId, isWritten = true, errorCode = null) }
+                    return
+                }
+                // A preview or an engine that gives no id: nothing waits for its end.
+                val utteranceNumber = utteranceId?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull() ?: return
+                mainHandler.post { callbacks.onUtteranceDone(utteranceNumber) }
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {

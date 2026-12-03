@@ -188,6 +188,7 @@ fun SettingsDialog(
                                 onPrint = onPrint,
                                 onSignOut = onSignOut,
                                 onExitLockChanged = profileActions.onExitLockChanged,
+                                onClearsSentenceChanged = profileActions.onClearsSentenceChanged,
                                 backupActions = backupActions,
                                 onStartUpdate = onStartUpdate,
                                 onInstallUpdate = { isUpdateConfirmOpen = true },
@@ -275,6 +276,7 @@ private fun ColumnScope.SettingsHome(
     onPrint: () -> Unit,
     onSignOut: () -> Unit,
     onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
+    onClearsSentenceChanged: (profileId: Long, isOn: Boolean) -> Unit,
     backupActions: BackupActions,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -348,8 +350,19 @@ private fun ColumnScope.SettingsHome(
             if (openProfile.isExitLocked && !content.isAppPinned) {
                 PageExplanation(stringResource(R.string.settings_exit_lock_not_pinned), Modifier.padding(bottom = ROW_VERTICAL_PADDING))
             }
-            // Seul échec qui naît sur l'accueil ; les autres restent sur la page des utilisateurs.
-            if (content.profiles.failure == ProfileFailure.ExitLockNotSaved) FailureText(stringResource(ProfileFailure.ExitLockNotSaved.message), Modifier.padding(bottom = ROW_VERTICAL_PADDING))
+            // Échecs qui naissent sur l'accueil, chacun sous son interrupteur ; les autres restent sur leur page.
+            OptionFailure(content.profiles.failure, ProfileFailure.ExitLockNotSaved)
+            SettingsDivider()
+            SettingsSwitchRow(
+                icon = R.drawable.ic_clear,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_clears_sentence),
+                summary = stringResource(R.string.settings_clears_sentence_description),
+                isChecked = openProfile.clearsSentenceAfterSpeaking,
+                enabled = !content.profiles.isWorking,
+                onCheckedChange = { onClearsSentenceChanged(openProfile.id, it) },
+            )
+            OptionFailure(content.profiles.failure, ProfileFailure.SentenceClearingNotSaved)
         }
     }
     SettingsSection(stringResource(R.string.settings_section_people)) {
@@ -389,6 +402,12 @@ private fun ColumnScope.SettingsHome(
         // Starts with its own divider when it shows.
         UpdateRow(content.updateStatus, onStartUpdate, onInstallUpdate)
     }
+}
+
+/** [failure] under its switch, when it is [option]'s. */
+@Composable
+private fun OptionFailure(failure: ProfileFailure?, option: ProfileFailure) {
+    if (failure == option) FailureText(stringResource(option.message), Modifier.padding(bottom = ROW_VERTICAL_PADDING))
 }
 
 /**
@@ -531,7 +550,15 @@ private fun SettingsDialogPreview() {
             updateStatus = UpdateStatus.ReadyToInstall,
             preferencesReset = PreferencesReset.None,
         ),
-        profileActions = ProfileActions(onChosen = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {}, onExitLockChanged = { _, _ -> }, onThemeChosen = { _, _ -> }),
+        profileActions = ProfileActions(
+            onChosen = {},
+            onCreate = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+            onExitLockChanged = { _, _ -> },
+            onClearsSentenceChanged = { _, _ -> },
+            onThemeChosen = { _, _ -> },
+        ),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
         screenActions = ScreenActions(onCreate = { _, _, _ -> }, onEdit = { _, _, _ -> }, loadBlockedSizes = { emptyMap() }, onDelete = {}, onMove = { _, _, _ -> }),
         voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }, onOnlineQuestionsChanged = {}),

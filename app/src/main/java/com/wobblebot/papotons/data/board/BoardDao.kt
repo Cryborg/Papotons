@@ -169,6 +169,9 @@ abstract class BoardDao {
     @Query("UPDATE profiles SET theme = :theme WHERE id = :profileId")
     abstract suspend fun setTheme(profileId: Long, theme: String): Int
 
+    @Query("UPDATE profiles SET clears_sentence_after_speaking = :isOn WHERE id = :profileId")
+    abstract suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean): Int
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     abstract suspend fun deleteProfileRow(profileId: Long): Int
 
