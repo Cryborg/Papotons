@@ -6,9 +6,9 @@ Demande de Franck (2026-12-03) : « je ne vois pas de bouton supprimer dans la m
 
 Dans Réglages > Écrans, chaque ligne porte, de gauche à droite : le nom et la taille, Modifier, Supprimer, puis une poignée de glisser (en fin de ligne, la place habituelle de Material).
 - **Supprimer** : toujours affiché ; grisé pour le dernier écran (même raison que les flèches d'avant : un bouton qui disparaît renvoie le focus de TalkBack en haut). Il ouvre la confirmation existante (`DeleteScreenDialog`), qui quitte la modale d'écran ; la modale d'un écran existant ne garde que le nom (et la taille, voir `SCREEN-SIZE-CHANGE.md`).
-- **Glisser-déposer** : la poignée suit le doigt dès l'appui (pas d'appui long : la poignée n'a pas d'autre geste, et elle consomme le geste pour que la page ne défile pas) ; la ligne tirée se décale sous le doigt, au-dessus des autres ; au lâcher, l'écran prend le rang de la ligne sous son centre (`dropIndex`). Un lâcher sur son propre rang n'appelle rien. Après un déplacement, la ligne garde son décalage jusqu'à l'ordre relu (sinon elle revient à sa place une image avant de sauter à la nouvelle). Les autres lignes ne s'animent pas (V1). Pas de défilement automatique au bord (V1) : pour aller loin sur un petit écran, plusieurs glisser ou les actions d'accessibilité.
+- **Glisser-déposer** : la poignée suit le doigt dès l'appui (pas d'appui long : la poignée n'a pas d'autre geste, et elle consomme le geste pour que la page ne défile pas) ; la ligne tirée se décale sous le doigt, au-dessus des autres ; au lâcher, l'écran prend le rang de la ligne sous son centre (`dropIndex`). Un lâcher sur son propre rang n'appelle rien. Après un déplacement, la ligne garde son décalage jusqu'à l'ordre relu (sinon elle revient à sa place une image avant de sauter à la nouvelle). Les autres lignes s'écartent vers la place laissée (`makeWayOffset`). Pas de défilement automatique au bord (V1) : pour aller loin sur un petit écran, plusieurs glisser ou les actions d'accessibilité.
 - Le geste imite `CellDragAndDrop.kt` : un seul doigt propriétaire, `onDragCancel` (Réglages fermés pendant le glisser), rang et liste lus par `rememberUpdatedState` (la clé `key(screen.id)` survit au réordonnancement), décalage lu seulement dans `graphicsLayer`, poignée inerte quand on ne peut pas déplacer.
-- **Accessibilité** : le nœud fusionné du nom (le seul arrêt TalkBack de la ligne) porte deux actions personnalisées, « Monter <nom> » et « Descendre <nom> » (TalkBack, accès par contacteur), absentes aux bouts (une action ne prend pas le focus, sa disparition ne le déplace pas), et qui rendent `false` quand on ne peut pas déplacer ; modèle : `moveActions` de `CellDragAndDrop.kt`. La poignée est décorative pour TalkBack.
+- **Accessibilité** : le nœud fusionné du nom (le seul arrêt TalkBack de la ligne) porte deux actions personnalisées, « Monter <nom> » et « Descendre <nom> » (TalkBack, accès par contacteur), absentes aux bouts (une action ne prend pas le focus, sa disparition ne le déplace pas), et absentes aussi tant que l'ordre relu est attendu ; modèle : `moveActions` de `CellDragAndDrop.kt`. La poignée est décorative pour TalkBack.
 - Le double geste reste gardé par `canMoveScreens` (on attend l'ordre relu).
 
 Fichiers :
@@ -28,7 +28,6 @@ Invariants : 4 (rien n'est supprimé sans confirmation ; la suppression elle-mê
 - Appui long sur toute la ligne pour glisser : se confond avec le défilement de la page et avec Modifier.
 - `LazyColumn` et une bibliothèque de réordonnancement : la page des Réglages est une `Column` qui défile ; une dépendance de plus pour vingt écrans au plus (`MAX_SCREENS`).
 - Défilement automatique au bord pendant le glisser : reporté (il faudrait passer l'état de défilement de la page à la liste).
-- Animer le décalage des autres lignes : reporté.
 - Échanges successifs avec le voisin pendant le glisser : une écriture par rang franchi, des échecs à moitié faits.
 
 ## Observabilité
