@@ -18,3 +18,4 @@ Toujours préfixer `connectedDebugAndroidTest` par `ANDROID_SERIAL=emulator-5554
 - Lancer la suite complète avec `timeout 580` devant, pour qu'un test bloqué ne fige pas la session.
 - Plusieurs classes : un appel par classe (`-Pandroid.testInstrumentationRunnerArguments.class=<classe>`), puis compter les `classname` du XML de `app/build/outputs/androidTest-results/connected/debug/`. Le 2026-12-03, `class=A,B,C` passé par la file Gradle n'a lancé que A, avec un BUILD SUCCESSFUL (cause non cherchée).
 - Vérifier `adb devices` avant toute installation ; arrêter l'émulateur à la fin (`adb -s emulator-5554 emu kill`).
+- Un échec sans message (`<failure></failure>`) : voir d'abord [[adb-server-killed-by-godot]].
