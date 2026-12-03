@@ -50,6 +50,9 @@ private const val PHOTO = "0a1b2c3d-0000-4000-8000-0000000000aa.jpg"
 private const val MISSING_PHOTO = "0a1b2c3d-0000-4000-8000-0000000000bb.jpg"
 private const val UNREFERENCED_PHOTO = "0a1b2c3d-0000-4000-8000-0000000000cc.jpg"
 
+/** The photo and the pictogram of "pomme", gone before any backup: every restore counts them. */
+private const val IMAGES_MISSING_BEFORE = 2
+
 /** Ce que l'export écrit, la restauration le remet : vraie base, vrais fichiers, vraie archive. */
 @RunWith(AndroidJUnit4::class)
 class BoardBackupTest {
@@ -126,7 +129,7 @@ class BoardBackupTest {
         downloaded.delete()
 
         val pending = backup.analyze(Uri.fromFile(archive))
-        assertEquals(0, backup.restore(pending))
+        assertEquals(IMAGES_MISSING_BEFORE, backup.restore(pending))
 
         val after = content()
         assertEquals(before.boards.toSet(), after.boards.toSet())
@@ -176,7 +179,7 @@ class BoardBackupTest {
         rewrite { name, bytes -> if (name == photoImagePath(PHOTO)) "pas une image".toByteArray() else bytes }
         crafted.copyTo(restoreFile, overwrite = true)
 
-        assertEquals(1, backup.restore(pending))
+        assertEquals(IMAGES_MISSING_BEFORE + 1, backup.restore(pending))
 
         assertEquals(1, repository.replacements.value)
         assertTrue(content().cells.any { it.photoFile == PHOTO })
@@ -470,7 +473,7 @@ class BoardBackupTest {
         backup.export(Uri.fromFile(archive))
         val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
         assertFalse(photoImagePath(PHOTO) in names)
-        assertEquals(1, backup.restore(backup.analyze(Uri.fromFile(archive))))
+        assertEquals(IMAGES_MISSING_BEFORE + 1, backup.restore(backup.analyze(Uri.fromFile(archive))))
 
         // La case garde sa photo : la référence est revenue.
         assertTrue(content().cells.any { it.photoFile == PHOTO })
@@ -503,7 +506,7 @@ class BoardBackupTest {
         val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
         assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in names)
         assertTrue(repository.observeUnsavedChanges().first())
-        assertEquals(1, backup.restore(backup.analyze(Uri.fromFile(archive))))
+        assertEquals(IMAGES_MISSING_BEFORE + 1, backup.restore(backup.analyze(Uri.fromFile(archive))))
     }
 
     @Test
@@ -528,7 +531,7 @@ class BoardBackupTest {
         assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in declarations)
         assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in declarations)
         assertTrue(repository.observeUnsavedChanges().first())
-        assertEquals(2, backup.restore(backup.analyze(Uri.fromFile(archive))))
+        assertEquals(IMAGES_MISSING_BEFORE + 2, backup.restore(backup.analyze(Uri.fromFile(archive))))
         assertEquals(before.withoutCellIds().cells.toSet(), content().withoutCellIds().cells.toSet())
     }
 
@@ -541,7 +544,7 @@ class BoardBackupTest {
 
         val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
         assertTrue("papotons/corrupted-databases/000001-x/papotons.db" in names)
-        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(IMAGES_MISSING_BEFORE, backup.restore(backup.analyze(Uri.fromFile(archive))))
     }
 
     @Test

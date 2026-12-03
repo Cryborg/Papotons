@@ -126,7 +126,7 @@ class CorruptedCopyRecoveryFixturesTest {
         repository.markSaved(repository.snapshot().second)
         val pending = backup.analyzeCorruptedCopies().single()
 
-        backup.restore(pending)
+        assertEquals(0, backup.restore(pending))
 
         val (profiles, boards, cells) = repository.snapshot().first
         assertEquals(pending.content.profiles, profiles)

@@ -28,6 +28,6 @@ Sans objet.
 
 1. `BackupViewModelTest` : restauration à 2 images manquantes : message `RestoredWithoutSomeImages` ; rougit si le ViewModel ignore le compte. Le test « restaure » existant (0) garde `Restored`.
 2. `BackupViewModelTest` : récupération d'une copie abîmée, même avec un compte non nul du faux : `Recovered`.
-3. `BoardBackupTest` (instrumenté) : les tests existants vérifient le compte rendu, asymétrique : 0 (sauvegarde complète), 1 (photo illisible à la restauration ; picto abîmé laissé de côté), 2 (photo et picto disparus après ouverture). Rougit si `restoreImages` rend 0.
+3. `BoardBackupTest` (instrumenté) : les tests existants vérifient le compte rendu, asymétrique, au-delà des deux images que le jeu de test perd avant toute sauvegarde (`IMAGES_MISSING_BEFORE`) : 0 (sauvegarde complète), 1 (photo illisible à la restauration ; picto abîmé laissé de côté), 2 (photo et picto disparus après ouverture). Rougit si `restoreImages` rend 0.
 
 Relecture du plan (niveau standard, Franck : aucun vrai utilisateur) : appelants de `BackupStore.restore` = `BackupViewModel` et les deux tests ; `pictograms.isOnDevice` couvre les embarqués (pas comptés manquants) ; aucun retéléchargement d'un picto manquant (`PictogramImages.ensureLoaded`), donc « sans image » est exact.
