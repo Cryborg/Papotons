@@ -208,17 +208,21 @@ private fun SentenceWords(words: ImmutableList<SentenceToken>, isCompact: Boolea
         horizontalArrangement = Arrangement.spacedBy(WORD_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(words) { word -> if (isCompact) CompactSentenceWordCard(word) else SentenceWordCard(word) }
+        items(words) { word -> SentenceWord(word, isCompact, Modifier.fillMaxHeight()) }
     }
+}
+
+/** A word as the sentence line shows it, there and in the sentences already said: the same size in both. */
+@Composable
+internal fun SentenceWord(word: SentenceToken, isCompact: Boolean, modifier: Modifier) {
+    if (isCompact) CompactSentenceWordCard(word, modifier) else SentenceWordCard(word, modifier)
 }
 
 /** Comme dans une case : picto dessus, mot centré dessous. */
 @Composable
-private fun SentenceWordCard(word: SentenceToken) {
+private fun SentenceWordCard(word: SentenceToken, modifier: Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .padding(vertical = WORD_VERTICAL_PADDING),
+        modifier = modifier.padding(vertical = WORD_VERTICAL_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Le picto prend la hauteur que le mot lui laisse : une police agrandie le rapetisse au lieu
@@ -234,11 +238,9 @@ private fun SentenceWordCard(word: SentenceToken) {
 
 /** Barre basse : picto devant le mot, sur une ligne. Dessus, il ne resterait au picto que quelques dp. */
 @Composable
-private fun CompactSentenceWordCard(word: SentenceToken) {
+private fun CompactSentenceWordCard(word: SentenceToken, modifier: Modifier) {
     Row(
-        modifier = Modifier
-            .fillMaxHeight()
-            .padding(vertical = WORD_VERTICAL_PADDING),
+        modifier = modifier.padding(vertical = WORD_VERTICAL_PADDING),
         horizontalArrangement = Arrangement.spacedBy(COMPACT_WORD_PICTURE_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {

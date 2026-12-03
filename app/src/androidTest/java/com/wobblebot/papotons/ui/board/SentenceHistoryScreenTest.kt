@@ -32,6 +32,7 @@ import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +107,16 @@ class SentenceHistoryScreenTest {
         line().performSemanticsAction(SemanticsActions.OnLongClick)
 
         entry("eau").assertIsDisplayed()
+    }
+
+    /** A said sentence shows its words as the line does: as tall, so its pictograms are the same size. */
+    @Test
+    fun aSaidSentenceIsAsTallAsTheLine() {
+        show(homeState)
+        line().performTouchInput { longClick() }
+
+        val lineHeight = line().fetchSemanticsNode().boundsInRoot.height
+        assertTrue(entry("eau").fetchSemanticsNode().boundsInRoot.height >= lineHeight)
     }
 
     @Test

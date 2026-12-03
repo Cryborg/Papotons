@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +34,7 @@ import com.wobblebot.papotons.grammar.sentenceText
 import com.wobblebot.papotons.ui.theme.LightCellColors
 import kotlinx.collections.immutable.ImmutableList
 
-private val HISTORY_PICTURE_SIZE = 32.dp
-private val HISTORY_WORD_SPACING = 8.dp
+private val HISTORY_WORD_SPACING = 12.dp
 
 /**
  * The sentences already said, newest first, under the top bar. Touching one puts it back in the line;
@@ -54,6 +53,7 @@ internal fun SentenceHistoryMenu(
     // One per place in the list: after a removal the focus goes to a place, whichever sentence holds it.
     val focusRequesters = remember { List(MAX_HISTORY_SENTENCES) { FocusRequester() } }
     var removedIndex by remember { mutableStateOf<Int?>(null) }
+    val barMetrics = childBarMetrics()
     // The sentences hold pictograms: light, like the cells and the sentence line.
     LightCellColors {
         BarMenu(title = stringResource(R.string.sentence_history), modifier = modifier, traversalIndex = READ_IN_PLACE) { firstEntry ->
@@ -95,12 +95,7 @@ internal fun SentenceHistoryMenu(
                             verticalArrangement = Arrangement.Center,
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            sentence.words.forEach { word ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    word.pictures.forEach { picture -> CellPicture(picture, Modifier.size(HISTORY_PICTURE_SIZE)) }
-                                    Text(text = word.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
+                            sentence.words.forEach { word -> SentenceWord(word, barMetrics.isCompact, Modifier.height(barMetrics.targetHeight)) }
                         }
                     }
                     IconButton(

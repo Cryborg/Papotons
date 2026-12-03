@@ -45,7 +45,9 @@ internal fun isCompactHeight(windowHeight: Dp): Boolean = windowHeight < COMPACT
  * retour possible.
  */
 @Immutable
-internal data class ChildBarMetrics(val height: Dp, val topPadding: Dp, val bottomPadding: Dp, val isCompact: Boolean)
+internal data class ChildBarMetrics(val height: Dp, val topPadding: Dp, val bottomPadding: Dp, val isCompact: Boolean) {
+    val targetHeight: Dp get() = height - topPadding - bottomPadding
+}
 
 private val REGULAR_CHILD_BAR = ChildBarMetrics(height = 104.dp, topPadding = 6.dp, bottomPadding = 20.dp, isCompact = false)
 
