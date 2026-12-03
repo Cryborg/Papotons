@@ -15,7 +15,7 @@ Ce fichier ne porte que ce qui change le code qu'on écrit. Le « pourquoi » vi
 Tout build passe par la file de la machine (le hook `garde-gradle` refuse `./gradlew` en direct) :
 
 - Build : `bash .claude/scripts/gradle-queue.sh assembleDebug`
-- Tests : `bash .claude/scripts/gradle-queue.sh testDebugUnitTest`
+- Tests : `bash .claude/scripts/gradle-queue.sh testDebugUnitTest` (suite entière : gate finale) ; une classe : `testDebugUnitTest --tests '*NomDeClasseTest'` ; un test : `--tests '*NomDeClasseTest.*mot du nom*'`
 - Lint : `bash .claude/scripts/gradle-queue.sh lintDebug`
 - Scan mécanique : `bash tools/audit/mechanical-scan.sh --pretty`
 - Page de confidentialité (`docs/confidentialite.html`) en ligne : `python3 tools/publish_legal_pages.py`
