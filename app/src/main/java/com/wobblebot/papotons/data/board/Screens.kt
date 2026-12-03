@@ -24,10 +24,10 @@ const val FIRST_SCREEN_POSITION = 0
 /** La grille visée n'est pas (ou plus) un écran de cet utilisateur : un id périmé ne touche à rien. */
 class ScreenNotFoundException(boardId: Long) : SQLiteException("Board $boardId is not a screen of this profile")
 
-/** L'ordre n'a pas changé : l'écran était déjà à ce rang. */
+/** The order did not change: the screen already had that rank. */
 class ScreenNotMovedException(boardId: Long, targetIndex: Int) : SQLiteException("Screen $boardId is already at index $targetIndex")
 
-/** Une case de [blockingBoardId] tomberait hors de la taille demandée pour l'écran [boardId] : rien n'a changé. */
+/** A cell of [blockingBoardId] would fall outside the size asked for the screen [boardId]: nothing changed. */
 class ScreenDoesNotFitException(boardId: Long, blockingBoardId: Long) :
     SQLiteException("Screen $boardId does not fit the size: board $blockingBoardId has cells outside")
 

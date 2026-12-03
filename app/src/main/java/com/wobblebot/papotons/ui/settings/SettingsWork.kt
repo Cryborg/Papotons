@@ -39,25 +39,37 @@ class SettingsWork<F : Any>(private val scope: CoroutineScope, private val tag: 
         lastFailure.value = null
         scope.launch {
             try {
-                action()
-            } catch (exception: CancellationException) {
-                // Une IllegalStateException elle aussi : la page qui part n'est pas un échec.
-                throw exception
-            } catch (exception: IOException) {
-                report(failureOf(exception), targetId, exception)
-            } catch (exception: SQLiteException) {
-                report(failureOf(exception), targetId, exception)
-            } catch (exception: IllegalStateException) {
-                // Base fermée, utilisateur ouvert pas encore connu : un message, pas un plantage.
-                report(failureOf(exception), targetId, exception)
-            } catch (exception: IllegalArgumentException) {
-                // Nom refusé par le dépôt (la modale aurait dû l'empêcher).
-                report(failureOf(exception), targetId, exception)
+                attempt(action) { exception -> report(failureOf(exception), targetId, exception) }
             } finally {
                 working.value = false
             }
         }
     }
+
+    /** A read for a page: [fallback] if it fails (the same failures as a write), logged with [targetId]. */
+    suspend fun <T> read(fallback: T, targetId: Long?, action: suspend () -> T): T =
+        attempt(action) { exception ->
+            Log.e(tag, "Settings read failed (target $targetId)", exception)
+            fallback
+        }
+
+    private suspend fun <T> attempt(action: suspend () -> T, onFailure: (Exception) -> T): T =
+        try {
+            action()
+        } catch (exception: CancellationException) {
+            // Une IllegalStateException elle aussi : la page qui part n'est pas un échec.
+            throw exception
+        } catch (exception: IOException) {
+            onFailure(exception)
+        } catch (exception: SQLiteException) {
+            onFailure(exception)
+        } catch (exception: IllegalStateException) {
+            // Base fermée, utilisateur ouvert pas encore connu : un message, pas un plantage.
+            onFailure(exception)
+        } catch (exception: IllegalArgumentException) {
+            // Nom refusé par le dépôt (la modale aurait dû l'empêcher).
+            onFailure(exception)
+        }
 
     private fun report(failure: F, targetId: Long?, exception: Exception) {
         Log.e(tag, "Settings action failed ($failure, target $targetId)", exception)

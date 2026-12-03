@@ -35,9 +35,6 @@ import java.io.File
 private const val HOUSE_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000c.jpg"
 private const val HOME_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000d.jpg"
 
-/** Deux écrans qui échangent leur rang : chacun passe par un rang négatif, puis prend le sien. */
-private const val TWO_SCREENS_SWAP_WRITES = 4
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScreensViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -160,8 +157,10 @@ class ScreensViewModelTest {
         val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val viewModel = viewModel()
 
-        viewModel.onMove(HOME_BOARD_ID, 0)
+        var notMovedCalls = 0
+        viewModel.onMove(HOME_BOARD_ID, 0) { notMovedCalls++ }
 
+        assertEquals(1, notMovedCalls)
         assertEquals(ScreenFailure.NotMoved, viewModel.uiState.value.failure)
         assertFalse(viewModel.uiState.value.isWorking)
         assertEquals(listOf(HOME_BOARD_ID, house), screenIds())
@@ -176,14 +175,16 @@ class ScreensViewModelTest {
         val slowWrite = CompletableDeferred<Unit>()
         dao.screenPositionGate = slowWrite
 
-        viewModel.onMove(house, 0)
+        var notMovedCalls = 0
+        viewModel.onMove(house, 0) { notMovedCalls++ }
         assertTrue(viewModel.uiState.value.isWorking)
-        // Sans la garde, il repartirait de l'ordre pas encore écrit.
-        viewModel.onMove(HOME_BOARD_ID, 0)
+        // Sans la garde, il repartirait de l'ordre pas encore écrit et remettrait la maison au rang 1.
+        viewModel.onMove(house, 1)
         slowWrite.complete(Unit)
 
         assertEquals(listOf(house, HOME_BOARD_ID), screenIds())
-        assertEquals(TWO_SCREENS_SWAP_WRITES, dao.screenPositionWrites)
+        assertNull(viewModel.uiState.value.failure)
+        assertEquals(0, notMovedCalls)
         assertFalse(viewModel.uiState.value.isWorking)
     }
 
@@ -219,5 +220,24 @@ class ScreensViewModelTest {
         assertEquals(ScreenFailure.DoesNotFit, viewModel.uiState.value.failure)
         assertEquals("Maison" to (5 to 6), screenOf(house).let { it.name to (it.rowCount to it.columnCount) })
         assertEquals(mapOf(BoardSize.LARGE_CELLS to "Maison"), viewModel.blockedSizes(house))
+    }
+
+    @Test
+    fun `an edit of a screen that is gone is said as not changed`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val viewModel = viewModel()
+
+        viewModel.onEdit(screenId = 424_242, "Fantôme", BoardSize.MEDIUM)
+
+        assertEquals(ScreenFailure.NotChanged, viewModel.uiState.value.failure)
+    }
+
+    /** Une lecture qui échoue (ici, un écran disparu) ne plante pas la modale : aucune taille grisée, le refus à l'enregistrement prend le relais. */
+    @Test
+    fun `blocked sizes that cannot be read are none`() = runTest(dispatcher) {
+        repository.ensureHomeBoard()
+        val viewModel = viewModel()
+
+        assertEquals(emptyMap<BoardSize, String>(), viewModel.blockedSizes(screenId = 424_242))
     }
 }

@@ -4,7 +4,7 @@
     <string name="settings_screens">Écrans</string>
     <!-- %1$s : le prénom de l'utilisateur ouvert. -->
     <string name="settings_screens_of">Écrans (%1$s)</string>
-    <string name="settings_screens_explanation">Chaque écran a ses propres cases. Dès qu\'il y a deux écrans, l\'enfant passe de l\'un à l\'autre par leurs noms, au centre de la barre du bas. Le premier s\'ouvre au lancement. Pour changer l\'ordre, faites glisser un écran par sa poignée, à droite.</string>
+    <string name="settings_screens_explanation">Chaque écran a ses propres cases. Dès qu\'il y a deux écrans, l\'enfant passe de l\'un à l\'autre par leurs noms, au centre de la barre du bas. Le premier s\'ouvre au lancement. Pour changer l\'ordre, faites glisser un écran par sa poignée, à droite (avec TalkBack : actions Monter et Descendre de la ligne).</string>
     <!-- Sous le nom du premier écran de la liste. -->
     <string name="screen_first">S\'ouvre au lancement</string>
     <string name="screen_add">Ajouter un écran</string>
@@ -14,12 +14,15 @@
     <string name="screen_move_down_description">Descendre %1$s</string>
     <string name="screen_edit_description">Modifier %1$s</string>
     <string name="screen_delete_description">Supprimer %1$s</string>
+    <!-- Lu par TalkBack sur la ligne d'un écran : son rang dans les onglets. -->
+    <string name="screen_rank">%1$d sur %2$d</string>
+    <string name="screen_last_not_deleted">Le dernier écran ne se supprime pas</string>
     <string name="screen_new_title">Nouvel écran</string>
     <string name="screen_new_explanation">Sans le vocabulaire de base, il est créé vide : en mode édition, ajoutez-y vos cases et vos dossiers.</string>
     <string name="screen_core_vocabulary">Partir du vocabulaire de base</string>
     <string name="screen_core_vocabulary_description">Les mots de base et leurs dossiers, dans la taille choisie, à compléter ou remplacer ensuite.</string>
     <string name="screen_edit_title">Modifier l\'écran</string>
-    <string name="screen_size_explanation">Les cases restent à leur place, ses dossiers changent avec lui. Une taille plus petite n\'est possible que si toutes les cases y tiennent déjà. Un dossier partagé avec un autre écran garde sa taille.</string>
+    <string name="screen_size_explanation">Les cases restent à leur place et les dossiers de l\'écran changent de taille avec lui, sans jamais rétrécir quand l\'écran grandit. Une taille plus petite n\'est possible que si toutes les cases y tiennent déjà. Un dossier partagé avec un autre écran garde sa taille.</string>
     <!-- Sous une taille impossible : %1$s est le nom de l'écran ou du dossier dont des cases dépasseraient. -->
     <string name="board_size_blocked">Des cases de «\u00A0%1$s\u00A0» sont hors de cette taille. Rapprochez-les du coin en haut à gauche, en mode Modifier.</string>
     <string name="screen_name">Nom de l\'écran</string>

@@ -1,7 +1,5 @@
 package com.wobblebot.papotons.ui.settings
 
-import android.database.sqlite.SQLiteException
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,28 +54,25 @@ class ScreensViewModel @Inject constructor(
         onCreated(repository.createScreen(name, size, withCoreVocabulary))
     }
 
-    /** Le nom, et la taille si [size] n'est pas `null`, ensemble. */
+    /** The name, and the size if [size] is not `null`, together. */
     fun onEdit(screenId: Long, name: String, size: BoardSize?) = work.run(::editFailure, screenId) { repository.editScreen(screenId, name, size) }
 
-    /** Pour la modale d'un écran. Vide si la lecture échoue : le refus à l'enregistrement le dira. */
-    suspend fun blockedSizes(screenId: Long): Map<BoardSize, String> =
-        try {
-            repository.blockedScreenSizes(screenId)
-        } catch (exception: SQLiteException) {
-            Log.e(TAG, "Blocked sizes of screen $screenId not read", exception)
-            emptyMap()
-        } catch (exception: IllegalStateException) {
-            Log.e(TAG, "Blocked sizes of screen $screenId not read", exception)
-            emptyMap()
-        }
+    /** For a screen's dialog. Empty if the read fails: the refusal on save will say it. */
+    suspend fun blockedSizes(screenId: Long): Map<BoardSize, String> = work.read(emptyMap(), screenId) { repository.blockedScreenSizes(screenId) }
 
     /** Les photos de ses cases sont effacées après la suppression en base : jamais avant. */
     fun onDelete(screenId: Long) = work.run(::deletionFailure, screenId) {
         repository.deleteScreen(screenId).forEach { photos.delete(it) }
     }
 
-    /** [targetIndex] : le rang visé dans l'ordre des onglets. */
-    fun onMove(screenId: Long, targetIndex: Int) = work.run(ScreenFailure.NotMoved, screenId) { repository.moveScreen(screenId, targetIndex) }
+    /** [targetIndex]: the rank aimed at in tab order. [onNotMoved]: called on failure, nothing was written. */
+    fun onMove(screenId: Long, targetIndex: Int, onNotMoved: () -> Unit = {}) = work.run(
+        failureOf = { _ ->
+            onNotMoved()
+            ScreenFailure.NotMoved
+        },
+        targetId = screenId,
+    ) { repository.moveScreen(screenId, targetIndex) }
 
     private fun creationFailure(exception: Exception) =
         if (exception is TooManyScreensException) ScreenFailure.TooMany else ScreenFailure.NotCreated

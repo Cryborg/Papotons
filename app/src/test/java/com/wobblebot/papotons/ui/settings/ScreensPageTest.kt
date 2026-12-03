@@ -14,25 +14,19 @@ class ScreensPageTest {
 
     @Test
     fun `the handles wait while a move is written`() {
-        assertFalse(canMoveScreens(isWorking = true, failure = null, orderBeforeMove = null, screens = before))
-        assertFalse(canMoveScreens(isWorking = true, failure = ScreenFailure.NotMoved, orderBeforeMove = before, screens = before))
+        assertFalse(canMoveScreens(isWorking = true, orderBeforeMove = null, screens = before))
     }
 
     /** Un second glisser partirait des rangs d'avant si les poignées revenaient avant l'ordre relu. */
     @Test
     fun `after a move the handles wait for the new order`() {
         // A new list with the same order: the board re-emits it on every change, the handles must still wait.
-        assertFalse(canMoveScreens(isWorking = false, failure = null, orderBeforeMove = before, screens = before.toList()))
-        assertTrue(canMoveScreens(isWorking = false, failure = null, orderBeforeMove = before, screens = after))
-    }
-
-    @Test
-    fun `a failed move gives the handles back although the order did not change`() {
-        assertTrue(canMoveScreens(isWorking = false, failure = ScreenFailure.NotMoved, orderBeforeMove = before, screens = before))
+        assertFalse(canMoveScreens(isWorking = false, orderBeforeMove = before, screens = before.toList()))
+        assertTrue(canMoveScreens(isWorking = false, orderBeforeMove = before, screens = after))
     }
 
     @Test
     fun `the handles are there before any move`() {
-        assertTrue(canMoveScreens(isWorking = false, failure = null, orderBeforeMove = null, screens = before))
+        assertTrue(canMoveScreens(isWorking = false, orderBeforeMove = null, screens = before))
     }
 }

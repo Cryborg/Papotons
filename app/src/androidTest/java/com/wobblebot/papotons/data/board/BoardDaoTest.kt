@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.data.PapotonsDatabase
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
+import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -375,6 +376,37 @@ class BoardDaoTest {
         assertThrows(SQLiteException::class.java) { runBlocking { boardDao.moveScreen(LEO.id, house, 0) } }
 
         assertEquals(listOf(HOME_BOARD_ID to 0, house to 1), boardDao.screensOf(LEO.id).map { it.id to it.screenPosition })
+    }
+
+    /** Nom et taille ensemble ou pas du tout, avec la vraie transaction : la dernière grille refusée, rien n'a changé. */
+    @Test
+    fun aScreenResizeThatFailsHalfwayChangesNeitherNameNorSize() = runBlocking<Unit> {
+        val vocabulary = CoreVocabulary.build { "label$it" }
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        val before = boardDao.boardsOfProfile(LEO.id)
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TEMP TRIGGER fail_folder_resize BEFORE UPDATE OF row_count ON boards " +
+                "WHEN OLD.id <> $house BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+        )
+
+        assertThrows(SQLiteException::class.java) { runBlocking { boardDao.editScreen(LEO.id, house, "Chez papi", BoardSize.STANDARD) } }
+
+        assertEquals(before, boardDao.boardsOfProfile(LEO.id))
+    }
+
+    /** La vraie requête : les places des cases de l'utilisateur, toutes, et seulement les siennes. */
+    @Test
+    fun cellSlotsAreThoseOfTheProfileOnly() = runBlocking<Unit> {
+        val vocabulary = CoreVocabulary.build { "label$it" }
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID))
+        val annaBoards = boardDao.boardsOfProfile(anna).map { it.id }.toSet()
+
+        val expected = boardDao.allCells().filter { it.boardId in annaBoards }.map { CellSlot(it.boardId, it.row, it.column) }.toSet()
+
+        assertTrue(expected.isNotEmpty())
+        assertEquals(expected, boardDao.cellSlotsOfProfile(anna).toSet())
     }
 
     /** L'index unique réel des positions : l'échange passe par une place hors de la grille, sans rien perdre. */

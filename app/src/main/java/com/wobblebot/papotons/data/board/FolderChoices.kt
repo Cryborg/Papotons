@@ -45,9 +45,8 @@ fun folderChoices(boards: List<BoardEntity>, cells: List<CellEntity>, targetBoar
 }
 
 /**
- * Les dossiers que chaque écran de [boards] atteint, dans l'ordre des onglets : par des dossiers seulement
- * (une case qui ouvre un autre écran ne mène pas à ses dossiers), dans l'ordre où on les atteint, sans
- * l'écran lui-même ni une grille disparue.
+ * The folders each screen of [boards] reaches, in tab order: through folders only (a cell opening another
+ * screen does not lead to its folders), in reach order, without the screen itself or a missing board.
  */
 private fun foldersByScreen(boards: List<BoardEntity>, folderCells: List<CellEntity>): Map<BoardEntity, Set<Long>> {
     val boardsById = boards.associateBy { it.id }
@@ -59,7 +58,7 @@ private fun foldersByScreen(boards: List<BoardEntity>, folderCells: List<CellEnt
     }
 }
 
-/** Les dossiers de l'écran [screenId] qu'aucun autre écran n'atteint, dans l'ordre où on les atteint. */
+/** The folders of the screen [screenId] that no other screen reaches, in reach order. */
 fun ownFoldersOf(screenId: Long, boards: List<BoardEntity>, folderCells: List<CellEntity>): Set<Long> {
     val folders = foldersByScreen(boards, folderCells)
     val ofOthers = folders.filterKeys { it.id != screenId }.values.flatten().toSet()

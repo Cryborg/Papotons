@@ -54,6 +54,33 @@ class ScreenResizeTest {
     }
 
     @Test
+    fun `a bigger size never shrinks a folder already bigger than its new folder size`() = runTest {
+        // An imported screen of no known size, its folder bigger than a standard one, a cell on its last row.
+        val imported = board(20, "Importé", 6, 6, screenPosition = 2)
+        val big = board(21, "Grand dossier", 6, 6)
+        val dao = FakeBoardDao(boards + listOf(imported, big), cells + listOf(folderCell(imported, 0, 0, big), wordCell(big, 5, 0)))
+
+        assertEquals(emptyMap<BoardSize, String>(), dao.blockedScreenSizes(FIRST_PROFILE_ID, imported.id) - BoardSize.LARGE_CELLS - BoardSize.MEDIUM)
+        dao.editScreen(FIRST_PROFILE_ID, imported.id, "Importé", BoardSize.STANDARD)
+
+        assertEquals(7 to 8, dao.dimensions()[imported.id])
+        assertEquals(6 to 6, dao.dimensions()[big.id])
+    }
+
+    @Test
+    fun `a screen that grows on one axis only keeps its folders on that axis and shrinks them on the other`() = runTest {
+        // 7 rows to 7 (equal: grows), 9 columns to 8 (shrinks).
+        val imported = board(20, "Importé", 7, 9, screenPosition = 2)
+        val big = board(21, "Grand dossier", 6, 8)
+        val dao = FakeBoardDao(boards + listOf(imported, big), cells + listOf(folderCell(imported, 0, 0, big), wordCell(big, 5, 5)))
+
+        dao.editScreen(FIRST_PROFILE_ID, imported.id, "Importé", BoardSize.STANDARD)
+
+        assertEquals(7 to 8, dao.dimensions()[imported.id])
+        assertEquals(6 to 6, dao.dimensions()[big.id])
+    }
+
+    @Test
     fun `a smaller size where every cell fits is allowed`() = runTest {
         val dao = dao()
 
@@ -61,7 +88,21 @@ class ScreenResizeTest {
 
         assertEquals(3 to 4, dao.dimensions()[ime.id])
         assertEquals(2 to 3, dao.dimensions()[meals.id])
+        // Shared with the home screen, directly or through a shared folder: they keep their size.
         assertEquals(4 to 6, dao.dimensions()[food.id])
+        assertEquals(4 to 6, dao.dimensions()[fruits.id])
+    }
+
+    @Test
+    fun `the same size or no size changes no board`() = runTest {
+        val dao = dao()
+        val before = dao.dimensions()
+
+        assertEquals(0, dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.MEDIUM))
+        assertEquals(0, dao.editScreen(FIRST_PROFILE_ID, ime.id, "École", size = null))
+
+        assertEquals(before, dao.dimensions())
+        assertEquals("École", dao.boards.value.single { it.id == ime.id }.name)
     }
 
     /** Lignes et colonnes ne s'échangent pas : (3, 0) sort d'un 3 × 4, (0, 3) y tient. */
@@ -116,10 +157,11 @@ class ScreenResizeTest {
     fun `a link to another screen and a loop between folders change nothing more`() = runTest {
         val dao = dao(listOf(folderCell(ime, 1, 0, home), folderCell(desserts, 0, 0, meals), folderCell(meals, 0, 0, ime)))
 
-        dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.STANDARD)
+        dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.LARGE_CELLS)
 
+        assertEquals(3 to 4, dao.dimensions()[ime.id])
+        assertEquals(2 to 3, dao.dimensions()[desserts.id])
         assertEquals(home.rowCount to home.columnCount, dao.dimensions()[home.id])
-        assertEquals(4 to 6, dao.dimensions()[desserts.id])
     }
 
     @Test

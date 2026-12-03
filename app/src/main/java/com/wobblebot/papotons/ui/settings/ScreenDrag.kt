@@ -13,17 +13,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/** Le glisser d'une ligne de la liste des écrans : un seul à la fois. */
+/** The drag of a row of the screens list: one at a time. */
 @Stable
 internal class ScreenDrag {
-    /** L'écran tiré, `null` sans glisser. */
+    /** The dragged screen, `null` without a drag. */
     var screenId by mutableStateOf<Long?>(null)
         private set
 
-    /** Depuis l'appui, en pixels. Change à chaque image : lu seulement dans `graphicsLayer`. */
+    /** Since the press, in pixels. Changes every frame: read only in `graphicsLayer`. */
     var offset by mutableFloatStateOf(0f)
 
-    /** Lâché sur un autre rang : la ligne garde son décalage jusqu'au nouvel ordre, sinon elle reviendrait une image à sa place. */
+    /** Dropped on another rank: the row keeps its offset until the new order, or it would come back one frame to its place. */
     var isDropped by mutableStateOf(false)
 
     fun start(screenId: Long) {
@@ -38,14 +38,14 @@ internal class ScreenDrag {
         isDropped = false
     }
 
-    /** Le décalage à dessiner pour la ligne de [screenId] : [isAwaitingOrder] tant que le nouvel ordre n'est pas relu. */
+    /** The offset to draw for the row of [screenId]: [isAwaitingOrder] while the new order is not read yet. */
     fun offsetOf(screenId: Long, isAwaitingOrder: Boolean): Float =
         if (this.screenId == screenId && (!isDropped || isAwaitingOrder)) offset else 0f
 }
 
 /**
- * Le rang où se pose la ligne de rang [fromIndex] tirée de [offset] pixels, d'après les hauteurs des lignes :
- * elle passe une voisine dès qu'elle en a parcouru la moitié.
+ * The rank where the row at [fromIndex] dragged by [offset] pixels lands, from the rows' heights: it passes a
+ * neighbor once it covered half of it.
  */
 internal fun dropIndex(heights: List<Int>, fromIndex: Int, offset: Float): Int {
     var index = fromIndex
@@ -59,41 +59,46 @@ internal fun dropIndex(heights: List<Int>, fromIndex: Int, offset: Float): Int {
 }
 
 /**
- * La poignée suit le doigt dès l'appui, sans appui long : elle n'a pas d'autre geste. Elle consomme le
- * glisser, la page ne défile pas dessous. Inerte quand [canMove] est faux ; un second doigt sur une autre
- * poignée pendant un glisser est ignoré.
+ * The handle follows the finger from the press, without a long press: it has no other gesture. It consumes
+ * the drag, so the page does not scroll under it. Inert when [canDrag] is false, the page then scrolls under
+ * the finger; a second finger on another handle during a drag is ignored.
  */
 @Composable
-internal fun Modifier.screenDragHandle(screenId: Long, drag: ScreenDrag, canMove: Boolean, onDrop: (offset: Float) -> Unit): Modifier {
+internal fun Modifier.screenDragHandle(screenId: Long, drag: ScreenDrag, canDrag: Boolean, onDrop: (offset: Float) -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
-    val currentCanMove by rememberUpdatedState(canMove)
     val currentOnDrop by rememberUpdatedState(onDrop)
-    return pointerInput(screenId) {
+    return pointerInput(screenId, canDrag) {
+        if (!canDrag) return@pointerInput
         var isOwner = false
-        detectVerticalDragGestures(
-            onDragStart = {
-                isOwner = currentCanMove && drag.screenId == null
-                if (isOwner) {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    drag.start(screenId)
-                }
-            },
-            onVerticalDrag = { change, amount ->
-                change.consume()
-                if (isOwner) drag.offset += amount
-            },
-            onDragEnd = {
-                if (isOwner) {
-                    isOwner = false
-                    currentOnDrop(drag.offset)
-                }
-            },
-            onDragCancel = {
-                if (isOwner) {
-                    isOwner = false
-                    drag.clear()
-                }
-            },
-        )
+        try {
+            detectVerticalDragGestures(
+                onDragStart = {
+                    isOwner = drag.screenId == null
+                    if (isOwner) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        drag.start(screenId)
+                    }
+                },
+                onVerticalDrag = { change, amount ->
+                    change.consume()
+                    if (isOwner) drag.offset += amount
+                },
+                onDragEnd = {
+                    if (isOwner) {
+                        isOwner = false
+                        currentOnDrop(drag.offset)
+                    }
+                },
+                onDragCancel = {
+                    if (isOwner) {
+                        isOwner = false
+                        drag.clear()
+                    }
+                },
+            )
+        } finally {
+            // Restarted mid-drag (the handles turned inert): the row must not stay lifted.
+            if (isOwner) drag.clear()
+        }
     }
 }

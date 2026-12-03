@@ -1,11 +1,10 @@
 package com.wobblebot.papotons.domain
 
 /**
- * Une taille de cases : un jeu de grilles dans `CoreVocabulary`, dont l'accueil a un id fixe ([homeBoardId],
- * vérifié par le générateur et par CoreVocabularyTest). Un écran reçoit à sa création la copie du jeu de sa
- * taille, ou seulement une racine sans case aux dimensions de son accueil, et peut en changer ensuite. Sa
- * taille se lit aux dimensions de sa racine ; ses dossiers ont les dimensions de dossier de sa taille,
- * reprises par les dossiers que l'adulte y crée.
+ * A cell size: a set of boards in `CoreVocabulary`, whose home has a fixed id ([homeBoardId], checked by the
+ * generator and CoreVocabularyTest). A screen gets the set of its size when created, or only an empty root at
+ * its home's dimensions, and can change size later. Its size is read from its root's dimensions; its folders
+ * have its size's folder dimensions (or more, see `screenResize`), which the folders the adult creates in it take.
  */
 enum class BoardSize(
     val homeBoardId: Long,
@@ -21,8 +20,8 @@ enum class BoardSize(
 
     companion object {
         /**
-         * La taille d'un écran dont la racine a ces dimensions, `null` hors des tailles. Pour une racine
-         * d'écran seulement : un dossier moyen fait 3 × 4, comme l'accueil des grandes cases.
+         * The size of a screen whose root has these dimensions, `null` outside the sizes. For a screen root
+         * only: a medium folder is 3 × 4, like the large cells home.
          */
         fun ofHome(rowCount: Int, columnCount: Int): BoardSize? =
             entries.firstOrNull { it.homeRowCount == rowCount && it.homeColumnCount == columnCount }

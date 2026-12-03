@@ -361,7 +361,7 @@ class BoardRepository @Inject constructor(
         return boardId
     }
 
-    /** Le nom, et la taille si [size] n'est pas `null`, ensemble (voir [BoardDao.editScreen]). */
+    /** The name, and the size if [size] is not `null`, together (see [BoardDao.editScreen]). */
     suspend fun editScreen(boardId: Long, name: String, size: BoardSize?) {
         require(isValidProfileName(name)) { "Invalid screen name" }
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
@@ -369,7 +369,7 @@ class BoardRepository @Inject constructor(
         if (size != null) Log.i(TAG, "Screen $boardId of profile $profileId resized to $size with $resizedCount boards")
     }
 
-    /** Les tailles où l'écran [boardId] ne tiendrait pas, avec le nom de la grille qui l'en empêche. */
+    /** The sizes where the screen [boardId] would not fit, with the name of the board that prevents it. */
     suspend fun blockedScreenSizes(boardId: Long): Map<BoardSize, String> {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
         return boardDao.blockedScreenSizes(profileId, boardId)
@@ -388,8 +388,8 @@ class BoardRepository @Inject constructor(
     }
 
     /**
-     * Au rang [targetIndex] des onglets. Déjà à ce rang (liste affichée en retard sur la base), rien ne bouge
-     * et [ScreenNotMovedException] le dit : la page des écrans attend « déplacé ou échec » pour rendre ses poignées.
+     * At [targetIndex] of the tabs. Already there (a shown list behind the database), nothing moves and
+     * [ScreenNotMovedException] says so: the screens page waits for "moved or failed" to give its handles back.
      */
     suspend fun moveScreen(boardId: Long, targetIndex: Int) {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }

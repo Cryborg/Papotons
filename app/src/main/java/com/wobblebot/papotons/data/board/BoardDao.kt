@@ -42,7 +42,8 @@ class CellChangedException(cellId: Long) : SQLiteException("Cell $cellId changed
  */
 const val FIRST_USER_BOARD_ID = 1000L
 
-/** Le rang que prend un écran le temps d'échanger le sien : l'index unique refuse deux écrans au même. */
+/** The first negative rank a moved screen takes until it gets its own; the next ones go down. */
+private const val FIRST_TEMPORARY_SCREEN_POSITION = -1
 
 /** La place, hors de toute grille, que prend une case le temps d'un échange. */
 private const val SWAP_CELL_ROW = -1
@@ -214,27 +215,26 @@ abstract class BoardDao {
     @Query("UPDATE boards SET row_count = :rowCount, column_count = :columnCount WHERE id = :boardId")
     abstract suspend fun setBoardDimensions(boardId: Long, rowCount: Int, columnCount: Int)
 
-    /** Sans liste d'ids : un écran restauré peut avoir plus de 999 dossiers (limite de SQLite sous l'API 31). */
+    /** Without a list of ids: a restored screen can have more than 999 folders (SQLite's bound below API 31). */
     @Query("SELECT board_id AS boardId, grid_row AS `row`, grid_column AS `column` FROM cells WHERE board_id IN (SELECT id FROM boards WHERE profile_id = :profileId)")
     abstract suspend fun cellSlotsOfProfile(profileId: Long): List<CellSlot>
 
-    /** Pour chaque taille où l'écran [boardId] de [profileId] ne tiendrait pas, le nom de la première grille qui l'en empêche. */
+    /** For each size where the screen [boardId] of [profileId] would not fit, the name of the first board that prevents it. */
     @Transaction
     open suspend fun blockedScreenSizes(profileId: Long, boardId: Long): Map<BoardSize, String> {
         val boards = boardsWithScreen(profileId, boardId)
-        val folderCells = folderCellsOfProfile(profileId)
+        val ownFolders = ownFoldersOf(boardId, boards, folderCellsOfProfile(profileId))
         val slots = cellSlotsOfProfile(profileId)
         val names = boards.associate { it.id to it.name }
         return BoardSize.entries.mapNotNull { size ->
-            blockingBoardOf(screenResize(boardId, size, boards, folderCells), boards, slots)?.let { size to names.getValue(it) }
+            blockingBoardOf(screenResize(boardId, size, boards, ownFolders), boards, slots)?.let { size to names.getValue(it) }
         }.toMap()
     }
 
     /**
-     * Renomme l'écran [boardId] de [profileId] et, si [size] n'est pas `null`, le passe à cette taille avec ses
-     * dossiers propres ([screenResize]), ensemble ou pas du tout : refusé ([ScreenDoesNotFitException]) si une
-     * case ne tiendrait plus à sa place. Tout est vérifié avant la première écriture. Rend le nombre de grilles
-     * redimensionnées.
+     * Renames the screen [boardId] of [profileId] and, if [size] is not `null`, moves it to that size with its
+     * own folders ([screenResize]), all or nothing: refused ([ScreenDoesNotFitException]) if a cell would no
+     * longer fit where it is. Everything is checked before the first write. Returns the number of boards resized.
      */
     @Transaction
     open suspend fun editScreen(profileId: Long, boardId: Long, name: String, size: BoardSize?): Int {
@@ -242,7 +242,7 @@ abstract class BoardDao {
         val changed = if (size == null) {
             emptyMap()
         } else {
-            val resize = screenResize(boardId, size, boards, folderCellsOfProfile(profileId))
+            val resize = screenResize(boardId, size, boards, ownFoldersOf(boardId, boards, folderCellsOfProfile(profileId)))
             blockingBoardOf(resize, boards, cellSlotsOfProfile(profileId))?.let { throw ScreenDoesNotFitException(boardId, it) }
             val boardsById = boards.associateBy { it.id }
             resize.filter { (id, target) -> boardsById[id]?.let { BoardDimensions(it.rowCount, it.columnCount) != target } == true }
@@ -252,7 +252,7 @@ abstract class BoardDao {
         return changed.size
     }
 
-    /** Les grilles de [profileId], dont l'écran [boardId] ([ScreenNotFoundException] sinon). */
+    /** The boards of [profileId], the screen [boardId] among them ([ScreenNotFoundException] otherwise). */
     private suspend fun boardsWithScreen(profileId: Long, boardId: Long): List<BoardEntity> =
         boardsOfProfile(profileId).also { boards ->
             if (boards.none { it.id == boardId && it.screenPosition != null }) throw ScreenNotFoundException(boardId)
@@ -311,9 +311,9 @@ abstract class BoardDao {
     }
 
     /**
-     * Met l'écran [boardId] de [profileId] au rang [targetIndex] de la liste (borné), les autres gardant
-     * leur ordre. Les rangs déjà pris sont redistribués dans le nouvel ordre : une suppression laisse des
-     * trous, ils restent. Vrai si l'ordre a changé.
+     * Puts the screen [boardId] of [profileId] at [targetIndex] of the list (bounded), the others keeping their
+     * order. The ranks already taken are dealt out again in the new order: the gaps a deletion leaves stay.
+     * True if the order changed.
      */
     @Transaction
     open suspend fun moveScreen(profileId: Long, boardId: Long, targetIndex: Int): Boolean {
@@ -327,7 +327,7 @@ abstract class BoardDao {
         val changed = reordered.indices.filter { reordered[it].id != screens[it].id }
         // The unique index (profile_id, screen_position) refuses two screens on one rank, even for a moment:
         // every moved screen first goes to its own negative rank.
-        changed.forEach { setScreenPosition(reordered[it].id, -1 - it) }
+        changed.forEach { setScreenPosition(reordered[it].id, FIRST_TEMPORARY_SCREEN_POSITION - it) }
         changed.forEach { setScreenPosition(reordered[it].id, positions[it]) }
         return true
     }

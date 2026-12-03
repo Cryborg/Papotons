@@ -1018,18 +1018,17 @@ class BoardViewModelTest {
         assertNull(folder.screenPosition)
     }
 
-    /** Agrandi en moyennes, l'écran donne leur taille à ses nouveaux dossiers, même ouvert dans un dossier. */
+    /** Agrandi en moyennes, l'écran donne à ses nouveaux dossiers la taille de dossier des moyennes, pas ses dimensions à lui. */
     @Test
     fun `after a resize a new folder takes the folder size of the new size`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
         dao.editScreen(FIRST_PROFILE_ID, BoardSize.LARGE_CELLS.homeBoardId, "large", BoardSize.MEDIUM)
         val viewModel = startViewModel(dao)
         viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
-        viewModel.tap("food")
         assertEquals(BoardSize.MEDIUM, viewModel.state().boardSize)
         viewModel.startEditingAsCaregiver()
 
-        viewModel.onEmptySlotClick(2, 3)
+        viewModel.onEmptySlotClick(4, 5)
         viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
 
         val folder = dao.boards.value.single { it.name == "Animaux" }

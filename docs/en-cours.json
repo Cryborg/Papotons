@@ -2,16 +2,6 @@
   "regle": "Registre des documents en cours d'écriture, lu par Pupitre (onglet Documents). Un document qui demande encore du travail est dans en_cours, avec une phrase sur ce qui reste ; un document fini passe dans termines (un dossier se note avec une barre finale). Tout .md de docs/designs et docs/test-ferme est dans l'un ou l'autre : DocsRegistryTest échoue sinon.",
   "en_cours": [
     {
-      "chemin": "docs/designs/SCREEN-LIST.md",
-      "reste": "Codé et testé, revue de code à faire avec le changement de taille.",
-      "depuis": "2026-12-03"
-    },
-    {
-      "chemin": "docs/designs/SCREEN-SIZE-CHANGE.md",
-      "reste": "Codé et testé, revue de code à faire avec la liste des écrans.",
-      "depuis": "2026-12-03"
-    },
-    {
       "chemin": "docs/designs/BAR-SHORTCUTS.md",
       "reste": "Accompagnant nommé, raccourcis Modifier et « + », sauvegarde dans les Réglages, menu Applis à budget quotidien : codés et testés ; reste l'essai à la main sur la tablette (liste Applis, budget après minuit, « + » sur téléphone).",
       "depuis": "2026-12-01"
@@ -94,6 +84,8 @@
     "docs/designs/MVP-11.md",
     "docs/designs/PROFILS.md",
     "docs/designs/REGLAGES-UI.md",
+    "docs/designs/SCREEN-LIST.md",
+    "docs/designs/SCREEN-SIZE-CHANGE.md",
     "docs/designs/TELEPHONE-PAYSAGE.md",
     "docs/designs/TODO-3.md",
     "docs/designs/TODO-4.md",

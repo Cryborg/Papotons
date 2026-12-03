@@ -64,9 +64,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 
-/** La navigation des Réglages : une ligne ouvre sa page, le vrai retour système revient puis ferme. */
 private const val DRAG_STEPS = 10
 
+/** La navigation des Réglages : une ligne ouvre sa page, le vrai retour système revient puis ferme. */
 @RunWith(AndroidJUnit4::class)
 class SettingsDialogTest {
     @get:Rule
@@ -83,6 +83,7 @@ class SettingsDialogTest {
     private var signOutCount = 0
     private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
+    private val notMovedCallbacks = mutableListOf<() -> Unit>()
     private val deletedScreens = mutableListOf<Long>()
     private val editedScreens = mutableListOf<Triple<Long, String, BoardSize?>>()
     private var blockedSizes = emptyMap<BoardSize, String>()
@@ -142,7 +143,7 @@ class SettingsDialogTest {
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onEdit = { id, name, size -> editedScreens += Triple(id, name, size) }, loadBlockedSizes = { blockedSizes }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex -> screenMoves += id to targetIndex }),
+                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onEdit = { id, name, size -> editedScreens += Triple(id, name, size) }, loadBlockedSizes = { blockedSizes }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex, onNotMoved -> screenMoves += id to targetIndex; notMovedCallbacks += onNotMoved }),
                     voiceActions = VoiceActions(
                         onChosen = { id, name -> chosenVoices += id to name },
                         onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
@@ -494,6 +495,19 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_first)).assertIsDisplayed()
     }
 
+    /** Trois écrans : les actions visent le rang voisin, pas le premier ni le dernier. */
+    @Test
+    fun theMoveActionsOfAMiddleScreenTargetItsNeighborRanks() {
+        page = SettingsPage.Screens
+        show(screens = persistentListOf(homeAndHouse[0], homeAndHouse[1], Screen(2000, "École", BoardSize.MEDIUM)))
+
+        assertTrue(runMoveAction("Maison", string(R.string.screen_move_down_description, "Maison")))
+        composeRule.runOnIdle { notMovedCallbacks.last()() }
+        assertTrue(runMoveAction("École", string(R.string.screen_move_up_description, "École")))
+
+        assertEquals(listOf(1000L to 2, 2000L to 1), screenMoves)
+    }
+
     /** Après un déplacement, les actions attendent le nouvel ordre : la seconde ne part pas des rangs d'avant. */
     @Test
     fun theMovesWaitForTheNewOrderAfterAMove() {
@@ -502,7 +516,7 @@ class SettingsDialogTest {
         val upHouse = string(R.string.screen_move_up_description, "Maison")
 
         assertTrue(runMoveAction("Maison", upHouse))
-        assertFalse(runMoveAction("Maison", upHouse))
+        assertTrue(moveActions("Maison").isEmpty())
         assertEquals(listOf(1000L to 0), screenMoves)
 
         shownScreens = persistentListOf(homeAndHouse[1], homeAndHouse[0])
@@ -519,10 +533,13 @@ class SettingsDialogTest {
         val upHouse = string(R.string.screen_move_up_description, "Maison")
         assertTrue(runMoveAction("Maison", upHouse))
 
-        screensState = ScreensUiState(failure = ScreenFailure.NotMoved)
+        assertTrue(moveActions("Maison").isEmpty())
 
+        composeRule.runOnIdle { notMovedCallbacks.last()() }
         assertTrue(runMoveAction("Maison", upHouse))
-        // Deuxième échec identique : l'état ne change pas d'une image à l'autre, les actions restent là.
+        // Second failure in a row, with no state in between: the failure alone gives the actions back.
+        assertTrue(moveActions("Maison").isEmpty())
+        composeRule.runOnIdle { notMovedCallbacks.last()() }
         assertTrue(runMoveAction("Maison", upHouse))
     }
 

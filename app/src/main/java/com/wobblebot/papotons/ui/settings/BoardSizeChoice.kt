@@ -31,11 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 private val CARD_PADDING = 16.dp
 private val CARD_SPACING = 12.dp
@@ -77,22 +79,22 @@ private fun BoardSize.description(): String {
 
 /**
  * Les trois tailles en cartes empilées (lisibles à police agrandie), groupe radio : le bouton radio dit
- * le choix, le contour le souligne. [selected] `null` : aucune (écran d'une taille non reconnue). Une
- * taille de [blocked] est grisée, avec le nom de la grille qui l'empêche.
+ * le choix, le contour le souligne. [selected] `null`: none (a screen of an unknown size). A size of
+ * [blocked] is greyed, with the name of the board that prevents it; all are without [isEnabled].
  */
 @Composable
-fun BoardSizeChoice(selected: BoardSize?, onChosen: (BoardSize) -> Unit, blocked: Map<BoardSize, String> = emptyMap()) {
+fun BoardSizeChoice(selected: BoardSize?, onChosen: (BoardSize) -> Unit, blocked: ImmutableMap<BoardSize, String> = persistentMapOf(), isEnabled: Boolean = true) {
     Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
         for (size in BoardSize.entries) {
-            BoardSizeCard(size, isSelected = size == selected, blockingBoardName = blocked[size], onClick = { onChosen(size) })
+            BoardSizeCard(size, isSelected = size == selected, isEnabled = isEnabled, blockingBoardName = blocked[size], onClick = { onChosen(size) })
         }
     }
 }
 
 @Composable
-private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, blockingBoardName: String?, onClick: () -> Unit) {
+private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, isEnabled: Boolean, blockingBoardName: String?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val isEnabled = blockingBoardName == null
+    val isChoosable = isEnabled && blockingBoardName == null
     val previewColor = if (isSelected) colors.primary else colors.outline
     Card(
         shape = CARD_SHAPE,
@@ -102,13 +104,13 @@ private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, blockingBoardNam
         modifier = Modifier
             .fillMaxWidth()
             .clip(CARD_SHAPE)
-            .selectable(selected = isSelected, enabled = isEnabled, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected = isSelected, enabled = isChoosable, role = Role.RadioButton, onClick = onClick),
     ) {
         BoxWithConstraints {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val isPreviewBeside = maxWidth >= PREVIEW_BESIDE_TEXT_MIN_WIDTH * fontScale
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(CARD_PADDING)) {
-                RadioButton(selected = isSelected, onClick = null, enabled = isEnabled)
+                RadioButton(selected = isSelected, onClick = null, enabled = isChoosable)
                 Spacer(modifier = Modifier.width(PREVIEW_SPACING))
                 if (isPreviewBeside) {
                     GridPreview(size.homeRowCount, size.homeColumnCount, previewColor)
@@ -116,7 +118,7 @@ private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, blockingBoardNam
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TEXT_SPACING)) {
                     if (!isPreviewBeside) GridPreview(size.homeRowCount, size.homeColumnCount, previewColor)
-                    Text(size.title(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.alpha(if (isEnabled) 1f else DISABLED_ALPHA))
+                    Text(size.title(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.alpha(if (isChoosable) 1f else DISABLED_ALPHA))
                     Text(size.description(), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     if (blockingBoardName != null) {
                         Text(stringResource(R.string.board_size_blocked, blockingBoardName), style = MaterialTheme.typography.bodyMedium, color = colors.error)

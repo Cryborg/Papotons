@@ -4,22 +4,31 @@ import com.wobblebot.papotons.domain.BoardSize
 
 data class BoardDimensions(val rowCount: Int, val columnCount: Int)
 
-/** La place d'une case dans sa grille, ce que vérifie un changement de taille. */
+/** Where a cell sits in its board: what a resize checks. */
 data class CellSlot(val boardId: Long, val row: Int, val column: Int)
 
 /**
- * Les grilles que le passage de l'écran [screenId] à [size] change, avec leurs nouvelles dimensions :
- * l'écran (en premier), puis ses dossiers propres ([ownFoldersOf]). Un dossier partagé avec un autre
- * écran garde les siennes.
+ * The boards concerned by moving the screen [screenId] to [size], with their target dimensions: the screen
+ * first, then its own folders ([ownFolders], see [ownFoldersOf]); a folder shared with another screen keeps
+ * its own. Growing the screen never shrinks a folder: on each axis where the screen does not shrink, a folder
+ * keeps at least its current dimension.
  */
-fun screenResize(screenId: Long, size: BoardSize, boards: List<BoardEntity>, folderCells: List<CellEntity>): Map<Long, BoardDimensions> =
-    linkedMapOf(screenId to BoardDimensions(size.homeRowCount, size.homeColumnCount)) +
-        ownFoldersOf(screenId, boards, folderCells).associateWith { BoardDimensions(size.folderRowCount, size.folderColumnCount) }
+fun screenResize(screenId: Long, size: BoardSize, boards: List<BoardEntity>, ownFolders: Set<Long>): Map<Long, BoardDimensions> {
+    val boardsById = boards.associateBy { it.id }
+    val screen = boardsById.getValue(screenId)
+    fun axis(current: Int, target: Int, screenCurrent: Int, screenTarget: Int) = if (screenTarget >= screenCurrent) maxOf(current, target) else target
+    fun folderTarget(folder: BoardEntity) = BoardDimensions(
+        axis(folder.rowCount, size.folderRowCount, screen.rowCount, size.homeRowCount),
+        axis(folder.columnCount, size.folderColumnCount, screen.columnCount, size.homeColumnCount),
+    )
+    return linkedMapOf(screenId to BoardDimensions(size.homeRowCount, size.homeColumnCount)) +
+        ownFolders.mapNotNull { id -> boardsById[id]?.let { id to folderTarget(it) } }
+}
 
 /**
- * La première grille de [resize] où une case visible tomberait hors des nouvelles dimensions, `null` si
- * tout tient (aucune case ne bouge, invariant 3). Une case déjà hors de sa grille (import ancien) est
- * cachée à l'affichage : elle ne bloque rien.
+ * The first board of [resize] where a visible cell would fall outside its target dimensions, `null` if all
+ * fit (no cell moves, invariant 3). A cell already outside its board (old import) is hidden on screen: it
+ * blocks nothing.
  */
 fun blockingBoardOf(resize: Map<Long, BoardDimensions>, boards: List<BoardEntity>, slots: List<CellSlot>): Long? {
     val boardsById = boards.associateBy { it.id }

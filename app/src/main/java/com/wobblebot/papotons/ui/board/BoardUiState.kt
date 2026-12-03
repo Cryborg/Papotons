@@ -81,7 +81,7 @@ data class BoardUiState(
     /** "Back" exists: a board opened from a folder, or a page in place of the grid (even over the home board). */
     val canGoBack: Boolean get() = board?.canGoBack == true || verbForms != null || isKeyboardOpen
 
-    /** La taille des cases de l'écran ouvert, même dans un de ses dossiers ; `null` pour un écran hors des tailles. */
+    /** The cell size of the open screen, even in one of its folders; `null` for a screen outside the sizes. */
     val boardSize: BoardSize? get() = board?.let { shown -> shown.screens.firstOrNull { it.id == shown.rootId }?.size }
 
     /** A new screen takes the open board's size, the standard one before it is read. */

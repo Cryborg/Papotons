@@ -33,6 +33,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.profile.normalizedProfileName
 import com.wobblebot.papotons.domain.BoardSize
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 private val FIELD_SPACING = 8.dp
 
@@ -41,8 +43,11 @@ sealed interface ScreenDialogTarget {
     /** Un nouvel écran, taille présélectionnée [initialSize]. */
     data class New(val initialSize: BoardSize) : ScreenDialogTarget
 
-    /** [size] `null` : taille non reconnue, aucune cochée. [blockedSizes] : les tailles où il ne tiendrait pas. */
-    data class Existing(val name: String, val size: BoardSize?, val blockedSizes: Map<BoardSize, String>) : ScreenDialogTarget
+    /**
+     * [size] `null`: unknown size, none checked. [blockedSizes]: the sizes where it would not fit, `null` while
+     * they are read (none can be chosen yet).
+     */
+    data class Existing(val name: String, val size: BoardSize?, val blockedSizes: ImmutableMap<BoardSize, String>?) : ScreenDialogTarget
 }
 
 /**
@@ -100,7 +105,12 @@ fun ScreenDialog(
                     CoreVocabularyChoice(isChecked = withCoreVocabulary, onCheckedChange = { withCoreVocabulary = it })
                 } else {
                     Text(stringResource(R.string.screen_size_explanation), style = MaterialTheme.typography.bodyMedium)
-                    BoardSizeChoice(selected = size, onChosen = { size = it }, blocked = existing.blockedSizes)
+                    BoardSizeChoice(
+                        selected = size,
+                        onChosen = { size = it },
+                        blocked = existing.blockedSizes ?: persistentMapOf(),
+                        isEnabled = existing.blockedSizes != null,
+                    )
                 }
             }
         },
