@@ -463,26 +463,36 @@ class BackupArchiveTest {
         assertFalse(written.getJSONObject(2).has("ext_papotons_theme"))
     }
 
+    /** Two users with opposite options: an option read from the wrong key or the wrong user shows. */
     @Test
-    fun `a profile clearing its sentences comes back so, and the option off is not written`() {
-        val zoe = ProfileEntity(id = 5, name = "Zoé", startBoardId = null)
+    fun `each profile's sentence options come back, and an option off is not written`() {
+        val zoe = ProfileEntity(id = 5, name = "Zoé", startBoardId = null, returnsHomeAfterFolderWord = true)
         val boards = content.boards + BoardEntity(id = 5000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 5, coreBoardId = 1, screenPosition = 0)
         val archive = entries(content.copy(profiles = listOf(leo.copy(clearsSentenceAfterSpeaking = true), zoe), boards = boards))
         val written = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONArray("ext_papotons_profiles")
 
-        assertEquals(listOf(true, false), restore(archive).profiles.map { it.clearsSentenceAfterSpeaking })
+        val restored = restore(archive).profiles
+        assertEquals(listOf(true, false), restored.map { it.clearsSentenceAfterSpeaking })
+        assertEquals(listOf(false, true), restored.map { it.returnsHomeAfterFolderWord })
+        assertFalse(written.getJSONObject(0).has("ext_papotons_returns_home"))
         assertFalse(written.getJSONObject(1).has("ext_papotons_clears_sentence"))
     }
 
-    /** A backup from before the option, or a value that is not a boolean: off, never refused (invariant 4). */
+    /** A backup from before the options, or a value that is not a boolean: off, never refused (invariant 4). */
     @Test
-    fun `a missing or unknown sentence clearing comes back off`() {
-        for (value in listOf<Any>("true", 1, JSONObject.NULL)) {
-            val archive = withFirstProfileChanged { it.put("ext_papotons_clears_sentence", value) }
+    fun `a missing or unknown sentence option comes back off`() {
+        for (key in listOf("ext_papotons_clears_sentence", "ext_papotons_returns_home")) {
+            for (value in listOf<Any>("true", 1, JSONObject.NULL)) {
+                val profile = restore(withFirstProfileChanged { it.put(key, value) }).profiles.single()
 
-            assertFalse("$value", restore(archive).profiles.single().clearsSentenceAfterSpeaking)
+                assertFalse("$key $value", profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord)
+            }
         }
-        assertFalse(restore(withFirstProfileChanged { it.remove("ext_papotons_clears_sentence") }).profiles.single().clearsSentenceAfterSpeaking)
+        val profile = restore(withFirstProfileChanged {
+                it.remove("ext_papotons_clears_sentence")
+                it.remove("ext_papotons_returns_home")
+            }).profiles.single()
+        assertFalse(profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord)
     }
 
     /** Un réglage de confort ne rend jamais une sauvegarde irrestaurable (invariant 4). */

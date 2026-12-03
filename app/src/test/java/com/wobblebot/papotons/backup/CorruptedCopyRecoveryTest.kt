@@ -424,24 +424,27 @@ class CorruptedCopyRecoveryTest {
         assertEquals(listOf("dark", "light", "light", "light", "light"), profiles.map { it.theme })
     }
 
-    /** Copy from before the option (missing column), scrambled value or id read twice: off, never on. */
+    /** Copy from before the options (missing column), scrambled value or id read twice: off, never on. */
     @Test
-    fun `a sentence clearing turned on comes back, a missing, damaged or disputed one is off`() = runTest {
+    fun `a sentence option turned on comes back, a missing, damaged or disputed one is off`() = runTest {
+        val options = listOf("clears_sentence_after_speaking", "returns_home_after_folder_word")
         val profiles = recover(
             tables(
                 profiles = listOf(
                     profile(1) + ("clears_sentence_after_speaking" to 1L),
                     profile(2, "Marie"),
-                    profile(3, "Zoé") + ("clears_sentence_after_speaking" to 7L),
-                    profile(4, "Paul") + ("clears_sentence_after_speaking" to "oui"),
-                    profile(5, "Lou") + ("clears_sentence_after_speaking" to 1L),
-                    profile(5, "double") + ("clears_sentence_after_speaking" to 1L),
+                    profile(3, "Zoé") + options.map { it to 7L },
+                    profile(4, "Paul") + options.map { it to "oui" },
+                    profile(5, "Lou") + options.map { it to 1L },
+                    profile(5, "double") + options.map { it to 1L },
+                    profile(6, "Noé") + ("returns_home_after_folder_word" to 1L),
                 ),
-                boards = listOf(1L, 2L, 3L, 4L, 5L).map { board(it * 10, profileId = it, screenPosition = 0) },
+                boards = listOf(1L, 2L, 3L, 4L, 5L, 6L).map { board(it * 10, profileId = it, screenPosition = 0) },
             ),
         )!!.content.profiles
 
-        assertEquals(listOf(true, false, false, false, false), profiles.map { it.clearsSentenceAfterSpeaking })
+        assertEquals(listOf(true, false, false, false, false, false), profiles.map { it.clearsSentenceAfterSpeaking })
+        assertEquals(listOf(false, false, false, false, false, true), profiles.map { it.returnsHomeAfterFolderWord })
     }
 
     /** Copie d'avant les vitesses (colonne absente), vitesse brouillée ou id relu deux fois : la vitesse normale. */

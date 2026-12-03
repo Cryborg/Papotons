@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "64e4500cd50944e826d867bdcaaa2eae",
+    "identityHash": "99257d6d0888331aa30574c54f82d983",
     "entities": [
       {
         "tableName": "profiles",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `start_board_id` INTEGER, `is_exit_locked` INTEGER NOT NULL DEFAULT 1, `voice_name` TEXT, `speech_rate_percent` INTEGER NOT NULL DEFAULT 100, `theme` TEXT NOT NULL DEFAULT 'light', `clears_sentence_after_speaking` INTEGER NOT NULL DEFAULT 0)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `start_board_id` INTEGER, `is_exit_locked` INTEGER NOT NULL DEFAULT 1, `voice_name` TEXT, `speech_rate_percent` INTEGER NOT NULL DEFAULT 100, `theme` TEXT NOT NULL DEFAULT 'light', `clears_sentence_after_speaking` INTEGER NOT NULL DEFAULT 0, `returns_home_after_folder_word` INTEGER NOT NULL DEFAULT 0)",
         "fields": [
           {
             "fieldPath": "id",
@@ -54,6 +54,13 @@
           {
             "fieldPath": "clearsSentenceAfterSpeaking",
             "columnName": "clears_sentence_after_speaking",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "returnsHomeAfterFolderWord",
+            "columnName": "returns_home_after_folder_word",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -448,7 +455,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '64e4500cd50944e826d867bdcaaa2eae')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99257d6d0888331aa30574c54f82d983')"
     ]
   }
 }

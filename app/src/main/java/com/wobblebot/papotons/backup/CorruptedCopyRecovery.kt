@@ -141,6 +141,7 @@ private fun recoverProfiles(
                 speechRatePercent = SpeechRate.NORMAL.percent,
                 theme = ThemeChoice.LIGHT.storedValue,
                 clearsSentenceAfterSpeaking = false,
+                returnsHomeAfterFolderWord = false,
             )
             degrade("profile id repeated")
             continue
@@ -159,6 +160,7 @@ private fun recoverProfiles(
         // Missing from a copy older than the option, or scrambled: off. Not `!= 0L` as for the exit lock,
         // which a missing column turns on.
         val clearsSentenceAfterSpeaking = row.long("clears_sentence_after_speaking") == 1L
+        val returnsHomeAfterFolderWord = row.long("returns_home_after_folder_word") == 1L
         profiles[id] = ProfileEntity(
             id = id,
             name = name,
@@ -168,6 +170,7 @@ private fun recoverProfiles(
             speechRatePercent = speechRate.percent,
             theme = theme.storedValue,
             clearsSentenceAfterSpeaking = clearsSentenceAfterSpeaking,
+            returnsHomeAfterFolderWord = returnsHomeAfterFolderWord,
         )
     }
     return profiles

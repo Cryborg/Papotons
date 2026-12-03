@@ -15,6 +15,8 @@ data class Profile(
     val theme: ThemeChoice,
     /** La phrase dite en touchant sa ligne s'efface à la fin de sa lecture. */
     val clearsSentenceAfterSpeaking: Boolean = false,
+    /** Un mot touché dans un dossier ramène l'écran à sa racine, comme le bouton Accueil. */
+    val returnsHomeAfterFolderWord: Boolean = false,
 )
 
 /**

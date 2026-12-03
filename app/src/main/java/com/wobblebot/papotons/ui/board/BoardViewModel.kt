@@ -163,6 +163,9 @@ class BoardViewModel @Inject constructor(
     /** The open user's option: a sentence said leaves its line at the end of its reading. */
     private var clearsSentenceAfterSpeaking = false
 
+    /** The open user's option: a word taken in a folder brings the screen back to its root. */
+    private var returnsHomeAfterFolderWord = false
+
     /**
      * Counts the changes of the sentence other than a word added at its end (word erased, line cleared,
      * sentence from the history, user switched): a sentence said is cleared at its end only if none came
@@ -394,7 +397,12 @@ class BoardViewModel @Inject constructor(
         }.filterNotNull()
         viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
         viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
-        viewModelScope.launch { openProfile.collect { clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking } }
+        viewModelScope.launch {
+            openProfile.collect {
+                clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking
+                returnsHomeAfterFolderWord = it.returnsHomeAfterFolderWord
+            }
+        }
         viewModelScope.launch { isOnlineQuestionsEnabled.collect(speaker::useOnlineQuestions) }
         viewModelScope.launch { conjugationTable = conjugations.table() }
         viewModelScope.launch {
@@ -424,7 +432,7 @@ class BoardViewModel @Inject constructor(
             // grille affichée : il n'empile rien.
             navigation.update { stack -> if (isShowingTopOf(stack)) stack.adding(linkedBoardId) else stack }
         } else {
-            say(SentenceWord(cell.spoken, cell.category, cell.picture))
+            sayFromBoard(SentenceWord(cell.spoken, cell.category, cell.picture))
         }
     }
 
@@ -452,7 +460,18 @@ class BoardViewModel @Inject constructor(
         verbForms.value = null
         // L'infinitif du coin n'est pas une forme conjuguée : « je » ne s'élide pas devant lui.
         val isConjugated = form != page.forms.infinitive
-        say(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated))
+        sayFromBoard(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated))
+    }
+
+    /**
+     * A word of the board shown, then, with the option on and that board opened from a folder, the
+     * screen's root as Home does. Judged on the board shown, not the stack: a folder still loading is
+     * not where the word was taken.
+     */
+    private fun sayFromBoard(word: SentenceWord) {
+        val isInFolder = uiState.value.board?.canGoBack == true
+        say(word)
+        if (returnsHomeAfterFolderWord && isInFolder) onHome()
     }
 
     /** The keyboard button opens the keyboard in place of the grid, closing the other pages, or closes it. Never in editing. */

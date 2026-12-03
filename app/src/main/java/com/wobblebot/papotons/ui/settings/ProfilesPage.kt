@@ -42,6 +42,7 @@ data class ProfileActions(
     val onDelete: (Long) -> Unit,
     val onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
     val onClearsSentenceChanged: (profileId: Long, isOn: Boolean) -> Unit,
+    val onReturnsHomeChanged: (profileId: Long, isOn: Boolean) -> Unit,
     val onThemeChosen: (profileId: Long, theme: ThemeChoice) -> Unit,
 )
 
@@ -153,6 +154,7 @@ private fun ProfileRow(profile: Profile, isOpen: Boolean, isEnabled: Boolean, on
 private val OPTION_FAILURES = setOf(
     ProfileFailure.ExitLockNotSaved,
     ProfileFailure.SentenceClearingNotSaved,
+    ProfileFailure.HomeReturnNotSaved,
     ProfileFailure.VoiceNotSaved,
     ProfileFailure.SpeechRateNotSaved,
     ProfileFailure.ThemeNotSaved,
@@ -164,7 +166,7 @@ internal val ProfileFailure.message: Int
         ProfileFailure.NotRenamed -> R.string.profile_not_renamed
         ProfileFailure.NotDeleted -> R.string.profile_not_deleted
         ProfileFailure.NotSwitched -> R.string.profile_not_switched
-        ProfileFailure.ExitLockNotSaved, ProfileFailure.SentenceClearingNotSaved -> R.string.profile_option_not_saved
+        ProfileFailure.ExitLockNotSaved, ProfileFailure.SentenceClearingNotSaved, ProfileFailure.HomeReturnNotSaved -> R.string.profile_option_not_saved
         ProfileFailure.VoiceNotSaved -> R.string.profile_voice_not_saved
         ProfileFailure.SpeechRateNotSaved -> R.string.profile_speech_rate_not_saved
         ProfileFailure.ThemeNotSaved -> R.string.profile_theme_not_saved

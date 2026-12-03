@@ -252,6 +252,7 @@ class BoardRepository @Inject constructor(
                 speechRate = SpeechRate.fromPercent(it.speechRatePercent),
                 theme = ThemeChoice.fromStored(it.theme),
                 clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking,
+                returnsHomeAfterFolderWord = it.returnsHomeAfterFolderWord,
             )
         }
     }
@@ -304,6 +305,12 @@ class BoardRepository @Inject constructor(
     /** Une écriture de grilles : l'option part dans la sauvegarde. */
     suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean) {
         val count = write { boardDao.setClearsSentenceAfterSpeaking(profileId, isOn) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** Une écriture de grilles : l'option part dans la sauvegarde. */
+    suspend fun setReturnsHomeAfterFolderWord(profileId: Long, isOn: Boolean) {
+        val count = write { boardDao.setReturnsHomeAfterFolderWord(profileId, isOn) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 

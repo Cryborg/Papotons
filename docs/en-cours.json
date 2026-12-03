@@ -70,6 +70,11 @@
       "chemin": "docs/designs/MVP-15.md",
       "reste": "Phrase effacée à la fin de sa lecture (réglage par utilisateur) : codée et testée sur la JVM ; reste l'essai à la main sur un vrai moteur de voix (fin d'énoncé rapportée, question avec intonation) et le test instrumenté des Réglages à lancer sur l'émulateur.",
       "depuis": "2026-12-03"
+    },
+    {
+      "chemin": "docs/designs/IDEE-6-accueil.md",
+      "reste": "Retour à l'accueil après un mot d'un dossier (réglage par utilisateur) : codé et testé sur la JVM ; reste l'essai à la main au toucher et au contacteur, et le test instrumenté des Réglages à lancer sur l'émulateur.",
+      "depuis": "2026-12-03"
     }
   ],
   "termines": [

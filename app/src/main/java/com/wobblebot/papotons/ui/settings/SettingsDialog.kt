@@ -189,6 +189,7 @@ fun SettingsDialog(
                                 onSignOut = onSignOut,
                                 onExitLockChanged = profileActions.onExitLockChanged,
                                 onClearsSentenceChanged = profileActions.onClearsSentenceChanged,
+                                onReturnsHomeChanged = profileActions.onReturnsHomeChanged,
                                 backupActions = backupActions,
                                 onStartUpdate = onStartUpdate,
                                 onInstallUpdate = { isUpdateConfirmOpen = true },
@@ -277,6 +278,7 @@ private fun ColumnScope.SettingsHome(
     onSignOut: () -> Unit,
     onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
     onClearsSentenceChanged: (profileId: Long, isOn: Boolean) -> Unit,
+    onReturnsHomeChanged: (profileId: Long, isOn: Boolean) -> Unit,
     backupActions: BackupActions,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -363,6 +365,17 @@ private fun ColumnScope.SettingsHome(
                 onCheckedChange = { onClearsSentenceChanged(openProfile.id, it) },
             )
             OptionFailure(content.profiles.failure, ProfileFailure.SentenceClearingNotSaved)
+            SettingsDivider()
+            SettingsSwitchRow(
+                icon = R.drawable.ic_home,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_returns_home),
+                summary = stringResource(R.string.settings_returns_home_description),
+                isChecked = openProfile.returnsHomeAfterFolderWord,
+                enabled = !content.profiles.isWorking,
+                onCheckedChange = { onReturnsHomeChanged(openProfile.id, it) },
+            )
+            OptionFailure(content.profiles.failure, ProfileFailure.HomeReturnNotSaved)
         }
     }
     SettingsSection(stringResource(R.string.settings_section_people)) {
@@ -557,6 +570,7 @@ private fun SettingsDialogPreview() {
             onDelete = {},
             onExitLockChanged = { _, _ -> },
             onClearsSentenceChanged = { _, _ -> },
+            onReturnsHomeChanged = { _, _ -> },
             onThemeChosen = { _, _ -> },
         ),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),

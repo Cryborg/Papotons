@@ -362,6 +362,8 @@ class FakeBoardDao(
 
     override suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean): Int = updateProfile(profileId) { it.copy(clearsSentenceAfterSpeaking = isOn) }
 
+    override suspend fun setReturnsHomeAfterFolderWord(profileId: Long, isOn: Boolean): Int = updateProfile(profileId) { it.copy(returnsHomeAfterFolderWord = isOn) }
+
     override suspend fun deleteProfileRow(profileId: Long): Int {
         if (boards.value.any { it.profileId == profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (RESTRICT)")
         val before = profiles.value.size

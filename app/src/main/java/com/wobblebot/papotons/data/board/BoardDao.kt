@@ -172,6 +172,9 @@ abstract class BoardDao {
     @Query("UPDATE profiles SET clears_sentence_after_speaking = :isOn WHERE id = :profileId")
     abstract suspend fun setClearsSentenceAfterSpeaking(profileId: Long, isOn: Boolean): Int
 
+    @Query("UPDATE profiles SET returns_home_after_folder_word = :isOn WHERE id = :profileId")
+    abstract suspend fun setReturnsHomeAfterFolderWord(profileId: Long, isOn: Boolean): Int
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     abstract suspend fun deleteProfileRow(profileId: Long): Int
 

@@ -350,11 +350,11 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DATABASE_NAME, 11, true).apply {
             query("SELECT COUNT(*) FROM sentence_history").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            query("SELECT name, is_exit_locked, voice_name, speech_rate_percent, theme, clears_sentence_after_speaking FROM profiles").use {
+            query("SELECT name, is_exit_locked, voice_name, speech_rate_percent, theme, clears_sentence_after_speaking, returns_home_after_folder_word FROM profiles").use {
                 it.moveToFirst()
                 assertEquals(
-                    listOf<Any?>("Léo", 0, "fr-a", 80, "dark", 0),
-                    listOf(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3), it.getString(4), it.getInt(5)),
+                    listOf<Any?>("Léo", 0, "fr-a", 80, "dark", 0, 0),
+                    listOf(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3), it.getString(4), it.getInt(5), it.getInt(6)),
                 )
             }
             query("SELECT label, pictogram_id, photo_file FROM cells").use {

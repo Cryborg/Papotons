@@ -81,6 +81,7 @@ class SettingsDialogTest {
     private var closedCount = 0
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
     private val sentenceClearingChanges = mutableListOf<Pair<Long, Boolean>>()
+    private val homeReturnChanges = mutableListOf<Pair<Long, Boolean>>()
     private var shareCount = 0
     private var printCount = 0
     private var signOutCount = 0
@@ -144,6 +145,7 @@ class SettingsDialogTest {
                         onDelete = {},
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
                         onClearsSentenceChanged = { id, isOn -> sentenceClearingChanges += id to isOn },
+                        onReturnsHomeChanged = { id, isOn -> homeReturnChanges += id to isOn },
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
@@ -341,6 +343,15 @@ class SettingsDialogTest {
 
         assertEquals(listOf(2L to true), sentenceClearingChanges)
         composeRule.onAllNodesWithText(string(R.string.profile_option_not_saved)).assertCountEquals(1)
+    }
+
+    @Test
+    fun theHomeReturnRowTogglesTheOpenProfile() {
+        show(profiles = ProfilesUiState(leoAndAnna, openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.settings_returns_home)).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(2L to true), homeReturnChanges)
     }
 
     /** Coché ne veut pas dire épinglé : l'adulte le lit sous l'option. */

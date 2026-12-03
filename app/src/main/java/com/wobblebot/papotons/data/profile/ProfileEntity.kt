@@ -39,6 +39,7 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale). [theme] : son thème, en
  * valeur stockée de `ThemeChoice` (relue par `ThemeChoice.fromStored` : inconnue, claire).
  * [clearsSentenceAfterSpeaking] : la phrase dite s'efface de sa ligne à la fin de sa lecture ; éteint par défaut.
+ * [returnsHomeAfterFolderWord] : un mot touché dans un dossier ramène l'écran à sa racine ; éteint par défaut.
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -50,4 +51,5 @@ data class ProfileEntity(
     @ColumnInfo(name = "speech_rate_percent", defaultValue = "$NORMAL_SPEECH_RATE_PERCENT") val speechRatePercent: Int = NORMAL_SPEECH_RATE_PERCENT,
     @ColumnInfo(name = "theme", defaultValue = LIGHT_THEME_STORED_VALUE) val theme: String = LIGHT_THEME_STORED_VALUE,
     @ColumnInfo(name = "clears_sentence_after_speaking", defaultValue = "0") val clearsSentenceAfterSpeaking: Boolean = false,
+    @ColumnInfo(name = "returns_home_after_folder_word", defaultValue = "0") val returnsHomeAfterFolderWord: Boolean = false,
 )

@@ -513,6 +513,7 @@ private fun BoardSettingsDialog(
             onDelete = profilesViewModel::onDelete,
             onExitLockChanged = profilesViewModel::onExitLockChanged,
             onClearsSentenceChanged = profilesViewModel::onClearsSentenceChanged,
+            onReturnsHomeChanged = profilesViewModel::onReturnsHomeChanged,
             onThemeChosen = profilesViewModel::onThemeChosen,
         )
     }
