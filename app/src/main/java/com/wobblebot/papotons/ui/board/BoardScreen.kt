@@ -668,7 +668,6 @@ private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, Board
             onClose()
             onCreate(name, size, withCoreVocabulary)
         },
-        onDelete = onClose,
         onClose = onClose,
     )
 }

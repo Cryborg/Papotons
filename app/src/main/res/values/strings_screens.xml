@@ -4,15 +4,16 @@
     <string name="settings_screens">Écrans</string>
     <!-- %1$s : le prénom de l'utilisateur ouvert. -->
     <string name="settings_screens_of">Écrans (%1$s)</string>
-    <string name="settings_screens_explanation">Chaque écran a ses propres cases. Dès qu\'il y a deux écrans, l\'enfant passe de l\'un à l\'autre par leurs noms, au centre de la barre du bas. Le premier s\'ouvre au lancement.</string>
+    <string name="settings_screens_explanation">Chaque écran a ses propres cases. Dès qu\'il y a deux écrans, l\'enfant passe de l\'un à l\'autre par leurs noms, au centre de la barre du bas. Le premier s\'ouvre au lancement. Pour changer l\'ordre, faites glisser un écran par sa poignée, à droite.</string>
     <!-- Sous le nom du premier écran de la liste. -->
     <string name="screen_first">S\'ouvre au lancement</string>
     <string name="screen_add">Ajouter un écran</string>
     <string name="screen_limit_reached">%1$d écrans au plus.</string>
-    <!-- Lus par TalkBack sur les boutons d'une ligne : %1$s est le nom de l'écran. -->
+    <!-- Lus par TalkBack sur une ligne (boutons et actions) : %1$s est le nom de l'écran. -->
     <string name="screen_move_up_description">Monter %1$s</string>
     <string name="screen_move_down_description">Descendre %1$s</string>
     <string name="screen_edit_description">Modifier %1$s</string>
+    <string name="screen_delete_description">Supprimer %1$s</string>
     <string name="screen_new_title">Nouvel écran</string>
     <string name="screen_new_explanation">Sans le vocabulaire de base, il est créé vide : en mode édition, ajoutez-y vos cases et vos dossiers.</string>
     <string name="screen_core_vocabulary">Partir du vocabulaire de base</string>

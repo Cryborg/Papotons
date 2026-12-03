@@ -43,7 +43,6 @@ class CellChangedException(cellId: Long) : SQLiteException("Cell $cellId changed
 const val FIRST_USER_BOARD_ID = 1000L
 
 /** Le rang que prend un écran le temps d'échanger le sien : l'index unique refuse deux écrans au même. */
-private const val SWAP_SCREEN_POSITION = -1
 
 /** La place, hors de toute grille, que prend une case le temps d'un échange. */
 private const val SWAP_CELL_ROW = -1
@@ -269,23 +268,24 @@ abstract class BoardDao {
     }
 
     /**
-     * Échange le rang de l'écran [boardId] de [profileId] avec celui de son voisin, d'un cran vers la
-     * fin ([offset] positif) ou vers le début : le voisin dans l'ordre, pas le rang ± 1 (une suppression
-     * laisse des trous). Sans voisin de ce côté, rien. Rang temporaire négatif : l'index unique. Vrai si
-     * l'ordre a changé.
+     * Met l'écran [boardId] de [profileId] au rang [targetIndex] de la liste (borné), les autres gardant
+     * leur ordre. Les rangs déjà pris sont redistribués dans le nouvel ordre : une suppression laisse des
+     * trous, ils restent. Vrai si l'ordre a changé.
      */
     @Transaction
-    open suspend fun moveScreen(profileId: Long, boardId: Long, offset: Int): Boolean {
+    open suspend fun moveScreen(profileId: Long, boardId: Long, targetIndex: Int): Boolean {
         val screens = screensOf(profileId)
         val index = screens.indexOfFirst { it.id == boardId }
         if (index < 0) throw ScreenNotFoundException(boardId)
-        if (offset == 0) return false
-        val neighbor = screens.getOrNull(index + offset.coerceIn(-1, 1)) ?: return false
-        val position = checkNotNull(screens[index].screenPosition)
-        val neighborPosition = checkNotNull(neighbor.screenPosition)
-        setScreenPosition(boardId, SWAP_SCREEN_POSITION)
-        setScreenPosition(neighbor.id, position)
-        setScreenPosition(boardId, neighborPosition)
+        val target = targetIndex.coerceIn(screens.indices)
+        if (target == index) return false
+        val positions = screens.map { checkNotNull(it.screenPosition) }
+        val reordered = screens.toMutableList().apply { add(target, removeAt(index)) }
+        val changed = reordered.indices.filter { reordered[it].id != screens[it].id }
+        // The unique index (profile_id, screen_position) refuses two screens on one rank, even for a moment:
+        // every moved screen first goes to its own negative rank.
+        changed.forEach { setScreenPosition(reordered[it].id, -1 - it) }
+        changed.forEach { setScreenPosition(reordered[it].id, positions[it]) }
         return true
     }
 

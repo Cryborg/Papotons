@@ -60,8 +60,8 @@ class ScreensViewModel @Inject constructor(
         repository.deleteScreen(screenId).forEach { photos.delete(it) }
     }
 
-    /** [offset] : 1 vers la fin des onglets, -1 vers le début. */
-    fun onMove(screenId: Long, offset: Int) = work.run(ScreenFailure.NotMoved, screenId) { repository.moveScreen(screenId, offset) }
+    /** [targetIndex] : le rang visé dans l'ordre des onglets. */
+    fun onMove(screenId: Long, targetIndex: Int) = work.run(ScreenFailure.NotMoved, screenId) { repository.moveScreen(screenId, targetIndex) }
 
     private fun creationFailure(exception: Exception) =
         if (exception is TooManyScreensException) ScreenFailure.TooMany else ScreenFailure.NotCreated

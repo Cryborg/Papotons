@@ -36,7 +36,8 @@ private const val HOUSE_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000c.jpg"
 private const val HOME_PHOTO = "0a1b2c3d-0000-4000-8000-00000000000d.jpg"
 
 /** Un échange de rangs : l'écran au rang temporaire, le voisin à sa place, l'écran à celle du voisin. */
-private const val SWAP_WRITES = 3
+/** Deux écrans qui échangent leur rang : chacun passe par un rang négatif, puis prend le sien. */
+private const val TWO_SCREENS_SWAP_WRITES = 4
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScreensViewModelTest {
@@ -153,21 +154,21 @@ class ScreensViewModelTest {
         assertEquals(MAX_SCREENS, screenIds().size)
     }
 
-    /** Liste affichée en retard sur la base : la page rend ses flèches sur un échec, pas sur un déplacement muet. */
+    /** Liste affichée en retard sur la base : la page rend ses poignées sur un échec, pas sur un déplacement muet. */
     @Test
-    fun `a move without a neighbor is said as not moved`() = runTest(dispatcher) {
+    fun `a move to the same rank is said as not moved`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
         val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val viewModel = viewModel()
 
-        viewModel.onMove(HOME_BOARD_ID, -1)
+        viewModel.onMove(HOME_BOARD_ID, 0)
 
         assertEquals(ScreenFailure.NotMoved, viewModel.uiState.value.failure)
         assertFalse(viewModel.uiState.value.isWorking)
         assertEquals(listOf(HOME_BOARD_ID, house), screenIds())
     }
 
-    /** Deux appuis sur « Monter » pendant une écriture lente : un seul échange, le second ne défait pas le premier. */
+    /** Deux « Monter » pendant une écriture lente : un seul déplacement, le second ne défait pas le premier. */
     @Test
     fun `a second move while the first is written is ignored`() = runTest(dispatcher) {
         repository.ensureHomeBoard()
@@ -176,14 +177,14 @@ class ScreensViewModelTest {
         val slowWrite = CompletableDeferred<Unit>()
         dao.screenPositionGate = slowWrite
 
-        viewModel.onMove(house, -1)
+        viewModel.onMove(house, 0)
         assertTrue(viewModel.uiState.value.isWorking)
-        // Sans la garde, il partirait de l'ordre pas encore écrit et referait un échange.
-        viewModel.onMove(house, -1)
+        // Sans la garde, il repartirait de l'ordre pas encore écrit.
+        viewModel.onMove(HOME_BOARD_ID, 0)
         slowWrite.complete(Unit)
 
         assertEquals(listOf(house, HOME_BOARD_ID), screenIds())
-        assertEquals(SWAP_WRITES, dao.screenPositionWrites)
+        assertEquals(TWO_SCREENS_SWAP_WRITES, dao.screenPositionWrites)
         assertFalse(viewModel.uiState.value.isWorking)
     }
 }

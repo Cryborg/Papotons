@@ -4,7 +4,10 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,24 +20,27 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.AppsSettingsActions
 import com.wobblebot.papotons.backup.BackupActions
 import com.wobblebot.papotons.backup.BackupUiState
 import com.wobblebot.papotons.caregiver.Caregiver
 import com.wobblebot.papotons.caregiver.CaregiverActions
 import com.wobblebot.papotons.caregiver.CaregiversUiState
-import com.wobblebot.papotons.R
-import com.wobblebot.papotons.ui.board.CaregiverSession
 import com.wobblebot.papotons.data.PreferencesReset
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Profile
@@ -43,11 +49,14 @@ import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.speech.VoiceGender
 import com.wobblebot.papotons.speech.VoiceOption
+import com.wobblebot.papotons.ui.board.CaregiverSession
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +64,8 @@ import org.junit.runner.RunWith
 import java.util.Locale
 
 /** La navigation des Réglages : une ligne ouvre sa page, le vrai retour système revient puis ferme. */
+private const val DRAG_STEPS = 10
+
 @RunWith(AndroidJUnit4::class)
 class SettingsDialogTest {
     @get:Rule
@@ -128,7 +139,7 @@ class SettingsDialogTest {
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, offset -> screenMoves += id to offset }),
+                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onRename = { _, _ -> }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex -> screenMoves += id to targetIndex }),
                     voiceActions = VoiceActions(
                         onChosen = { id, name -> chosenVoices += id to name },
                         onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
@@ -454,71 +465,110 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_add)).assertIsDisplayed()
     }
 
-    /** « Monter » du premier et « Descendre » du dernier restent, grisés : seuls les vrais voisins. */
+    private fun moveActions(screenName: String): List<CustomAccessibilityAction> =
+        composeRule.onNodeWithText(screenName).fetchSemanticsNode().config.getOrElse(SemanticsActions.CustomActions) { emptyList() }
+
+    private fun runMoveAction(screenName: String, label: String): Boolean {
+        val action = moveActions(screenName).single { it.label == label }
+        var isDone = false
+        composeRule.runOnUiThread { isDone = action.action() }
+        composeRule.waitForIdle()
+        return isDone
+    }
+
+    /** Monter et Descendre : des actions du nom pour TalkBack et le contacteur, seulement vers un vrai voisin. */
     @Test
-    fun theScreensPageMovesOnlyTowardARealNeighbor() {
+    fun theScreensPageOffersMoveActionsOnlyTowardARealNeighbor() {
         page = SettingsPage.Screens
         show()
+        val upHouse = string(R.string.screen_move_up_description, "Maison")
 
-        composeRule.onNodeWithContentDescription(string(R.string.screen_move_up_description, "Accueil")).assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(string(R.string.screen_move_down_description, "Maison")).assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(string(R.string.screen_move_up_description, "Maison")).performClick()
+        assertEquals(listOf(string(R.string.screen_move_down_description, "Accueil")), moveActions("Accueil").map { it.label })
+        assertEquals(listOf(upHouse), moveActions("Maison").map { it.label })
+        assertTrue(runMoveAction("Maison", upHouse))
 
-        assertEquals(listOf(1000L to -1), screenMoves)
+        assertEquals(listOf(1000L to 0), screenMoves)
         composeRule.onNodeWithText(string(R.string.screen_first)).assertIsDisplayed()
     }
 
-    /** Après « Monter », les flèches attendent le nouvel ordre : un double appui ne vise pas la ligne voisine. */
+    /** Après un déplacement, les actions attendent le nouvel ordre : la seconde ne part pas des rangs d'avant. */
     @Test
-    fun theArrowsWaitForTheNewOrderAfterAMove() {
+    fun theMovesWaitForTheNewOrderAfterAMove() {
         page = SettingsPage.Screens
         show()
         val upHouse = string(R.string.screen_move_up_description, "Maison")
 
-        composeRule.onNodeWithContentDescription(upHouse).performClick()
-        composeRule.onNodeWithContentDescription(upHouse).assertIsNotEnabled().performClick()
-        assertEquals(listOf(1000L to -1), screenMoves)
+        assertTrue(runMoveAction("Maison", upHouse))
+        assertFalse(runMoveAction("Maison", upHouse))
+        assertEquals(listOf(1000L to 0), screenMoves)
 
         shownScreens = persistentListOf(homeAndHouse[1], homeAndHouse[0])
-        val downHouse = string(R.string.screen_move_down_description, "Maison")
-        composeRule.onNodeWithContentDescription(downHouse).assertIsEnabled().performClick()
+        assertTrue(runMoveAction("Maison", string(R.string.screen_move_down_description, "Maison")))
 
-        assertEquals(listOf(1000L to -1, 1000L to 1), screenMoves)
+        assertEquals(listOf(1000L to 0, 1000L to 1), screenMoves)
     }
 
-    /** Un déplacement refusé ne change pas l'ordre : les flèches se rallument pour réessayer. */
+    /** Un déplacement refusé ne change pas l'ordre : les actions reviennent pour réessayer. */
     @Test
-    fun theArrowsComeBackAfterAFailedMove() {
+    fun theMovesComeBackAfterAFailedMove() {
         page = SettingsPage.Screens
         show()
         val upHouse = string(R.string.screen_move_up_description, "Maison")
-        composeRule.onNodeWithContentDescription(upHouse).performClick()
-        composeRule.onNodeWithContentDescription(upHouse).assertIsNotEnabled()
+        assertTrue(runMoveAction("Maison", upHouse))
 
         screensState = ScreensUiState(failure = ScreenFailure.NotMoved)
 
-        composeRule.onNodeWithContentDescription(upHouse).assertIsEnabled()
-        // Deuxième échec identique : l'état ne change pas d'une image à l'autre, les flèches restent là.
-        composeRule.onNodeWithContentDescription(upHouse).performClick()
-        composeRule.onNodeWithContentDescription(upHouse).assertIsEnabled()
+        assertTrue(runMoveAction("Maison", upHouse))
+        // Deuxième échec identique : l'état ne change pas d'une image à l'autre, les actions restent là.
+        assertTrue(runMoveAction("Maison", upHouse))
     }
 
-    /** Supprimer un écran passe par une confirmation : « Annuler » ne supprime rien. */
+    private fun dragFirstHandle(by: Dp) {
+        val distance = with(composeRule.density) { by.toPx() }
+        composeRule.onAllNodesWithTag(SCREEN_DRAG_HANDLE_TAG)[0].performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, distance / DRAG_STEPS)) }
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** La poignée prend le geste avant le défilement de la page : le premier écran, tiré sous le second, prend son rang. */
+    @Test
+    fun aScreenDraggedByItsHandleBelowTheNextTakesItsRank() {
+        page = SettingsPage.Screens
+        show()
+
+        dragFirstHandle(by = 200.dp)
+
+        assertEquals(listOf(1L to 1), screenMoves)
+    }
+
+    @Test
+    fun aShortDragMovesNothing() {
+        page = SettingsPage.Screens
+        show()
+
+        dragFirstHandle(by = 8.dp)
+
+        assertEquals(emptyList<Pair<Long, Int>>(), screenMoves)
+    }
+
+    /** Supprimer, sur la ligne, passe par une confirmation : « Annuler » ne supprime rien. */
     @Test
     fun theDeletionOfAScreenWaitsForConfirmation() {
         page = SettingsPage.Screens
         show()
         val confirmText = string(R.string.screen_delete_confirm_text)
+        val deleteHouse = string(R.string.screen_delete_description, "Maison")
 
-        composeRule.onNodeWithContentDescription(string(R.string.screen_edit_description, "Maison")).performClick()
-        composeRule.onNodeWithText(string(R.string.screen_delete)).performClick()
+        composeRule.onNodeWithContentDescription(deleteHouse).performClick()
         composeRule.onNodeWithText(confirmText).assertIsDisplayed()
         assertEquals(emptyList<Long>(), deletedScreens)
 
         composeRule.onNodeWithText(string(R.string.screen_cancel)).performClick()
         assertEquals(emptyList<Long>(), deletedScreens)
-        composeRule.onNodeWithText(string(R.string.screen_delete)).performClick()
-        composeRule.onNodeWithText(confirmText).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(deleteHouse).performClick()
         composeRule.onNodeWithText(string(R.string.screen_delete)).performClick()
 
         assertEquals(listOf(1000L), deletedScreens)
@@ -564,12 +614,13 @@ class SettingsDialogTest {
         assertEquals(listOf(Triple("Maison", BoardSize.STANDARD, true)), createdScreens)
     }
 
-    /** Il faut un écran pour parler : le dernier ne propose pas « Supprimer ». */
+    /** Il faut un écran pour parler : « Supprimer » du dernier reste, grisé, et la modale n'en a plus. */
     @Test
     fun theLastScreenCannotBeDeleted() {
         page = SettingsPage.Screens
         show(screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD)))
 
+        composeRule.onNodeWithContentDescription(string(R.string.screen_delete_description, "Accueil")).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(string(R.string.screen_edit_description, "Accueil")).performClick()
 
         composeRule.onNodeWithText(string(R.string.screen_edit_title)).assertIsDisplayed()

@@ -104,7 +104,7 @@ class BoardProfilesTest {
         repository.ensureHomeBoard()
 
         val annaHouse = repository.createScreen("Maison", BoardSize.MEDIUM, withCoreVocabulary = true)
-        repository.moveScreen(annaHouse, -1)
+        repository.moveScreen(annaHouse, 0)
 
         assertEquals(anna, dao.boards.value.single { it.id == annaHouse }.profileId)
         assertEquals(BoardSize.MEDIUM.homeBoardId, dao.boards.value.single { it.id == annaHouse }.coreBoardId)

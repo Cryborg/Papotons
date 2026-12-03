@@ -220,35 +220,65 @@ class BoardScreensTest {
         assertEquals("Chez papi", dao.boards.value.single { it.id == house }.name)
     }
 
-    /** Une suppression laisse un trou dans les rangs : monter échange avec le vrai voisin. */
+    private fun FakeBoardDao.screenPositions() = boards.value.mapNotNull { it.screenPosition }.sorted()
+
+    /** Pas un échange avec le voisin : A au rang 2 donne B, C, A (un échange donnerait B, A, C). */
     @Test
-    fun `moving a screen swaps it with its real neighbor, even across a gap`() = runTest {
+    fun `a screen moves to any rank, the others keeping their order`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+
+        repository.moveScreen(HOME_BOARD_ID, 2)
+        assertEquals(listOf(school, house, HOME_BOARD_ID), dao.screenIds())
+
+        repository.moveScreen(HOME_BOARD_ID, 0)
+        assertEquals(listOf(HOME_BOARD_ID, school, house), dao.screenIds())
+        assertEquals(HOME_BOARD_ID, repository.ensureHomeBoard())
+    }
+
+    /** Une suppression laisse un trou dans les rangs : les rangs restent ceux d'avant, redistribués. */
+    @Test
+    fun `a move keeps the ranks already taken, gaps included`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
         val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val park = repository.createScreen("Parc", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         repository.deleteScreen(park)
+        val positions = dao.screenPositions()
 
-        repository.moveScreen(house, -1)
-        assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
+        repository.moveScreen(house, 0)
 
-        repository.moveScreen(HOME_BOARD_ID, 1)
         assertEquals(listOf(house, HOME_BOARD_ID, school), dao.screenIds())
-        assertEquals(house, repository.ensureHomeBoard())
+        assertEquals(positions, dao.screenPositions())
     }
 
-    /** La page des écrans attend « déplacé ou échec » pour rendre ses flèches : un bord ne finit pas en silence. */
     @Test
-    fun `a move past either end, or by nothing, fails and changes nothing`() = runTest {
+    fun `a rank past the end is the last rank`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+
+        repository.moveScreen(school, 99)
+        assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
+
+        repository.moveScreen(school, -99)
+        assertEquals(listOf(school, HOME_BOARD_ID, house), dao.screenIds())
+    }
+
+    /** La page des écrans attend « déplacé ou échec » pour rendre ses poignées : un écran déjà à son rang ne finit pas en silence. */
+    @Test
+    fun `a move to the rank the screen already has fails and changes nothing`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
         val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
         val boards = dao.boards.value
 
-        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(HOME_BOARD_ID, -1) } }
-        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 1) } }
-        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 0) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(HOME_BOARD_ID, 0) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(house, 5) } }
 
         assertEquals(boards, dao.boards.value)
     }
@@ -316,9 +346,9 @@ class BoardScreensTest {
         // Anna n'a qu'un écran : le dernier de SON profil, même si Léo en a deux.
         assertThrows(LastScreenException::class.java) { runBlocking { repository.deleteScreen(annaHome) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.deleteScreen(leoHouse) } }
-        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.moveScreen(leoHouse, -1) } }
+        assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.moveScreen(leoHouse, 0) } }
         assertThrows(ScreenNotFoundException::class.java) { runBlocking { repository.renameScreen(leoHouse, "Volé") } }
-        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(annaHome, -1) } }
+        assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(annaHome, 0) } }
 
         assertEquals(boards, dao.boards.value)
     }

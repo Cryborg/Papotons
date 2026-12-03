@@ -344,33 +344,35 @@ class BoardDaoTest {
         assertEquals(anna, boardDao.smallestOtherProfileWithBoards(LEO.id))
     }
 
-    /** L'index unique réel : deux écrans au même rang refusés, l'échange passe par un rang temporaire. */
+    /** L'index unique réel : deux écrans au même rang refusés, un déplacement passe par des rangs temporaires. */
     @Test
-    fun screensSwapUnderTheUniqueIndexAndNeverShareAPlace() = runBlocking<Unit> {
+    fun screensMoveUnderTheUniqueIndexAndNeverShareAPlace() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
         val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
 
-        boardDao.moveScreen(LEO.id, house, -1)
+        val school = boardDao.insertScreen(LEO.id, "École", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
 
-        assertEquals(listOf(house, HOME_BOARD_ID), boardDao.screensOf(LEO.id).map { it.id })
+        boardDao.moveScreen(LEO.id, school, 0)
+
+        assertEquals(listOf(school to 0, HOME_BOARD_ID to 1, house to 2), boardDao.screensOf(LEO.id).map { it.id to it.screenPosition })
         assertThrows(SQLiteConstraintException::class.java) {
             runBlocking { boardDao.insertAll(listOf(BoardEntity(id = 3000, name = "doublon", rowCount = 1, columnCount = 1, profileId = LEO.id, screenPosition = 0)), emptyList()) }
         }
     }
 
-    /** Ensemble ou pas du tout : la dernière écriture de l'échange d'écrans échoue, aucun rang négatif ne reste (l'export le refuserait). */
+    /** Ensemble ou pas du tout : un déplacement échoue en reprenant les vrais rangs, aucun rang négatif ne reste (l'export le refuserait). */
     @Test
-    fun aScreenSwapThatFailsHalfwayKeepsTheOrder() = runBlocking<Unit> {
+    fun aScreenMoveThatFailsHalfwayKeepsTheOrder() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
         val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
         database.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_last_screen_write BEFORE UPDATE OF screen_position ON boards " +
-                "WHEN OLD.screen_position = -1 BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+                "WHEN OLD.screen_position < 0 BEGIN SELECT RAISE(ABORT, 'disk full'); END"
         )
 
-        assertThrows(SQLiteException::class.java) { runBlocking { boardDao.moveScreen(LEO.id, house, -1) } }
+        assertThrows(SQLiteException::class.java) { runBlocking { boardDao.moveScreen(LEO.id, house, 0) } }
 
         assertEquals(listOf(HOME_BOARD_ID to 0, house to 1), boardDao.screensOf(LEO.id).map { it.id to it.screenPosition })
     }

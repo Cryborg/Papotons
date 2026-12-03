@@ -24,8 +24,8 @@ const val FIRST_SCREEN_POSITION = 0
 /** La grille visée n'est pas (ou plus) un écran de cet utilisateur : un id périmé ne touche à rien. */
 class ScreenNotFoundException(boardId: Long) : SQLiteException("Board $boardId is not a screen of this profile")
 
-/** L'ordre n'a pas changé : pas de voisin de ce côté, ou décalage nul. */
-class ScreenNotMovedException(boardId: Long, offset: Int) : SQLiteException("Screen $boardId has no neighbor at offset $offset")
+/** L'ordre n'a pas changé : l'écran était déjà à ce rang. */
+class ScreenNotMovedException(boardId: Long, targetIndex: Int) : SQLiteException("Screen $boardId is already at index $targetIndex")
 
 /** Supprimer le dernier écran d'un utilisateur ne lui laisserait rien à ouvrir : refusé. */
 class LastScreenException(boardId: Long) : SQLiteException("Screen $boardId is the last one of its profile")

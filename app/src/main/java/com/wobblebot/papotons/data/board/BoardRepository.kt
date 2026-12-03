@@ -381,14 +381,14 @@ class BoardRepository @Inject constructor(
     }
 
     /**
-     * Un cran vers la fin des onglets ([offset] positif) ou vers le début. Sans voisin de ce côté, rien ne
-     * bouge et [ScreenNotMovedException] le dit : la page des écrans attend « déplacé ou échec » pour rendre ses flèches.
+     * Au rang [targetIndex] des onglets. Déjà à ce rang (liste affichée en retard sur la base), rien ne bouge
+     * et [ScreenNotMovedException] le dit : la page des écrans attend « déplacé ou échec » pour rendre ses poignées.
      */
-    suspend fun moveScreen(boardId: Long, offset: Int) {
+    suspend fun moveScreen(boardId: Long, targetIndex: Int) {
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
-        val isMoved = write { boardDao.moveScreen(profileId, boardId, offset) }
-        if (!isMoved) throw ScreenNotMovedException(boardId, offset)
-        Log.i(TAG, "Screen $boardId of profile $profileId moved by $offset")
+        val isMoved = write { boardDao.moveScreen(profileId, boardId, targetIndex) }
+        if (!isMoved) throw ScreenNotMovedException(boardId, targetIndex)
+        Log.i(TAG, "Screen $boardId of profile $profileId moved to index $targetIndex")
     }
 
     /** `null` pour une grille de l'adulte : c'est par lui que l'écran connaît la taille de ses cases. */

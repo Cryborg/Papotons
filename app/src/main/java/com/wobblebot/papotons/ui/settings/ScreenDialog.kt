@@ -41,13 +41,11 @@ sealed interface ScreenDialogTarget {
     /** Un nouvel écran, taille présélectionnée [initialSize]. */
     data class New(val initialSize: BoardSize) : ScreenDialogTarget
 
-    /** [canDelete] faux pour le dernier écran : il faut un écran pour parler. */
-    data class Existing(val name: String, val canDelete: Boolean) : ScreenDialogTarget
+    data class Existing(val name: String) : ScreenDialogTarget
 }
 
 /**
- * Créer un écran (nom, taille, vide ou avec le vocabulaire de base) ou en modifier un (nom,
- * suppression confirmée). Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
+ * Créer un écran (nom, taille, vide ou avec le vocabulaire de base) ou en renommer un. Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
  * rotation la ferme, et aucun brouillon ne revient après la mort du processus. Le corps défile : nom,
  * tailles, case à cocher et clavier ouvert sur un téléphone couché ne tiennent pas d'un coup.
  */
@@ -55,7 +53,6 @@ sealed interface ScreenDialogTarget {
 fun ScreenDialog(
     target: ScreenDialogTarget,
     onSave: (name: String, size: BoardSize, withCoreVocabulary: Boolean) -> Unit,
-    onDelete: () -> Unit,
     onClose: () -> Unit,
 ) {
     val existing = target as? ScreenDialogTarget.Existing
@@ -72,11 +69,6 @@ fun ScreenDialog(
     }
     var withCoreVocabulary by remember { mutableStateOf(false) }
     var isNameMissing by remember { mutableStateOf(false) }
-    var isConfirmingDelete by remember { mutableStateOf(false) }
-    if (isConfirmingDelete && existing?.canDelete == true) {
-        DeleteScreenDialog(name = existing.name, onConfirm = onDelete, onCancel = { isConfirmingDelete = false })
-        return
-    }
     val save = {
         val normalized = normalizedProfileName(name)
         isNameMissing = normalized.isEmpty()
@@ -106,12 +98,6 @@ fun ScreenDialog(
                     Text(stringResource(R.string.settings_board_size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                     BoardSizeChoice(selected = size, onChosen = { size = it })
                     CoreVocabularyChoice(isChecked = withCoreVocabulary, onCheckedChange = { withCoreVocabulary = it })
-                } else if (existing.canDelete) {
-                    // Dans le corps, pas à côté d'« Annuler » : un bouton par emplacement, que la police
-                    // agrandie replie sans les écraser.
-                    TextButton(onClick = { isConfirmingDelete = true }) {
-                        Text(stringResource(R.string.screen_delete), color = MaterialTheme.colorScheme.error)
-                    }
                 }
             }
         },
@@ -147,20 +133,8 @@ private fun CoreVocabularyChoice(isChecked: Boolean, onCheckedChange: (Boolean) 
     }
 }
 
-@Composable
-private fun DeleteScreenDialog(name: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    ConfirmDeleteDialog(
-        title = stringResource(R.string.screen_delete_confirm_title, name),
-        text = stringResource(R.string.screen_delete_confirm_text),
-        deleteLabel = stringResource(R.string.screen_delete),
-        cancelLabel = stringResource(R.string.screen_cancel),
-        onConfirm = onConfirm,
-        onCancel = onCancel,
-    )
-}
-
 @Preview
 @Composable
 private fun NewScreenDialogPreview() {
-    ScreenDialog(target = ScreenDialogTarget.New(BoardSize.STANDARD), onSave = { _, _, _ -> }, onDelete = {}, onClose = {})
+    ScreenDialog(target = ScreenDialogTarget.New(BoardSize.STANDARD), onSave = { _, _, _ -> }, onClose = {})
 }
