@@ -1,5 +1,7 @@
 package com.wobblebot.papotons.data
 
+import java.io.File
+
 /**
  * Plus que le plus grand écran (accueil 7 × 8 et la phrase) : les images d'un même écran ne se
  * chassent pas entre elles. Vaut pour les photos des cases, les pictos téléchargés et les icônes des applis.
@@ -15,4 +17,17 @@ internal fun <K, V> Map<K, V>.plusEvictingOldest(key: K, value: V, maxSize: Int 
     updated[key] = value
     while (updated.size > maxSize) updated.remove(updated.keys.first())
     return updated
+}
+
+/**
+ * Marks [key] as an image that failed to decode, unless [file] was replaced since [modifiedAt]: a write
+ * renames the good image over it, then clears the mark. Checked again once marked, so a write landing
+ * between the check and the mark still wins. True if the mark stays.
+ */
+internal fun <K> MutableSet<K>.markUnreadableUnlessReplaced(key: K, file: File, modifiedAt: Long): Boolean {
+    val isSameFile = { file.isFile && file.lastModified() == modifiedAt }
+    if (!isSameFile() || !add(key)) return false
+    if (isSameFile()) return true
+    remove(key)
+    return false
 }

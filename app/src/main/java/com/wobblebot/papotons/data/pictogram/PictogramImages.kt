@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.wobblebot.papotons.data.markUnreadableUnlessReplaced
 import com.wobblebot.papotons.data.plusEvictingOldest
 import com.wobblebot.papotons.data.syncDirectory
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -92,23 +93,30 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
      */
     private val awaitedIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
+    /** Downloaded and unreadable for good: not decoded again at each display, until a write replaces it. */
+    private val unreadableIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
     /** `null` tant que les pictos ne sont pas décodés, ou pour un picto absent ou illisible. */
     fun image(pictogramId: Long): ImageBitmap? = bundledImages[pictogramId] ?: downloadedImages[pictogramId]
 
     /** Décode un picto téléchargé s'il ne l'est pas encore. Rien tant que les embarqués ne sont pas listés. */
     suspend fun ensureLoaded(pictogramId: Long) {
-        if (pictogramId in bundledIds.await() || downloadedImages.containsKey(pictogramId)) return
+        if (pictogramId in bundledIds.await() || downloadedImages.containsKey(pictogramId) || pictogramId in unreadableIds) return
         awaitedIds.add(pictogramId)
         val image = withContext(Dispatchers.IO) {
             val file = downloadedFile(pictogramId)
             if (file.isFile) {
-                // Une image décorative ne doit jamais empêcher de parler : sans mémoire, la case reste sans picto.
-                try {
+                // A file replaced during the decode (a restore or a download renames the good one over it)
+                // is not unreadable. Without memory, the cell goes without its pictogram this time only.
+                val modifiedAt = file.lastModified()
+                val decoded = try {
                     decodeFile(file)
                 } catch (error: OutOfMemoryError) {
                     Log.w(TAG, "No memory to decode pictogram $pictogramId")
-                    null
+                    return@withContext null
                 }
+                if (decoded == null && unreadableIds.markUnreadableUnlessReplaced(pictogramId, file, modifiedAt)) Log.w(TAG, "Pictogram $pictogramId is unreadable")
+                decoded
             } else {
                 // Ni embarqué ni téléchargé : la case a perdu son image (restauration partielle, import).
                 Log.w(TAG, "Pictogram $pictogramId is neither bundled nor downloaded")
@@ -175,7 +183,12 @@ class PictogramImages @Inject constructor(@ApplicationContext private val contex
                     output.fd.sync()
                 }
                 pending.renameTo(downloadedFile(pictogramId)).also { isRenamed ->
-                    if (isRenamed) syncDirectory(downloadedDirectory, TAG) else Log.e(TAG, "Pictogram $pictogramId could not be renamed into place")
+                    if (isRenamed) {
+                        syncDirectory(downloadedDirectory, TAG)
+                        unreadableIds.remove(pictogramId)
+                    } else {
+                        Log.e(TAG, "Pictogram $pictogramId could not be renamed into place")
+                    }
                 }
             } catch (exception: IOException) {
                 Log.e(TAG, "Pictogram $pictogramId could not be written", exception)

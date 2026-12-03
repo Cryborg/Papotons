@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
+import com.wobblebot.papotons.data.markUnreadableUnlessReplaced
 import com.wobblebot.papotons.data.plusEvictingOldest
 import com.wobblebot.papotons.data.syncDirectory
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -128,8 +129,8 @@ class CellPhotos @Inject constructor(@ApplicationContext private val context: Co
                     Log.w(TAG, "No memory to decode a cell photo")
                     return@withContext null
                 }
-                val isSameFile = file.isFile && file.lastModified() == modifiedAt
-                decoded.also { if (it == null && isSameFile && unreadable.add(name)) Log.w(TAG, "A cell photo is unreadable") }
+                if (decoded == null && unreadable.markUnreadableUnlessReplaced(name, file, modifiedAt)) Log.w(TAG, "A cell photo is unreadable")
+                decoded
             }
         } ?: return
         // Environ 115 Ko par photo décodée : le cache est borné.

@@ -2,6 +2,7 @@ package com.wobblebot.papotons.data.pictogram
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.wobblebot.papotons.data.MAX_DECODED_IMAGES
 import com.wobblebot.papotons.data.board.CoreVocabulary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -26,10 +27,13 @@ class PictogramImagesTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val testId = 987_654_321L
     private val stored = File(context.filesDir, "pictograms/$testId.png")
+    /** Enough other pictograms to push [testId] out of the decoded cache. */
+    private val evictingIds = (1..MAX_DECODED_IMAGES).map { testId + it }
 
     @After
     fun cleanUp() {
         stored.delete()
+        evictingIds.forEach { File(context.filesDir, "pictograms/$it.png").delete() }
     }
 
     private fun pngBytes() = context.assets.open("pictograms/6632.png").use { it.readBytes() }
@@ -112,6 +116,26 @@ class PictogramImagesTest {
         assertNull(images.image(testId))
 
         assertTrue(images.restore(testId, pngBytes()))
+
+        assertNotNull(images.image(testId))
+    }
+
+    @Test
+    fun anUnreadablePictogramIsNotDecodedAgainUntilTheAppWritesIt() = runBlocking {
+        stored.parentFile?.mkdirs()
+        stored.writeText("<html>Erreur</html>")
+        val images = PictogramImages(context)
+        images.loadBundled()
+        images.ensureLoaded(testId)
+        // Repaired behind the app's back: only one of its own writes says the file changed.
+        stored.writeBytes(pngBytes())
+        images.ensureLoaded(testId)
+        assertNull(images.image(testId))
+
+        assertTrue(images.restore(testId, pngBytes()))
+        for (id in evictingIds) assertTrue(images.store(id, pngBytes()))
+        assertNull(images.image(testId))
+        images.ensureLoaded(testId)
 
         assertNotNull(images.image(testId))
     }
