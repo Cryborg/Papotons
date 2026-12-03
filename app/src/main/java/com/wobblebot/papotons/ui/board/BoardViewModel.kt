@@ -18,6 +18,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.FolderChoice
+import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.WordCategory
@@ -30,7 +31,8 @@ import com.wobblebot.papotons.grammar.SentenceWord
 import com.wobblebot.papotons.grammar.VerbFormsPage
 import com.wobblebot.papotons.grammar.endsWithQuestion
 import com.wobblebot.papotons.grammar.sentenceText
-import com.wobblebot.papotons.grammar.sentenceTokens
+import com.wobblebot.papotons.grammar.agreeWithSubjects
+import com.wobblebot.papotons.grammar.shownSentence
 import com.wobblebot.papotons.keyboard.KeyboardInput
 import com.wobblebot.papotons.speech.MediaVolume
 import com.wobblebot.papotons.speech.OnlineQuestionsStore
@@ -174,8 +176,18 @@ class BoardViewModel @Inject constructor(
      */
     private var sentenceEdits = 0L
 
-    /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
-    private var conjugationTable = ConjugationTable.EMPTY
+    /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple, et l'accord attend. */
+    private val conjugationTable = MutableStateFlow(ConjugationTable.EMPTY)
+
+    /** The open user, once read: a user not read yet (or just deleted) does not bring back the defaults. */
+    private val openProfile: Flow<Profile> = combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
+        profiles.firstOrNull { it.id == openProfileId }
+    }.filterNotNull()
+
+    /** The table the sentence agrees with, `null` while the option is off or the open user is not read yet. Eager: [say] reads it at once. */
+    private val agreementTable: StateFlow<ConjugationTable?> =
+        combine(conjugationTable, openProfile.map { it.agreesVerbsWithSubject }) { table, isOn -> table.takeIf { isOn } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** L'horloge du délai de prise de vue ; remplaçable en test. */
     internal var elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime
@@ -296,7 +308,7 @@ class BoardViewModel @Inject constructor(
     val uiState: StateFlow<BoardUiState> =
         combine(
             displayedBoard,
-            message,
+            combine(message, agreementTable, ::shownSentence),
             speaker.status,
             // Faux d'ici la première lecture : l'écran n'attend pas l'alerte pour s'afficher.
             repository.observeLostBoards().onStart { emit(false) },
@@ -318,10 +330,10 @@ class BoardViewModel @Inject constructor(
                     pictogramSearch = search,
                 )
             },
-        ) { board, words, speechStatus, hasLostBoards, secondary ->
+        ) { board, sentence, speechStatus, hasLostBoards, secondary ->
             BoardUiState(
                 board = board,
-                message = sentenceTokens(words).toImmutableList(),
+                message = sentence.toImmutableList(),
                 speechStatus = speechStatus,
                 hasLostBoards = hasLostBoards,
                 isMuted = secondary.isMuted,
@@ -390,12 +402,8 @@ class BoardViewModel @Inject constructor(
         viewModelScope.launch {
             repository.profileSwitches.drop(1).collect { onProfileSwitched() }
         }
-        // La voix et la vitesse suivent l'utilisateur ouvert, et le choix fait dans les Réglages. Un
-        // utilisateur pas encore lu (ou tout juste supprimé) ne remet pas les réglages par défaut. Deux
+        // La voix et la vitesse suivent l'utilisateur ouvert, et le choix fait dans les Réglages. Deux
         // collecteurs : changer l'une ne repose pas l'autre.
-        val openProfile = combine(repository.observeProfiles(), repository.openProfileId) { profiles, openProfileId ->
-            profiles.firstOrNull { it.id == openProfileId }
-        }.filterNotNull()
         viewModelScope.launch { openProfile.map { it.voiceName }.distinctUntilChanged().collect(speaker::useVoice) }
         viewModelScope.launch { openProfile.map { it.speechRate }.distinctUntilChanged().collect(speaker::useSpeechRate) }
         viewModelScope.launch {
@@ -405,7 +413,7 @@ class BoardViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { isOnlineQuestionsEnabled.collect(speaker::useOnlineQuestions) }
-        viewModelScope.launch { conjugationTable = conjugations.table() }
+        viewModelScope.launch { conjugationTable.value = conjugations.table() }
         viewModelScope.launch {
             // La page vaut pour la grille d'où elle a été ouverte : toute pile changée la referme
             // (grille affichée disparue, grilles remplacées).
@@ -445,10 +453,11 @@ class BoardViewModel @Inject constructor(
     fun onCellLongClick(cell: Cell) {
         // Comme un dossier : un appui parti pendant qu'une autre grille se charge ne vise plus rien.
         if (isEditing.value || keyboard.value != null || cell.linkedBoardId != null || !isShowingTopOf(navigation.value)) return
-        val forms = if (cell.category == WordCategory.VERB) conjugationTable.formsOf(cell.spoken) else null
+        val table = conjugationTable.value
+        val forms = if (cell.category == WordCategory.VERB) table.formsOf(cell.spoken) else null
         if (forms == null) {
             // Ni libellé ni contenu dans le journal : ce sont les mots de l'utilisateur.
-            Log.i(TAG, "No forms for cell ${cell.id} (${conjugationTable.verbCount} verbs loaded)")
+            Log.i(TAG, "No forms for cell ${cell.id} (${table.verbCount} verbs loaded)")
             onCellClick(cell)
         } else {
             verbForms.value = VerbFormsPage(cell, forms)
@@ -461,7 +470,7 @@ class BoardViewModel @Inject constructor(
         verbForms.value = null
         // L'infinitif du coin n'est pas une forme conjuguée : « je » ne s'élide pas devant lui.
         val isConjugated = form != page.forms.infinitive
-        sayFromBoard(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated))
+        sayFromBoard(SentenceWord(form, page.cell.category, page.cell.picture, isConjugated = isConjugated, isFromFormsPage = true))
     }
 
     /**
@@ -502,8 +511,10 @@ class BoardViewModel @Inject constructor(
         say(SentenceWord(word, category = null, picture = null))
     }
 
+    /** The word touched joins the sentence as touched; the voice says its agreed label, not elided (« ai », not « j'ai »). */
     private fun say(word: SentenceWord) {
-        speaker.speak(word.label, interrupt = false)
+        val shown = agreementTable.value?.let { table -> agreeWithSubjects(message.value + word, table).last() } ?: word
+        speaker.speak(shown.label, interrupt = false)
         // Au moment de parler : certaines coupures (« Ne pas déranger ») ne se signalent pas.
         mediaVolume.refresh()
         message.update { it.adding(word) }
@@ -532,7 +543,7 @@ class BoardViewModel @Inject constructor(
     fun onSpeakMessage() {
         val words = message.value
         if (words.isEmpty()) return
-        val text = sentenceText(sentenceTokens(words))
+        val text = sentenceText(shownSentence(words, agreementTable.value))
         val onSpoken = if (clearsSentenceAfterSpeaking) clearingWordsSaid(words.size) else null
         if (endsWithQuestion(words)) speaker.ask(text, onSpoken) else speaker.speak(text, interrupt = true, onSpoken)
         mediaVolume.refresh()
@@ -542,7 +553,9 @@ class BoardViewModel @Inject constructor(
 
     /** Shaped for the screen once per change of the history, not at each word touched. */
     private fun saidSentences(): Flow<ImmutableList<SaidSentence>> =
-        sentenceHistory.map { history -> history.map { SaidSentence(it.id, sentenceTokens(it.words).toImmutableList()) }.toImmutableList() }
+        combine(sentenceHistory, agreementTable) { history, table ->
+            history.map { SaidSentence(it.id, shownSentence(it.words, table).toImmutableList()) }.toImmutableList()
+        }
 
     /** The [count] words said leave the line at the end of their reading; words touched meanwhile stay. */
     private fun clearingWordsSaid(count: Int): () -> Unit {

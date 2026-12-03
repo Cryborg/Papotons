@@ -427,12 +427,12 @@ class CorruptedCopyRecoveryTest {
     /** Copy from before the options (missing column), scrambled value or id read twice: off, never on. */
     @Test
     fun `a sentence option turned on comes back, a missing, damaged or disputed one is off`() = runTest {
-        val options = listOf("clears_sentence_after_speaking", "returns_home_after_folder_word")
+        val options = listOf("clears_sentence_after_speaking", "returns_home_after_folder_word", "agrees_verbs_with_subject")
         val profiles = recover(
             tables(
                 profiles = listOf(
                     profile(1) + ("clears_sentence_after_speaking" to 1L),
-                    profile(2, "Marie"),
+                    profile(2, "Marie") + ("agrees_verbs_with_subject" to 1L),
                     profile(3, "Zoé") + options.map { it to 7L },
                     profile(4, "Paul") + options.map { it to "oui" },
                     profile(5, "Lou") + options.map { it to 1L },
@@ -445,6 +445,7 @@ class CorruptedCopyRecoveryTest {
 
         assertEquals(listOf(true, false, false, false, false, false), profiles.map { it.clearsSentenceAfterSpeaking })
         assertEquals(listOf(false, false, false, false, false, true), profiles.map { it.returnsHomeAfterFolderWord })
+        assertEquals(listOf(false, true, false, false, false, false), profiles.map { it.agreesVerbsWithSubject })
     }
 
     /** Copie d'avant les vitesses (colonne absente), vitesse brouillée ou id relu deux fois : la vitesse normale. */

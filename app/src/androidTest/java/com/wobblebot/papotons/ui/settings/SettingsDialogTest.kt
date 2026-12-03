@@ -57,6 +57,7 @@ import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import com.wobblebot.papotons.update.UpdateStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,10 +83,11 @@ class SettingsDialogTest {
     private val exitLockChanges = mutableListOf<Pair<Long, Boolean>>()
     private val sentenceClearingChanges = mutableListOf<Pair<Long, Boolean>>()
     private val homeReturnChanges = mutableListOf<Pair<Long, Boolean>>()
+    private val verbAgreementChanges = mutableListOf<Pair<Long, Boolean>>()
     private var shareCount = 0
     private var printCount = 0
     private var signOutCount = 0
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false))
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val notMovedCallbacks = mutableListOf<() -> Unit>()
     private val deletedScreens = mutableListOf<Long>()
@@ -146,6 +148,7 @@ class SettingsDialogTest {
                         onExitLockChanged = { id, isLocked -> exitLockChanges += id to isLocked },
                         onClearsSentenceChanged = { id, isOn -> sentenceClearingChanges += id to isOn },
                         onReturnsHomeChanged = { id, isOn -> homeReturnChanges += id to isOn },
+                        onVerbAgreementChanged = { id, isOn -> verbAgreementChanges += id to isOn },
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
@@ -354,6 +357,18 @@ class SettingsDialogTest {
         assertEquals(listOf(2L to true), homeReturnChanges)
     }
 
+    @Test
+    fun theVerbAgreementRowTogglesTheOpenProfile() {
+        // On for Léo only: a switch reading another user, or another option, would show on.
+        val leoAgrees = leoAndAnna.map { if (it.id == 1L) it.copy(agreesVerbsWithSubject = true) else it }.toPersistentList()
+        show(profiles = ProfilesUiState(leoAgrees, openProfileId = 2))
+
+        composeRule.onNodeWithText(string(R.string.settings_agrees_verbs)).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(2L to true), verbAgreementChanges)
+        assertEquals(emptyList<Pair<Long, Boolean>>(), homeReturnChanges)
+    }
+
     /** Coché ne veut pas dire épinglé : l'adulte le lit sous l'option. */
     @Test
     fun aLockedProfileWhoseAppIsNotPinnedSaysSo() {
@@ -407,7 +422,7 @@ class SettingsDialogTest {
     fun aRowOpensItsPageAndBackComesHomeThenCloses() {
         show()
 
-        composeRule.onNodeWithText(string(R.string.settings_profiles)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_profiles)).performScrollTo().performClick()
         assertEquals(SettingsPage.Profiles, page)
         composeRule.onNodeWithText(string(R.string.profile_add)).assertIsDisplayed()
 
@@ -439,14 +454,14 @@ class SettingsDialogTest {
     @Test
     fun theCaregiversSummarySaysNoneOnlyOnceTheListIsRead() {
         show(caregivers = null)
-        composeRule.onNodeWithText(string(R.string.settings_caregivers)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_caregivers)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_caregivers_summary_none)).assertDoesNotExist()
     }
 
     @Test
     fun withoutCaregiverTheSummarySaysTheSettingsAreOnlyGuardedByASum() {
         show(caregivers = persistentListOf())
-        composeRule.onNodeWithText(string(R.string.settings_caregivers_summary_none)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_caregivers_summary_none)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

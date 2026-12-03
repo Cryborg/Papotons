@@ -34,8 +34,10 @@ data class SentenceHistoryWordEntity(
     @ColumnInfo(name = "pictogram_id") val pictogramId: Long?,
     @ColumnInfo(name = "photo_file") val photoFile: String?,
     @ColumnInfo(name = "is_conjugated") val isConjugated: Boolean,
+    @ColumnInfo(name = "is_from_forms_page", defaultValue = "0") val isFromFormsPage: Boolean,
 ) {
-    fun toSentenceWord() = SentenceWord(label, WordCategory.fromStoredName(category), storedPicture(photoFile, pictogramId), isConjugated)
+    fun toSentenceWord() =
+        SentenceWord(label, WordCategory.fromStoredName(category), storedPicture(photoFile, pictogramId), isConjugated, isFromFormsPage)
 
     companion object {
         fun of(sentenceId: Long, position: Int, word: SentenceWord) = SentenceHistoryWordEntity(
@@ -46,6 +48,7 @@ data class SentenceHistoryWordEntity(
             pictogramId = word.picture.storedPictogramId,
             photoFile = word.picture.storedPhotoFile,
             isConjugated = word.isConjugated,
+            isFromFormsPage = word.isFromFormsPage,
         )
     }
 }

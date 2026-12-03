@@ -38,7 +38,7 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * [speechRatePercent] : sa vitesse de parole, en pourcentage du débit de la tablette (relue par
  * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale). [theme] : son thème, en
  * valeur stockée de `ThemeChoice` (relue par `ThemeChoice.fromStored` : inconnue, claire).
- * [clearsSentenceAfterSpeaking] and [returnsHomeAfterFolderWord]: the options of `Profile`, off by default.
+ * [clearsSentenceAfterSpeaking], [returnsHomeAfterFolderWord] and [agreesVerbsWithSubject]: the options of `Profile`, off by default.
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -51,4 +51,5 @@ data class ProfileEntity(
     @ColumnInfo(name = "theme", defaultValue = LIGHT_THEME_STORED_VALUE) val theme: String = LIGHT_THEME_STORED_VALUE,
     @ColumnInfo(name = "clears_sentence_after_speaking", defaultValue = "0") val clearsSentenceAfterSpeaking: Boolean = false,
     @ColumnInfo(name = "returns_home_after_folder_word", defaultValue = "0") val returnsHomeAfterFolderWord: Boolean = false,
+    @ColumnInfo(name = "agrees_verbs_with_subject", defaultValue = "0") val agreesVerbsWithSubject: Boolean = false,
 )

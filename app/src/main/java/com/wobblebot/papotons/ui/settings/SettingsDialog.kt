@@ -187,9 +187,7 @@ fun SettingsDialog(
                                 onShare = onShare,
                                 onPrint = onPrint,
                                 onSignOut = onSignOut,
-                                onExitLockChanged = profileActions.onExitLockChanged,
-                                onClearsSentenceChanged = profileActions.onClearsSentenceChanged,
-                                onReturnsHomeChanged = profileActions.onReturnsHomeChanged,
+                                profileActions = profileActions,
                                 backupActions = backupActions,
                                 onStartUpdate = onStartUpdate,
                                 onInstallUpdate = { isUpdateConfirmOpen = true },
@@ -276,9 +274,7 @@ private fun ColumnScope.SettingsHome(
     onShare: () -> Unit,
     onPrint: () -> Unit,
     onSignOut: () -> Unit,
-    onExitLockChanged: (profileId: Long, isLocked: Boolean) -> Unit,
-    onClearsSentenceChanged: (profileId: Long, isOn: Boolean) -> Unit,
-    onReturnsHomeChanged: (profileId: Long, isOn: Boolean) -> Unit,
+    profileActions: ProfileActions,
     backupActions: BackupActions,
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -346,7 +342,7 @@ private fun ColumnScope.SettingsHome(
                 summary = stringResource(R.string.settings_exit_lock_description),
                 isChecked = openProfile.isExitLocked,
                 enabled = !content.profiles.isWorking,
-                onCheckedChange = { onExitLockChanged(openProfile.id, it) },
+                onCheckedChange = { profileActions.onExitLockChanged(openProfile.id, it) },
             )
             // Coché ne veut pas dire épinglé : la confirmation d'Android a pu être refusée, souvent par l'enfant.
             if (openProfile.isExitLocked && !content.isAppPinned) {
@@ -362,7 +358,7 @@ private fun ColumnScope.SettingsHome(
                 summary = stringResource(R.string.settings_clears_sentence_description),
                 isChecked = openProfile.clearsSentenceAfterSpeaking,
                 enabled = !content.profiles.isWorking,
-                onCheckedChange = { onClearsSentenceChanged(openProfile.id, it) },
+                onCheckedChange = { profileActions.onClearsSentenceChanged(openProfile.id, it) },
             )
             OptionFailure(content.profiles.failure, ProfileFailure.SentenceClearingNotSaved)
             SettingsDivider()
@@ -373,9 +369,20 @@ private fun ColumnScope.SettingsHome(
                 summary = stringResource(R.string.settings_returns_home_description),
                 isChecked = openProfile.returnsHomeAfterFolderWord,
                 enabled = !content.profiles.isWorking,
-                onCheckedChange = { onReturnsHomeChanged(openProfile.id, it) },
+                onCheckedChange = { profileActions.onReturnsHomeChanged(openProfile.id, it) },
             )
             OptionFailure(content.profiles.failure, ProfileFailure.HomeReturnNotSaved)
+            SettingsDivider()
+            SettingsSwitchRow(
+                icon = R.drawable.ic_spellcheck,
+                badgeColors = gridBadgeColors(),
+                title = stringResource(R.string.settings_agrees_verbs),
+                summary = stringResource(R.string.settings_agrees_verbs_description),
+                isChecked = openProfile.agreesVerbsWithSubject,
+                enabled = !content.profiles.isWorking,
+                onCheckedChange = { profileActions.onVerbAgreementChanged(openProfile.id, it) },
+            )
+            OptionFailure(content.profiles.failure, ProfileFailure.VerbAgreementNotSaved)
         }
     }
     SettingsSection(stringResource(R.string.settings_section_people)) {
@@ -554,7 +561,7 @@ private fun SettingsDialogPreview() {
             screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS)),
             screensState = ScreensUiState(),
             newScreenSize = BoardSize.STANDARD,
-            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false)), openProfileId = 1),
+            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false)), openProfileId = 1),
             voices = persistentListOf(),
             onlineQuestions = OnlineQuestionsSetting(isEnabled = false),
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),
@@ -571,6 +578,7 @@ private fun SettingsDialogPreview() {
             onExitLockChanged = { _, _ -> },
             onClearsSentenceChanged = { _, _ -> },
             onReturnsHomeChanged = { _, _ -> },
+            onVerbAgreementChanged = { _, _ -> },
             onThemeChosen = { _, _ -> },
         ),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),

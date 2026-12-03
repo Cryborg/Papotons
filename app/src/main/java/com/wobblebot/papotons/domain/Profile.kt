@@ -17,6 +17,8 @@ data class Profile(
     val clearsSentenceAfterSpeaking: Boolean,
     /** A word touched in a folder brings the screen back to its root, as the Home button does. */
     val returnsHomeAfterFolderWord: Boolean,
+    /** The first verb of a clause takes the person of its subject (« il » « veux » → « il veut »). */
+    val agreesVerbsWithSubject: Boolean,
 )
 
 /**

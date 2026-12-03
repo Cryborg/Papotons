@@ -31,7 +31,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
         SentenceHistoryEntity::class,
         SentenceHistoryWordEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -42,6 +42,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10, spec = Migration9To10::class),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class PapotonsDatabase : RoomDatabase() {

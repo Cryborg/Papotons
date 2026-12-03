@@ -165,4 +165,35 @@ class ConjugationTableTest {
             }
         }
     }
+
+    @Test
+    fun `a form at another person keeps the tense touched`() {
+        assertEquals("veut", table.formAt("veux", THIRD_SINGULAR))
+        assertEquals("voulait", table.formAt("voulais", THIRD_SINGULAR))
+        assertEquals("voudrons", table.formAt("voudra", FIRST_PLURAL))
+    }
+
+    @Test
+    fun `an infinitive goes to the present`() {
+        assertEquals("mange", table.formAt("manger", FIRST_SINGULAR))
+        assertEquals("prenez", table.formAt("prendre", SECOND_PLURAL))
+    }
+
+    @Test
+    fun `only the head changes, capital, complement and punctuation kept`() {
+        assertEquals("a besoin", table.formAt("ai besoin", THIRD_SINGULAR))
+        assertEquals(" veut", table.formAt(" veux", THIRD_SINGULAR))
+        assertEquals("Veut\u00a0pas !", table.formAt("Veux\u00a0pas !", THIRD_SINGULAR))
+    }
+
+    @Test
+    fun `a form shared by two verbs agrees as the more frequent one`() {
+        assertEquals("est", table.formAt("suis", THIRD_SINGULAR))
+    }
+
+    @Test
+    fun `a label outside the table has no form at another person`() {
+        assertNull(table.formAt("pomme", THIRD_SINGULAR))
+        assertNull(table.formAt("", THIRD_SINGULAR))
+    }
 }

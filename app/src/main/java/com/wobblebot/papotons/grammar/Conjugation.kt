@@ -24,6 +24,12 @@ private const val COLUMN_SEPARATOR = '\t'
 /** Temps à un seul mot : un libellé conjugué (« veux ») se reconnaît parmi eux. */
 private val SIMPLE_TENSES = listOf(Tense.PRESENT, Tense.IMPERFECT, Tense.FUTURE)
 
+/** A simple form of the table: its verb and its tense. */
+private data class SimpleForm(val infinitive: String, val tense: Tense)
+
+/** The words of a cell, its end punctuation aside (« veux ! »). */
+private fun spokenWords(spoken: String): List<String> = splitWords(spoken.trim().trimEnd { !it.isLetterOrDigit() }).filter { it.isNotEmpty() }
+
 /** Place d'une forme dans une ligne de la table, infinitif exclu. */
 private fun formIndex(tense: Tense, person: GrammaticalPerson): Int = tense.ordinal * PERSON_COUNT + person.ordinal
 
@@ -47,12 +53,12 @@ class ConjugationTable private constructor(
     private val formsByInfinitive: Map<String, List<String>>,
     val malformedLines: List<Int>,
 ) {
-    /** Forme simple → premier infinitif de la table qui la porte (la table est rangée par fréquence : « suis » est être). */
-    private val infinitiveBySimpleForm: Map<String, String> = buildMap {
+    /** Simple form → the first verb of the table that has it, and its tense (the table goes by frequency: « suis » is être). */
+    private val simpleForms: Map<String, SimpleForm> = buildMap {
         for ((infinitive, forms) in formsByInfinitive) {
             for (tense in SIMPLE_TENSES) {
                 for (person in GrammaticalPerson.entries) {
-                    putIfAbsent(forms[formIndex(tense, person)], infinitive)
+                    putIfAbsent(forms[formIndex(tense, person)], SimpleForm(infinitive, tense))
                 }
             }
         }
@@ -65,9 +71,9 @@ class ConjugationTable private constructor(
      * simple (« veux ») de la table, et le reste (« besoin ») suit chaque forme. `null` hors table.
      */
     fun formsOf(spoken: String): VerbForms? {
-        val words = splitWords(spoken.trim().trimEnd { !it.isLetterOrDigit() }).filter { it.isNotEmpty() }
+        val words = spokenWords(spoken)
         val head = words.firstOrNull()?.lowercase(Locale.FRENCH) ?: return null
-        val infinitive = if (head in formsByInfinitive) head else infinitiveBySimpleForm[head] ?: return null
+        val infinitive = simpleFormOf(head)?.infinitive ?: return null
         val complement = words.drop(1).joinToString(" ")
         fun withComplement(form: String) = if (complement.isEmpty()) form else "$form $complement"
         return VerbForms(
@@ -75,6 +81,24 @@ class ConjugationTable private constructor(
             forms = formsByInfinitive.getValue(infinitive).map(::withComplement).toImmutableList(),
         )
     }
+
+    /**
+     * [spoken] with its verb at [person], in the tense it says (an infinitive says the present): « voulais »
+     * at il → « voulait », « ai besoin » → « a besoin ». Only the head changes, its capital kept; the rest
+     * stays as written. `null` outside the table.
+     */
+    fun formAt(spoken: String, person: GrammaticalPerson): String? {
+        val headText = spokenWords(spoken).firstOrNull() ?: return null
+        val head = headText.lowercase(Locale.FRENCH)
+        val simpleForm = simpleFormOf(head) ?: return null
+        val form = formsByInfinitive.getValue(simpleForm.infinitive)[formIndex(simpleForm.tense, person)]
+        val shown = if (headText.first().isUpperCase()) form.replaceFirstChar { it.titlecase(Locale.FRENCH) } else form
+        val headStart = spoken.length - spoken.trimStart().length
+        return spoken.substring(0, headStart) + shown + spoken.substring(headStart + headText.length)
+    }
+
+    /** An infinitive says the present. */
+    private fun simpleFormOf(head: String): SimpleForm? = if (head in formsByInfinitive) SimpleForm(head, Tense.PRESENT) else simpleForms[head]
 
     companion object {
         val EMPTY = ConjugationTable(emptyMap(), emptyList())

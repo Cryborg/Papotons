@@ -31,7 +31,7 @@ private const val FIRST_SCHEMA_WITH_SCREENS = 5
 internal const val FIRST_SCHEMA_WITH_PROFILE_APPS = 10
 
 /** Le schéma de la version actuelle de la base (`InvariantsTest` tient l'égalité). */
-private const val LATEST_SCHEMA = 11
+private const val LATEST_SCHEMA = 12
 
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2
@@ -142,6 +142,7 @@ private fun recoverProfiles(
                 theme = ThemeChoice.LIGHT.storedValue,
                 clearsSentenceAfterSpeaking = false,
                 returnsHomeAfterFolderWord = false,
+                agreesVerbsWithSubject = false,
             )
             degrade("profile id repeated")
             continue
@@ -161,6 +162,7 @@ private fun recoverProfiles(
         // which a missing column turns on.
         val clearsSentenceAfterSpeaking = row.long("clears_sentence_after_speaking") == 1L
         val returnsHomeAfterFolderWord = row.long("returns_home_after_folder_word") == 1L
+        val agreesVerbsWithSubject = row.long("agrees_verbs_with_subject") == 1L
         profiles[id] = ProfileEntity(
             id = id,
             name = name,
@@ -171,6 +173,7 @@ private fun recoverProfiles(
             theme = theme.storedValue,
             clearsSentenceAfterSpeaking = clearsSentenceAfterSpeaking,
             returnsHomeAfterFolderWord = returnsHomeAfterFolderWord,
+            agreesVerbsWithSubject = agreesVerbsWithSubject,
         )
     }
     return profiles

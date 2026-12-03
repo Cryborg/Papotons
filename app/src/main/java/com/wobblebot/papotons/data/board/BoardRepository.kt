@@ -253,6 +253,7 @@ class BoardRepository @Inject constructor(
                 theme = ThemeChoice.fromStored(it.theme),
                 clearsSentenceAfterSpeaking = it.clearsSentenceAfterSpeaking,
                 returnsHomeAfterFolderWord = it.returnsHomeAfterFolderWord,
+                agreesVerbsWithSubject = it.agreesVerbsWithSubject,
             )
         }
     }
@@ -266,7 +267,7 @@ class BoardRepository @Inject constructor(
         return profileId
     }
 
-    /** Une écriture de grilles : l'option part dans la sauvegarde. */
+    /** A board write: the option goes into the backup. */
     suspend fun setExitLocked(profileId: Long, isLocked: Boolean) {
         val count = write { boardDao.setExitLocked(profileId, isLocked) }
         if (count == 0) throw ProfileNotFoundException(profileId)
@@ -311,6 +312,12 @@ class BoardRepository @Inject constructor(
     /** A board write: the option goes into the backup. */
     suspend fun setReturnsHomeAfterFolderWord(profileId: Long, isOn: Boolean) {
         val count = write { boardDao.setReturnsHomeAfterFolderWord(profileId, isOn) }
+        if (count == 0) throw ProfileNotFoundException(profileId)
+    }
+
+    /** A board write: the option goes into the backup. */
+    suspend fun setAgreesVerbsWithSubject(profileId: Long, isOn: Boolean) {
+        val count = write { boardDao.setAgreesVerbsWithSubject(profileId, isOn) }
         if (count == 0) throw ProfileNotFoundException(profileId)
     }
 

@@ -66,10 +66,17 @@ private val CONTRACTIONS = mapOf(
 )
 
 /**
- * Un mot de la phrase en cours, tel qu'il a été touché. [isConjugated] : une forme prise dans la
- * page des formes d'un verbe, conjuguée à coup sûr (la table le dit, pas sa terminaison).
+ * A word of the current sentence, as touched. [isConjugated]: surely a conjugated form (the table says so,
+ * not its ending), taken in the forms page or agreed with its subject. [isFromFormsPage]: taken in the forms
+ * page, its infinitive included; agreement never touches it.
  */
-data class SentenceWord(val label: String, val category: WordCategory?, val picture: Picture?, val isConjugated: Boolean = false)
+data class SentenceWord(
+    val label: String,
+    val category: WordCategory?,
+    val picture: Picture?,
+    val isConjugated: Boolean = false,
+    val isFromFormsPage: Boolean = false,
+)
 
 /**
  * Un mot de la phrase tel qu'il s'affiche et se dit, avec l'image de chaque case touchée qui en a
@@ -147,7 +154,7 @@ private val SentenceWord.tail: String
 
 private val SentenceWord.lowercaseTail: String get() = tail.lowercase(Locale.FRENCH)
 
-private val SentenceWord.wholeLowercase: String get() = label.trim().lowercase(Locale.FRENCH)
+internal val SentenceWord.wholeLowercase: String get() = label.trim().lowercase(Locale.FRENCH)
 
 private val SentenceWord.isGrammatical: Boolean get() = category in GRAMMATICAL_CATEGORIES
 

@@ -92,6 +92,7 @@ private const val KEY_SPEECH_RATE = "ext_papotons_speech_rate"
 private const val KEY_THEME = "ext_papotons_theme"
 private const val KEY_CLEARS_SENTENCE = "ext_papotons_clears_sentence"
 private const val KEY_RETURNS_HOME = "ext_papotons_returns_home"
+private const val KEY_AGREES_VERBS = "ext_papotons_agrees_verbs"
 private const val KEY_PROFILE_ID = "ext_papotons_profile_id"
 private const val KEY_CORE_BOARD_ID = "ext_papotons_core_board_id"
 private const val KEY_SCREEN_POSITION = "ext_papotons_screen_position"
@@ -302,6 +303,7 @@ fun backupEntries(content: BackupContent, pictogramsInArchive: Set<Long>, photos
                 .apply { ThemeChoice.fromStored(profile.theme).takeIf { it != ThemeChoice.LIGHT }?.let { put(KEY_THEME, it.storedValue) } }
                 .apply { if (profile.clearsSentenceAfterSpeaking) put(KEY_CLEARS_SENTENCE, true) }
                 .apply { if (profile.returnsHomeAfterFolderWord) put(KEY_RETURNS_HOME, true) }
+                .apply { if (profile.agreesVerbsWithSubject) put(KEY_AGREES_VERBS, true) }
         }))
     val all = linkedMapOf(MANIFEST_PATH to manifest.toString()) + entries
     // Ce que la restauration refuserait ne s'écrit pas : une sauvegarde de Papotons se restaure toujours.
@@ -363,6 +365,7 @@ fun readManifest(text: String): BackupManifest = parse {
             // Absent (off, or a backup from before the option) or unreadable: off, never refused.
             clearsSentenceAfterSpeaking = profile.opt(KEY_CLEARS_SENTENCE) == true,
             returnsHomeAfterFolderWord = profile.opt(KEY_RETURNS_HOME) == true,
+            agreesVerbsWithSubject = profile.opt(KEY_AGREES_VERBS) == true,
         )
     }
     BackupManifest(version, boardPaths, profileEntities, apps)
