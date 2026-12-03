@@ -18,15 +18,17 @@ internal data class SavedWord(
     val pictogramId: Long?,
     // Ajouté après coup : un état sauvé sans ce champ se relit avec `null` (sérialisation Java).
     val photoFile: String? = null,
-    // Un état sauvé sans ce champ se relit avec `false` (sérialisation Java).
+    // A state saved without these fields reads them back as `false` (Java serialization).
     val isConjugated: Boolean = false,
+    val isFromFormsPage: Boolean = false,
 ) : Serializable {
-    fun toSentenceWord() = SentenceWord(label, WordCategory.fromStoredName(categoryName), storedPicture(photoFile, pictogramId), isConjugated)
+    fun toSentenceWord() =
+        SentenceWord(label, WordCategory.fromStoredName(categoryName), storedPicture(photoFile, pictogramId), isConjugated, isFromFormsPage)
 
     companion object {
         private const val serialVersionUID = 1L
 
         fun from(word: SentenceWord) =
-            SavedWord(word.label, word.category?.name, word.picture.storedPictogramId, word.picture.storedPhotoFile, word.isConjugated)
+            SavedWord(word.label, word.category?.name, word.picture.storedPictogramId, word.picture.storedPhotoFile, word.isConjugated, word.isFromFormsPage)
     }
 }

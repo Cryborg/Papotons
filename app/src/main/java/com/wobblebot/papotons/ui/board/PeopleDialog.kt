@@ -171,8 +171,8 @@ private fun PersonRow(name: String, badgeColors: BadgeColors, mark: String?, act
 private fun PeopleDialogPreview() {
     PeopleDialog(
         profiles = persistentListOf(
-            Profile(id = 1, name = "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false),
-            Profile(id = 2, name = "Emma", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false),
+            Profile(id = 1, name = "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false),
+            Profile(id = 2, name = "Emma", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false, agreesVerbsWithSubject = false),
         ),
         openProfileId = 1,
         caregivers = persistentListOf(Caregiver(id = 1, name = "Marie", codeResetAtMs = null)),

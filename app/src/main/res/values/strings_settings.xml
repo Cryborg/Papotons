@@ -36,6 +36,8 @@
     <string name="settings_clears_sentence_description">La phrase dite en touchant sa ligne s\'efface à la fin de sa lecture, et un appui long sur la ligne la retrouve</string>
     <string name="settings_returns_home">Revenir à l\'accueil après un mot d\'un dossier</string>
     <string name="settings_returns_home_description">Un mot touché dans un dossier se dit, puis l\'écran revient à son accueil, comme avec le bouton Accueil</string>
+    <string name="settings_agrees_verbs">Conjuguer le verbe selon le sujet</string>
+    <string name="settings_agrees_verbs_description">« il » puis « veux » s\'affiche et se dit « il veut », « je » puis « manger » devient « je mange ». Une forme prise par un appui long reste telle quelle</string>
     <!-- %1$s : le prénom de l'utilisateur ouvert. -->
     <string name="settings_section_grids_of">Pour %1$s</string>
     <string name="settings_section_grids">Grilles</string>

@@ -11,7 +11,9 @@ class SentenceWithWordsTest {
     fun `the words of a sentence come back in their place, whatever order the database gives`() {
         val words = listOf(
             SentenceWord("je", WordCategory.PEOPLE, Picture.Pictogram(6632)),
-            SentenceWord("ai", WordCategory.VERB, Picture.Photo("cell-9.jpg"), isConjugated = true),
+            SentenceWord("ai", WordCategory.VERB, Picture.Photo("cell-9.jpg"), isConjugated = true, isFromFormsPage = true),
+            // The infinitive of the forms page: taken there, not conjugated.
+            SentenceWord("manger", WordCategory.VERB, picture = null, isFromFormsPage = true),
             SentenceWord("faim", category = null, picture = null),
         )
         val rows = words.mapIndexed { position, word -> SentenceHistoryWordEntity.of(sentenceId = 1, position, word) }

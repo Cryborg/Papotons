@@ -466,14 +466,15 @@ class BackupArchiveTest {
     /** Two users with opposite options: an option read from the wrong key or the wrong user shows. */
     @Test
     fun `each profile's sentence options come back, and an option off is not written`() {
-        val zoe = ProfileEntity(id = 5, name = "Zoé", startBoardId = null, returnsHomeAfterFolderWord = true)
+        val zoe = ProfileEntity(id = 5, name = "Zoé", startBoardId = null, returnsHomeAfterFolderWord = true, agreesVerbsWithSubject = true)
         val boards = content.boards + BoardEntity(id = 5000, name = "Accueil", rowCount = 2, columnCount = 3, profileId = 5, coreBoardId = 1, screenPosition = 0)
-        val archive = entries(content.copy(profiles = listOf(leo.copy(clearsSentenceAfterSpeaking = true), zoe), boards = boards))
+        val archive = entries(content.copy(profiles = listOf(leo.copy(clearsSentenceAfterSpeaking = true, agreesVerbsWithSubject = true), zoe), boards = boards))
         val written = JSONObject(checkNotNull(archive[MANIFEST_PATH])).getJSONArray("ext_papotons_profiles")
 
         val restored = restore(archive).profiles
         assertEquals(listOf(true, false), restored.map { it.clearsSentenceAfterSpeaking })
         assertEquals(listOf(false, true), restored.map { it.returnsHomeAfterFolderWord })
+        assertEquals(listOf(true, true), restored.map { it.agreesVerbsWithSubject })
         assertFalse(written.getJSONObject(0).has("ext_papotons_returns_home"))
         assertFalse(written.getJSONObject(1).has("ext_papotons_clears_sentence"))
     }
@@ -481,18 +482,19 @@ class BackupArchiveTest {
     /** A backup from before the options, or a value that is not a boolean: off, never refused (invariant 4). */
     @Test
     fun `a missing or unknown sentence option comes back off`() {
-        for (key in listOf("ext_papotons_clears_sentence", "ext_papotons_returns_home")) {
+        for (key in listOf("ext_papotons_clears_sentence", "ext_papotons_returns_home", "ext_papotons_agrees_verbs")) {
             for (value in listOf<Any>("true", 1, JSONObject.NULL)) {
                 val profile = restore(withFirstProfileChanged { it.put(key, value) }).profiles.single()
 
-                assertFalse("$key $value", profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord)
+                assertFalse("$key $value", profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord || profile.agreesVerbsWithSubject)
             }
         }
         val profile = restore(withFirstProfileChanged {
                 it.remove("ext_papotons_clears_sentence")
                 it.remove("ext_papotons_returns_home")
+                it.remove("ext_papotons_agrees_verbs")
             }).profiles.single()
-        assertFalse(profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord)
+        assertFalse(profile.clearsSentenceAfterSpeaking || profile.returnsHomeAfterFolderWord || profile.agreesVerbsWithSubject)
     }
 
     /** Un réglage de confort ne rend jamais une sauvegarde irrestaurable (invariant 4). */

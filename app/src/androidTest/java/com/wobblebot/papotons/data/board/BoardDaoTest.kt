@@ -598,9 +598,12 @@ class BoardDaoTest {
 
         assertEquals(1, boardDao.setClearsSentenceAfterSpeaking(2, true))
         assertEquals(1, boardDao.setReturnsHomeAfterFolderWord(LEO.id, true))
+        // On for both: written to another option's column, it would turn that option on for the other user.
+        listOf(LEO.id, 2L).forEach { assertEquals(1, boardDao.setAgreesVerbsWithSubject(it, true)) }
 
         val profiles = boardDao.observeProfiles().first().associateBy { it.id }
         assertEquals(listOf(false, true), listOf(LEO.id, 2L).map { profiles.getValue(it).clearsSentenceAfterSpeaking })
         assertEquals(listOf(true, false), listOf(LEO.id, 2L).map { profiles.getValue(it).returnsHomeAfterFolderWord })
+        assertEquals(listOf(true, true), listOf(LEO.id, 2L).map { profiles.getValue(it).agreesVerbsWithSubject })
     }
 }

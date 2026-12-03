@@ -372,4 +372,33 @@ class MigrationTest {
             close()
         }
     }
+
+    /** Version 12: the verb agreement off for every user, the words of the history not taken in the forms page; nothing else moves (invariant 4). */
+    @Test
+    fun version11GainsTheVerbAgreementOffAndKeepsTheHistory() {
+        helper.createDatabase(DATABASE_NAME, 11).apply {
+            execSQL(
+                "INSERT INTO profiles (id, name, start_board_id, is_exit_locked, voice_name, speech_rate_percent, theme, clears_sentence_after_speaking, " +
+                    "returns_home_after_folder_word) VALUES (1, 'Léo', NULL, 0, 'fr-a', 80, 'dark', 1, 1)",
+            )
+            execSQL("INSERT INTO sentence_history (id, profile_id) VALUES (1, 1)")
+            execSQL("INSERT INTO sentence_history_words (sentence_id, position, label, word_category, pictogram_id, photo_file, is_conjugated) VALUES (1, 0, 'il', 'PEOPLE', 4, NULL, 0)")
+            execSQL("INSERT INTO sentence_history_words (sentence_id, position, label, word_category, pictogram_id, photo_file, is_conjugated) VALUES (1, 1, 'voulais', 'VERB', NULL, 'cell-9.jpg', 1)")
+            close()
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 12, true).apply {
+            query("SELECT name, clears_sentence_after_speaking, returns_home_after_folder_word, agrees_verbs_with_subject FROM profiles").use {
+                it.moveToFirst()
+                assertEquals(listOf<Any?>("Léo", 1, 1, 0), listOf(it.getString(0), it.getInt(1), it.getInt(2), it.getInt(3)))
+            }
+            query("SELECT label, word_category, pictogram_id, photo_file, is_conjugated, is_from_forms_page FROM sentence_history_words ORDER BY position").use {
+                val rows = buildList {
+                    while (it.moveToNext()) add(listOf<Any?>(it.getString(0), it.getString(1), if (it.isNull(2)) null else it.getLong(2), it.getString(3), it.getInt(4), it.getInt(5)))
+                }
+                assertEquals(listOf(listOf<Any?>("il", "PEOPLE", 4L, null, 0, 0), listOf<Any?>("voulais", "VERB", null, "cell-9.jpg", 1, 0)), rows)
+            }
+            close()
+        }
+    }
 }

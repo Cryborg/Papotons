@@ -514,6 +514,7 @@ private fun BoardSettingsDialog(
             onExitLockChanged = profilesViewModel::onExitLockChanged,
             onClearsSentenceChanged = profilesViewModel::onClearsSentenceChanged,
             onReturnsHomeChanged = profilesViewModel::onReturnsHomeChanged,
+            onVerbAgreementChanged = profilesViewModel::onVerbAgreementChanged,
             onThemeChosen = profilesViewModel::onThemeChosen,
         )
     }

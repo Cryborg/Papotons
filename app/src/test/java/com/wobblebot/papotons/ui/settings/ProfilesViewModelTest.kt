@@ -155,14 +155,19 @@ class ProfilesViewModelTest {
 
         viewModel.onClearsSentenceChanged(anna, isOn = true)
         viewModel.onReturnsHomeChanged(FIRST_PROFILE_ID, isOn = true)
+        // On for both: written to the column of another option, it would turn that option on too.
+        listOf(FIRST_PROFILE_ID, anna).forEach { viewModel.onVerbAgreementChanged(it, isOn = true) }
 
         val byId = viewModel.uiState.value.profiles.associateBy { it.id }
         assertEquals(listOf(false, true), listOf(FIRST_PROFILE_ID, anna).map { byId.getValue(it).clearsSentenceAfterSpeaking })
         assertEquals(listOf(true, false), listOf(FIRST_PROFILE_ID, anna).map { byId.getValue(it).returnsHomeAfterFolderWord })
+        assertEquals(listOf(true, true), listOf(FIRST_PROFILE_ID, anna).map { byId.getValue(it).agreesVerbsWithSubject })
         viewModel.onClearsSentenceChanged(42, isOn = false)
         assertEquals(ProfileFailure.SentenceClearingNotSaved, viewModel.uiState.value.failure)
         viewModel.onReturnsHomeChanged(42, isOn = false)
         assertEquals(ProfileFailure.HomeReturnNotSaved, viewModel.uiState.value.failure)
+        viewModel.onVerbAgreementChanged(42, isOn = false)
+        assertEquals(ProfileFailure.VerbAgreementNotSaved, viewModel.uiState.value.failure)
     }
 
     @Test

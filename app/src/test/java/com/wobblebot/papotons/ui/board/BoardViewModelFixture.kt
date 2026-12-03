@@ -6,6 +6,7 @@ import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
 import com.wobblebot.papotons.domain.Cell
+import com.wobblebot.papotons.grammar.Conjugations
 import com.wobblebot.papotons.grammar.FakeConjugations
 import com.wobblebot.papotons.speech.OnlineQuestionsStore
 import io.mockk.every
@@ -25,7 +26,11 @@ internal fun fixtureRepository(dao: FakeBoardDao, dispatcher: TestDispatcher): B
 }
 
 /** A board on [repository], its state collected as the screen would. */
-internal fun TestScope.startBoardViewModel(repository: BoardRepository, speaker: FakeSpeaker): BoardViewModel {
+internal fun TestScope.startBoardViewModel(
+    repository: BoardRepository,
+    speaker: FakeSpeaker,
+    conjugations: Conjugations = FakeConjugations(),
+): BoardViewModel {
     val viewModel = BoardViewModel(
         repository,
         speaker,
@@ -33,7 +38,7 @@ internal fun TestScope.startBoardViewModel(repository: BoardRepository, speaker:
         FakeArasaacClient(),
         FakePictogramStore(),
         FakePhotoStore(),
-        FakeConjugations(),
+        conjugations,
         OnlineQuestionsStore(FakePreferences()),
         SavedStateHandle(),
     )

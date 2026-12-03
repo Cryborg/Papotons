@@ -1,5 +1,8 @@
 package com.wobblebot.papotons.ui.board
 
+import com.wobblebot.papotons.domain.Picture
+import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.SentenceWord
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -19,6 +22,13 @@ class SavedWordTest {
         val word = SavedWord("manger", "VERB", 42L, "photo.jpg", isConjugated = true)
 
         assertEquals(word, roundTrip(word))
+    }
+
+    @Test
+    fun `a word taken in the forms page keeps its marks through the saved state`() {
+        val infinitive = SentenceWord("avoir", WordCategory.VERB, Picture.Photo("cell-9.jpg"), isConjugated = false, isFromFormsPage = true)
+
+        assertEquals(infinitive, (roundTrip(SavedWord.from(infinitive)) as SavedWord).toSentenceWord())
     }
 
     @Test

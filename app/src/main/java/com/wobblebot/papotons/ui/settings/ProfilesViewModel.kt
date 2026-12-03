@@ -31,6 +31,7 @@ enum class ProfileFailure {
     ExitLockNotSaved,
     SentenceClearingNotSaved,
     HomeReturnNotSaved,
+    VerbAgreementNotSaved,
     VoiceNotSaved,
     SpeechRateNotSaved,
     ThemeNotSaved,
@@ -86,6 +87,9 @@ class ProfilesViewModel @Inject constructor(
 
     fun onReturnsHomeChanged(profileId: Long, isOn: Boolean) =
         work.run(ProfileFailure.HomeReturnNotSaved, profileId) { repository.setReturnsHomeAfterFolderWord(profileId, isOn) }
+
+    fun onVerbAgreementChanged(profileId: Long, isOn: Boolean) =
+        work.run(ProfileFailure.VerbAgreementNotSaved, profileId) { repository.setAgreesVerbsWithSubject(profileId, isOn) }
 
     /** `null` : la voix automatique. Comparé à la voix enregistrée, pas à la coche : une voix absente se remplace bien par « Automatique ». */
     fun onVoiceChosen(profileId: Long, voiceName: String?) =
