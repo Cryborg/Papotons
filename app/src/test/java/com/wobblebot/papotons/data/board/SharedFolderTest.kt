@@ -208,7 +208,7 @@ class SharedFolderTest {
         val boardsBefore = dao.boards.value
 
         assertThrows(FolderNotLinkableException::class.java) {
-            runBlocking { repository(dao).addFolderLink(boardId, 3, 3, content("Nourriture"), folderBoardId) }
+            runBlocking { repository(dao).addFolderLink(boardId, 2, 3, content("Nourriture"), folderBoardId) }
         }
 
         assertEquals(before, dao.cells.value)

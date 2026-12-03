@@ -71,6 +71,49 @@ class BoardEditingTest {
         assertEquals(1 to 0, folderCell.row to folderCell.column)
     }
 
+    /** A « + » of a board that shrank or vanished since the editor opened: the cell would be hidden there. */
+    @Test
+    fun `a word outside its grid or in a grid that is gone is refused`() = runTest {
+        val dao = FakeBoardDao(listOf(home), listOf(cell(1, HOME_BOARD_ID, 0, 0, "je")))
+        val repository = repository(dao)
+        val before = dao.cells.value
+
+        for ((row, column) in listOf(2 to 0, 0 to 3, -1 to 0, 0 to -1)) {
+            assertThrows("($row, $column)", SlotGoneException::class.java) {
+                runBlocking { repository.addWord(HOME_BOARD_ID, row, column, CellContent("eau", null, null, null, null)) }
+            }
+        }
+        assertThrows(BoardNotFoundException::class.java) { runBlocking { repository.addWord(999, 0, 0, CellContent("eau", null, null, null, null)) } }
+
+        assertEquals(before, dao.cells.value)
+    }
+
+    @Test
+    fun `a folder outside its grid or in a grid that is gone brings no board`() = runTest {
+        val dao = FakeBoardDao(listOf(home))
+        val boardsBefore = dao.boards.value
+        val animals = CellContent("Animaux", null, null, null, null)
+
+        assertThrows(SlotGoneException::class.java) { runBlocking { repository(dao).addFolder(HOME_BOARD_ID, 2, 0, animals, BoardSize.STANDARD) } }
+        assertThrows(BoardNotFoundException::class.java) { runBlocking { repository(dao).addFolder(999, 0, 0, animals, BoardSize.STANDARD) } }
+
+        assertEquals(boardsBefore, dao.boards.value)
+        assertTrue(dao.cells.value.isEmpty())
+    }
+
+    @Test
+    fun `a folder link outside its grid neither lands nor renames the folder`() = runTest {
+        val meals = BoardEntity(9, "Repas", 1, 1)
+        val dao = FakeBoardDao(listOf(home, meals))
+
+        assertThrows(SlotGoneException::class.java) {
+            runBlocking { repository(dao).addFolderLink(HOME_BOARD_ID, 0, 3, CellContent("Manger", null, null, null, null), folderBoardId = meals.id) }
+        }
+
+        assertTrue(dao.cells.value.isEmpty())
+        assertEquals("Repas", dao.boards.value.single { it.id == meals.id }.name)
+    }
+
     @Test
     fun `an edit changes the content, never the position, and renames a folder board`() = runTest {
         val dao = FakeBoardDao(listOf(home, BoardEntity(2, "old", 1, 1)), listOf(cell(5, HOME_BOARD_ID, 1, 2, "old", linkedBoardId = 2)))

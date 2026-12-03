@@ -53,7 +53,9 @@ data class Board(
     val cells: ImmutableList<Cell>,
 )
 
-fun Cell.isInside(rowCount: Int, columnCount: Int): Boolean = row in 0 until rowCount && column in 0 until columnCount
+fun isInsideGrid(row: Int, column: Int, rowCount: Int, columnCount: Int): Boolean = row in 0 until rowCount && column in 0 until columnCount
+
+fun Cell.isInside(rowCount: Int, columnCount: Int): Boolean = isInsideGrid(row, column, rowCount, columnCount)
 
 /**
  * Range les cases dans une matrice [rowCount] × [columnCount] d'après leur position stockée,

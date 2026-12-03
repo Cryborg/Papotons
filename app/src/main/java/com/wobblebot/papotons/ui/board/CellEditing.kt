@@ -4,10 +4,12 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.util.Log
+import com.wobblebot.papotons.data.board.BoardNotFoundException
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellChangedException
 import com.wobblebot.papotons.data.board.CellNotFoundException
 import com.wobblebot.papotons.data.board.FolderNotLinkableException
+import com.wobblebot.papotons.data.board.SlotGoneException
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
@@ -421,6 +423,11 @@ internal class CellEditing(
                 reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
             } catch (exception: FolderNotLinkableException) {
                 // Liste des dossiers périmée : celui choisi a disparu ou ne peut plus s'ouvrir d'ici.
+                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
+            } catch (exception: SlotGoneException) {
+                // Board shrunk (SlotGone) or deleted (BoardNotFound) since the editor opened.
+                reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
+            } catch (exception: BoardNotFoundException) {
                 reportEditFailure(current, writing, EditFailure.SlotTakenOrCellGone, exception)
             } catch (exception: SQLiteException) {
                 // Disque plein : rien n'est écrit à moitié (transactions).

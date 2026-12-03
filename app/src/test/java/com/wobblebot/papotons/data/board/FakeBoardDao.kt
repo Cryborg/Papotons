@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 private const val SQLITE_MAX_BOUND_PARAMETERS = 999
 
 /**
- * Hérite des corps des transactions (`seedIfEmpty`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
+ * Hérite des corps des transactions (`seedIfEmpty`, `insertWord`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
  * `insertProfileWithCoreVocabulary`, `deleteProfile`, `addApp`, `setAppMinutes`), sans leur annulation en cas d'échec.
  * Imite l'index unique des positions, la CASCADE et le RESTRICT des cases, la clé étrangère des
  * grilles vers leur utilisateur et celle des applis (CASCADE), uniquement sur les nouvelles écritures ; la vraie Room se teste

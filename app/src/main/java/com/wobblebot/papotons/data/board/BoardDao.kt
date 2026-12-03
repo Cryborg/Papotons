@@ -19,6 +19,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.isInsideGrid
 import kotlinx.coroutines.flow.Flow
 
 private const val TAG = "BoardDao"
@@ -34,6 +35,9 @@ class CellNotFoundException(cellId: Long) : SQLiteException("Cell $cellId not fo
  * une photo déjà effacée et ferait effacer la nouvelle), ou sa place depuis le début d'un déplacement.
  */
 class CellChangedException(cellId: Long) : SQLiteException("Cell $cellId changed since it was read")
+
+/** The target slot is outside its board, which may have shrunk since the editor opened. */
+class SlotGoneException(boardId: Long, row: Int, column: Int) : SQLiteException("Slot ($row, $column) is outside board $boardId")
 
 /**
  * Les grilles créées par l'adulte, et les copies du vocabulaire de base des utilisateurs ajoutés,
@@ -58,7 +62,7 @@ class ProfileNotFoundException(profileId: Long) : SQLiteException("Profile $prof
 /** Déjà [MAX_PROFILES] utilisateurs, ou trop de grilles : la sauvegarde refuserait le suivant. */
 class TooManyProfilesException : SQLiteException("Too many profiles")
 
-/** La grille parente d'un nouveau dossier a disparu : on ne sait pas à quel utilisateur le rattacher. */
+/** The board that would hold a new cell is gone (no slot, no profile to attach a new folder to). */
 class BoardNotFoundException(boardId: Long) : SQLiteException("Board $boardId not found")
 
 /** Le dossier choisi a disparu, est un écran, appartient à un autre utilisateur, est déjà ouvert depuis la grille, ou y poser la case ferait une boucle. */
@@ -439,15 +443,26 @@ abstract class BoardDao {
     @Query("SELECT * FROM boards WHERE id = :boardId")
     abstract fun observeBoard(boardId: Long): Flow<BoardWithCells?>
 
-    /** Sans plafond : une case de l'adulte passe par [insertWord], [insertFolder] ou [insertFolderLink]. */
+    /** Sans plafond ni borne : une case de l'adulte passe par [insertWord], [insertFolder] ou [insertFolderLink]. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertCell(cell: CellEntity): Long
 
-    /** Un mot de l'adulte, jamais au-delà de [MAX_CELLS] cases. */
+    /** Un mot de l'adulte, dans sa grille ([requireSlotInside]), jamais au-delà de [MAX_CELLS] cases. */
     @Transaction
     open suspend fun insertWord(cell: CellEntity): Long {
+        requireSlotInside(cell)
         if (countCells() >= MAX_CELLS) throw TooManyCellsException()
         return insertCell(cell)
+    }
+
+    /**
+     * The board of [cell], read again inside the inserting transaction: refused if it is gone
+     * ([BoardNotFoundException]) or if the cell would land outside it, hidden ([SlotGoneException]).
+     */
+    private suspend fun requireSlotInside(cell: CellEntity): BoardEntity {
+        val board = board(cell.boardId) ?: throw BoardNotFoundException(cell.boardId)
+        if (!isInsideGrid(cell.row, cell.column, board.rowCount, board.columnCount)) throw SlotGoneException(cell.boardId, cell.row, cell.column)
+        return board
     }
 
     /** Sans plafond : une grille de l'adulte passe par [insertFolder], [insertScreen] ou [insertProfileWithCoreVocabulary]. */
@@ -493,7 +508,7 @@ abstract class BoardDao {
         val moved = cell(cellId) ?: throw CellNotFoundException(cellId)
         if (moved.boardId != boardId || moved.row != fromRow || moved.column != fromColumn) throw CellChangedException(cellId)
         val board = board(boardId) ?: throw CellChangedException(cellId)
-        if (toRow !in 0 until board.rowCount || toColumn !in 0 until board.columnCount) throw CellChangedException(cellId)
+        if (!isInsideGrid(toRow, toColumn, board.rowCount, board.columnCount)) throw CellChangedException(cellId)
         if (toRow == fromRow && toColumn == fromColumn) return false
         val occupant = cellAt(boardId, toRow, toColumn)
         if (occupant == null) {
@@ -586,17 +601,18 @@ abstract class BoardDao {
 
     /**
      * Une case qui ouvre un dossier existant ([CellEntity.linkedBoardId]) : le même, pas une copie.
-     * Jamais au-delà de [MAX_CELLS] cases ; refusé ([FolderNotLinkableException]) si le dossier a
-     * disparu, est un écran (il ne se supprimerait plus), appartient à un autre utilisateur (la
-     * sauvegarde le refuserait), est déjà ouvert depuis cette grille (on y retrouve la case d'un
-     * dossier par sa grille), ou si la grille qui porte la case s'atteint depuis lui (boucle).
+     * Dans sa grille ([requireSlotInside]), jamais au-delà de [MAX_CELLS] cases ; refusé
+     * ([FolderNotLinkableException]) si le dossier a disparu, est un écran (il ne se supprimerait
+     * plus), appartient à un autre utilisateur (la sauvegarde le refuserait), est déjà ouvert depuis
+     * cette grille (on y retrouve la case d'un dossier par sa grille), ou si la grille qui porte la
+     * case s'atteint depuis lui (boucle).
      * Le libellé devient le nom du dossier partout. Rend l'id de la case.
      */
     @Transaction
     open suspend fun insertFolderLink(cell: CellEntity): Long {
         val folderBoardId = requireNotNull(cell.linkedBoardId) { "A folder link opens a board" }
+        val profileId = requireSlotInside(cell).profileId
         if (countCells() >= MAX_CELLS) throw TooManyCellsException()
-        val profileId = profileOf(cell.boardId) ?: throw BoardNotFoundException(cell.boardId)
         val folder = board(folderBoardId) ?: throw FolderNotLinkableException(folderBoardId, "missing")
         if (folder.profileId != profileId) throw FolderNotLinkableException(folderBoardId, "other profile")
         if (folder.screenPosition != null) throw FolderNotLinkableException(folderBoardId, "screen")
@@ -618,15 +634,15 @@ abstract class BoardDao {
             firstBoardId + seed.boards.size - 1 > MAX_BOARD_ID
 
     /**
-     * Une nouvelle grille et la case-dossier qui l'ouvre, ensemble ou pas du tout. Jamais au-delà de
-     * [MAX_BOARDS] grilles, de [MAX_BOARD_ID] ni de [MAX_CELLS] cases. Rend l'id de la
-     * grille, jamais sous [FIRST_USER_BOARD_ID]. La grille appartient à l'utilisateur de la grille qui
+     * Une nouvelle grille et la case-dossier qui l'ouvre, ensemble ou pas du tout. La case tombe dans
+     * sa grille ([requireSlotInside]). Jamais au-delà de [MAX_BOARDS] grilles, de [MAX_BOARD_ID] ni
+     * de [MAX_CELLS] cases. Rend l'id de la grille, jamais sous [FIRST_USER_BOARD_ID]. La grille appartient à l'utilisateur de la grille qui
      * porte la case, lu ici, jamais à l'utilisateur ouvert : un dossier ne relie jamais deux
      * utilisateurs (la sauvegarde le refuserait), même écrit pendant un changement d'utilisateur.
      */
     @Transaction
     open suspend fun insertFolder(board: BoardEntity, folderCell: CellEntity): Long {
-        val profileId = profileOf(folderCell.boardId) ?: throw BoardNotFoundException(folderCell.boardId)
+        val profileId = requireSlotInside(folderCell).profileId
         val newId = nextUserBoardId()
         // Comme les écrans et les utilisateurs : l'export doit rester possible (invariant 4).
         if (countBoards() >= MAX_BOARDS || newId > MAX_BOARD_ID) throw TooManyBoardsException()

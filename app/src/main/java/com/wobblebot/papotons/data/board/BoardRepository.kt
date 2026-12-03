@@ -416,14 +416,18 @@ class BoardRepository @Inject constructor(
         }
         .distinctUntilChanged()
 
-    /** Un mot à un emplacement libre ; échoue si l'emplacement est pris (index unique) ou si la base est pleine. */
+    /**
+     * Un mot à un emplacement libre ; échoue si l'emplacement est pris (index unique), hors de sa grille
+     * ([SlotGoneException]), si la grille a disparu ([BoardNotFoundException]) ou si la base est pleine.
+     */
     suspend fun addWord(boardId: Long, row: Int, column: Int, content: CellContent) {
         write { boardDao.insertWord(content.toEntity(boardId, row, column, linkedBoardId = null)) }
     }
 
     /**
      * Un dossier : une grille vide, nommée comme lui, à la taille des dossiers de [size], et la case qui
-     * l'ouvre. La grille appartient à l'utilisateur de la grille [boardId] (posé par le DAO).
+     * l'ouvre. La grille appartient à l'utilisateur de la grille [boardId] (posé par le DAO). Échoue
+     * comme [addWord], ou si la base a atteint son plafond de grilles.
      */
     suspend fun addFolder(boardId: Long, row: Int, column: Int, content: CellContent, size: BoardSize) {
         val board = BoardEntity(name = content.label, rowCount = size.folderRowCount, columnCount = size.folderColumnCount)
@@ -432,7 +436,8 @@ class BoardRepository @Inject constructor(
 
     /**
      * Une case qui ouvre le dossier existant [folderBoardId] : le même partout, pas une copie. Son
-     * libellé devient le nom du dossier, sur toutes les cases qui l'ouvrent.
+     * libellé devient le nom du dossier, sur toutes les cases qui l'ouvrent. Échoue comme [addWord], ou
+     * si le dossier ne peut pas s'ouvrir d'ici ([FolderNotLinkableException]).
      */
     suspend fun addFolderLink(boardId: Long, row: Int, column: Int, content: CellContent, folderBoardId: Long) {
         write { boardDao.insertFolderLink(content.toEntity(boardId, row, column, linkedBoardId = folderBoardId)) }

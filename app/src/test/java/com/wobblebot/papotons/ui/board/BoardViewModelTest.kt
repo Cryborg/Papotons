@@ -1044,6 +1044,21 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `a grid that is gone since the editor opened makes the save fail as a changed grid`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(screenBoards, screenCells)
+        val viewModel = editorInLargeFood(dao)
+        val foodId = checkNotNull(viewModel.state().editor).target.boardId
+        dao.cells.value = dao.cells.value.filterNot { it.boardId == foodId || it.linkedBoardId == foodId }
+        dao.boards.value = dao.boards.value.filterNot { it.id == foodId }
+        val cellsBefore = dao.cells.value
+
+        viewModel.onEditorSave(CellContent("Fruits", null, null, null, null), asFolder = true)
+
+        assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
+        assertEquals(cellsBefore, dao.cells.value)
+    }
+
+    @Test
     fun `an existing folder chosen in a new cell editor is opened, not copied`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = editorInLargeFood(dao)
@@ -1603,6 +1618,20 @@ class BoardViewModelTest {
         viewModel.onEditorSave(CellContent("voudrais", null, null, null, null), asFolder = false)
 
         assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
+    }
+
+    @Test
+    fun `a slot of a grid that has shrunk since the editor opened makes the save fail visibly`() = runTest(dispatcher) {
+        val dao = FakeBoardDao(boards.map { if (it.id == HOME_BOARD_ID) it.copy(rowCount = 3) else it }, cells)
+        val viewModel = startViewModel(dao)
+        viewModel.startEditingAsCaregiver()
+        viewModel.onEmptySlotClick(2, 0)
+        dao.boards.value = dao.boards.value.map { if (it.id == HOME_BOARD_ID) it.copy(rowCount = 2) else it }
+
+        viewModel.onEditorSave(CellContent("eau", null, null, null, null), asFolder = false)
+
+        assertEquals(EditFailure.SlotTakenOrCellGone, viewModel.state().editor?.failure)
+        assertEquals(cells, dao.cells.value)
     }
 
     @Test
