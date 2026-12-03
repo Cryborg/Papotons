@@ -1,5 +1,8 @@
 package com.wobblebot.papotons.ui.settings
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -71,6 +75,7 @@ internal const val SCREEN_DRAG_HANDLE_TAG = "screenDragHandle"
 
 /** The dragged row goes over the others. */
 private const val DRAGGED_Z_INDEX = 1f
+private const val NOT_DRAGGED = -1
 private val DRAGGED_ELEVATION = 8.dp
 
 /**
@@ -88,6 +93,12 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
     val rowHeights = remember { mutableMapOf<Long, Int>() }
     val canMove = canMoveScreens(state.isWorking, orderBeforeMove, screens)
     SideEffect { if (canMove && drag.isDropped) drag.clear() }
+    fun rowHeightsInOrder() = screens.map { rowHeights[it.id] ?: 0 }
+    val draggedIndex = if (drag.isLifted(isAwaitingOrder = !canMove)) screens.indexOfFirst { it.id == drag.screenId } else NOT_DRAGGED
+    // Derived: the page recomposes when the landing rank changes, not on every frame of the drag.
+    val landingIndex by remember(screens, draggedIndex) {
+        derivedStateOf { if (draggedIndex == NOT_DRAGGED) NOT_DRAGGED else dropIndex(rowHeightsInOrder(), draggedIndex, drag.offset) }
+    }
     val move = { screenId: Long, targetIndex: Int ->
         orderBeforeMove = screens
         // A failure wrote nothing: the order will not change, the handles come back to try again.
@@ -99,12 +110,15 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
             // By screen, not by rank: after a move, TalkBack's focus follows the moved screen.
             key(screen.id) {
                 val isDragged = drag.screenId == screen.id
+                val makeWay = if (draggedIndex == NOT_DRAGGED) 0f else makeWayOffset(index, draggedIndex, landingIndex, rowHeights[screens[draggedIndex].id] ?: 0)
+                // Snapped once the drag ends: the new order already holds the row where it slid to.
+                val shift = animateFloatAsState(makeWay, animationSpec = if (draggedIndex == NOT_DRAGGED) snap() else spring())
                 Column(
                     modifier = Modifier
                         .onSizeChanged { rowHeights[screen.id] = it.height }
                         .zIndex(if (isDragged) DRAGGED_Z_INDEX else 0f)
                         .graphicsLayer {
-                            translationY = drag.offsetOf(screen.id, isAwaitingOrder = !canMove)
+                            translationY = drag.offsetOf(screen.id, isAwaitingOrder = !canMove) + shift.value
                             shadowElevation = if (isDragged) DRAGGED_ELEVATION.toPx() else 0f
                         }
                         .background(MaterialTheme.colorScheme.surface),
@@ -121,7 +135,7 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
                         drag = drag,
                         onMove = { targetIndex -> move(screen.id, targetIndex) },
                         onDrop = { offset ->
-                            val targetIndex = dropIndex(screens.map { rowHeights[it.id] ?: 0 }, index, offset)
+                            val targetIndex = dropIndex(rowHeightsInOrder(), index, offset)
                             if (targetIndex == index) {
                                 drag.clear()
                             } else {

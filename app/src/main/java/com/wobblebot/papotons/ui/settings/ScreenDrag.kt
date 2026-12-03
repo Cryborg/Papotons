@@ -38,9 +38,22 @@ internal class ScreenDrag {
         isDropped = false
     }
 
-    /** The offset to draw for the row of [screenId]: [isAwaitingOrder] while the new order is not read yet. */
+    /** A row is off its place: dragged, or dropped while [isAwaitingOrder] (the new order is not read yet). */
+    fun isLifted(isAwaitingOrder: Boolean): Boolean = screenId != null && (!isDropped || isAwaitingOrder)
+
+    /** The offset to draw for the row of [screenId]. */
     fun offsetOf(screenId: Long, isAwaitingOrder: Boolean): Float =
-        if (this.screenId == screenId && (!isDropped || isAwaitingOrder)) offset else 0f
+        if (this.screenId == screenId && isLifted(isAwaitingOrder)) offset else 0f
+}
+
+/**
+ * How far the row at [rowIndex] moves to make way for the row dragged from [fromIndex], which would land on
+ * [toIndex]: by the dragged row's [draggedHeight], toward the place it left.
+ */
+internal fun makeWayOffset(rowIndex: Int, fromIndex: Int, toIndex: Int, draggedHeight: Int): Float = when (rowIndex) {
+    in (fromIndex + 1)..toIndex -> -draggedHeight.toFloat()
+    in toIndex until fromIndex -> draggedHeight.toFloat()
+    else -> 0f
 }
 
 /**

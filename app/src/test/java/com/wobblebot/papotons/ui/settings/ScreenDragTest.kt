@@ -43,4 +43,22 @@ class ScreenDragTest {
         assertEquals(60f, drag.offsetOf(7, isAwaitingOrder = true))
         assertEquals(0f, drag.offsetOf(7, isAwaitingOrder = false))
     }
+
+    @Test
+    fun `the rows between the place left and the landing rank make way for the dragged row`() {
+        val moves = (0..3).map { makeWayOffset(it, fromIndex = 0, toIndex = 2, draggedHeight = 48) }
+        assertEquals(listOf(0f, -48f, -48f, 0f), moves)
+    }
+
+    @Test
+    fun `dragged up the rows make way downward`() {
+        val moves = (0..3).map { makeWayOffset(it, fromIndex = 3, toIndex = 1, draggedHeight = 96) }
+        assertEquals(listOf(0f, 96f, 96f, 0f), moves)
+    }
+
+    @Test
+    fun `nothing moves while the dragged row is still over its place`() {
+        val moves = (0..2).map { makeWayOffset(it, fromIndex = 1, toIndex = 1, draggedHeight = 48) }
+        assertEquals(listOf(0f, 0f, 0f), moves)
+    }
 }
