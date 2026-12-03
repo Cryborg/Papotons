@@ -89,6 +89,11 @@ class ElisionTest {
     }
 
     @Test
+    fun `a typed je without a category is elided as before`() {
+        assertEquals(listOf("j'ai"), texts(listOf(word("je"), verb("ai"))))
+    }
+
+    @Test
     fun `a capital Je keeps its capital`() {
         assertEquals(listOf("J'ai"), texts(listOf(word("Je", WordCategory.PEOPLE), verb("ai"))))
     }
@@ -122,6 +127,181 @@ class ElisionTest {
         for (label in vowelVerbs) {
             assertEquals(label, expected.getValue(label), afterSubject(label))
         }
+    }
+
+    private fun little(label: String) = word(label, WordCategory.LITTLE_WORD)
+    private fun noun(label: String) = word(label, WordCategory.NOUN)
+
+    @Test
+    fun `an article or a little word is elided before a vowel sound`() {
+        assertEquals(listOf("l'eau"), texts(listOf(little("la"), noun("eau"))))
+        assertEquals(listOf("l'hôpital"), texts(listOf(little("le"), noun("hôpital"))))
+        assertEquals(listOf("d'eau"), texts(listOf(little("de"), noun("eau"))))
+        assertEquals(listOf("n'y"), texts(listOf(word("ne", WordCategory.NEGATION), word("y", WordCategory.PEOPLE))))
+        assertEquals(listOf("je", "l'aime"), texts(listOf(subject, word("le", WordCategory.PEOPLE), verb("aime"))))
+        assertEquals(listOf("m'aide"), texts(listOf(word("me", WordCategory.PEOPLE), verb("aide"))))
+        assertEquals(listOf("t'aime"), texts(listOf(word("te", WordCategory.PEOPLE), verb("aime"))))
+        assertEquals(listOf("s'habille"), texts(listOf(word("se", WordCategory.PEOPLE), verb("habille"))))
+        assertEquals(listOf("parce qu'il"), texts(listOf(little("parce que"), word("il", WordCategory.PEOPLE))))
+    }
+
+    @Test
+    fun `an aspirated h, a y before a vowel, onze and oui keep the word whole`() {
+        assertEquals(listOf("le", "hibou"), texts(listOf(little("le"), noun("hibou"))))
+        assertEquals(listOf("le", "hiboux"), texts(listOf(little("le"), noun("hiboux"))))
+        assertEquals(listOf("le", "yaourt"), texts(listOf(little("le"), noun("yaourt"))))
+        assertEquals(listOf("le", "onze"), texts(listOf(little("le"), noun("onze"))))
+        assertEquals(listOf("le", "oui"), texts(listOf(little("le"), noun("oui"))))
+        assertEquals(listOf("l'héroïne"), texts(listOf(little("la"), noun("héroïne"))))
+    }
+
+    @Test
+    fun `each aspirated h start keeps its words whole, and no mute h word is taken`() {
+        // One real word per start of the list, then mute h words close to a start (« honneur », « huile », « horloge »).
+        val aspirated = listOf(
+            "hache", "haine", "haïr", "hamac", "hamburger", "hamster", "hanche", "handicap", "hangar", "hanter", "hareng", "haricot", "harpe",
+            "hasard", "hâte", "haut", "halte", "hérisson", "héron", "héros", "hêtre", "hibou", "hisser", "hockey", "homard",
+            "honte", "hoquet", "hors", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurler", "hutte",
+        )
+        for (word in aspirated) {
+            assertEquals(word, listOf("le", word), texts(listOf(little("le"), noun(word))))
+        }
+        val mute = listOf("habit", "haltère", "hélicoptère", "herbe", "heure", "histoire", "hiver", "homme", "honneur", "horloge", "hôtel", "huile", "humain")
+        for (word in mute) {
+            assertEquals(word, listOf("l'$word"), texts(listOf(little("le"), noun(word))))
+        }
+    }
+
+    @Test
+    fun `si is elided before il and ils only`() {
+        assertEquals(listOf("s'il"), texts(listOf(little("si"), word("il", WordCategory.PEOPLE))))
+        assertEquals(listOf("s'ils"), texts(listOf(little("si"), word("ils", WordCategory.PEOPLE))))
+        assertEquals(listOf("si", "elle"), texts(listOf(little("si"), word("elle", WordCategory.PEOPLE))))
+    }
+
+    @Test
+    fun `je is elided before en and y, not before a word that starts with en`() {
+        assertEquals(listOf("j'en", "veux"), texts(listOf(subject, word("en", WordCategory.PEOPLE), verb("veux"))))
+        assertEquals(listOf("j'y", "vais"), texts(listOf(subject, word("y", WordCategory.PEOPLE), verb("vais"))))
+        assertEquals(listOf("je", "en colère"), texts(listOf(subject, word("en colère", WordCategory.DESCRIPTOR))))
+    }
+
+    @Test
+    fun `je before a form with an aspirated h taken from the forms page stays`() {
+        assertEquals(listOf("je", "hurle"), texts(listOf(subject, SentenceWord("hurle", WordCategory.VERB, picture = null, isConjugated = true))))
+    }
+
+    @Test
+    fun `a with le or les and de with le or les are contracted, unless a verb follows`() {
+        assertEquals(listOf("au", "parc"), texts(listOf(little("à"), little("le"), noun("parc"))))
+        assertEquals(listOf("aux", "amis"), texts(listOf(little("à"), little("les"), noun("amis"))))
+        assertEquals(listOf("du", "yaourt"), texts(listOf(little("de"), little("le"), noun("yaourt"))))
+        assertEquals(listOf("des", "chats"), texts(listOf(little("de"), little("les"), noun("chats"))))
+        assertEquals(listOf("du"), texts(listOf(little("de"), little("le"))))
+        assertEquals(listOf("à", "le", "faire"), texts(listOf(little("à"), word("le", WordCategory.PEOPLE), verb("faire"))))
+        assertEquals(listOf("de", "les", "voir"), texts(listOf(little("de"), word("les", WordCategory.PEOPLE), verb("voir"))))
+        assertEquals(listOf("à", "la", "maison"), texts(listOf(little("à"), little("la"), noun("maison"))))
+    }
+
+    @Test
+    fun `the elision comes before the contraction`() {
+        assertEquals(listOf("à", "l'arbre"), texts(listOf(little("à"), little("le"), noun("arbre"))))
+        assertEquals(listOf("de", "l'eau"), texts(listOf(little("de"), little("le"), noun("eau"))))
+    }
+
+    @Test
+    fun `the last word of a cell is contracted, after an apostrophe too`() {
+        assertEquals(listOf("à côté du", "lit"), texts(listOf(little("à côté de"), little("le"), noun("lit"))))
+        assertEquals(listOf("jusqu’au", "parc"), texts(listOf(little("jusqu’à"), little("le"), noun("parc"))))
+        assertEquals(listOf("jusqu'aux", "vacances"), texts(listOf(little("jusqu'à"), little("les"), noun("vacances"))))
+    }
+
+    @Test
+    fun `an elided word joins the word after it once that one is merged`() {
+        val tokens = sentenceTokens(
+            listOf(
+                SentenceWord("parce que", WordCategory.LITTLE_WORD, Picture.Pictogram(1)),
+                SentenceWord("à", WordCategory.LITTLE_WORD, Picture.Pictogram(2)),
+                SentenceWord("le", WordCategory.LITTLE_WORD, Picture.Pictogram(3)),
+                SentenceWord("parc", WordCategory.NOUN, Picture.Pictogram(4)),
+            ),
+        )
+
+        assertEquals(listOf("parce qu'au", "parc"), tokens.map { it.text })
+        assertEquals(listOf(listOf(1L, 2L, 3L), listOf(4L)), tokens.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+        assertEquals(listOf("qu'aux", "enfants"), texts(listOf(little("que"), little("à"), little("les"), noun("enfants"))))
+    }
+
+    @Test
+    fun `two elisions in a row join the same word with all their pictures`() {
+        val tokens = sentenceTokens(
+            listOf(
+                SentenceWord("parce que", WordCategory.LITTLE_WORD, Picture.Pictogram(1)),
+                SentenceWord("à la", WordCategory.LITTLE_WORD, Picture.Pictogram(2)),
+                SentenceWord("école", WordCategory.NOUN, Picture.Pictogram(3)),
+            ),
+        )
+
+        assertEquals(listOf("parce qu'à l'école"), tokens.map { it.text })
+        assertEquals(listOf(listOf(1L, 2L, 3L)), tokens.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+    }
+
+    @Test
+    fun `ma, ta, sa and ce take their form before a vowel sound`() {
+        assertEquals(listOf("mon", "école"), texts(listOf(word("ma", WordCategory.PEOPLE), noun("école"))))
+        assertEquals(listOf("ton", "amie"), texts(listOf(word("ta", WordCategory.PEOPLE), noun("amie"))))
+        assertEquals(listOf("son", "histoire"), texts(listOf(word("sa", WordCategory.PEOPLE), noun("histoire"))))
+        assertEquals(listOf("ma", "maison"), texts(listOf(word("ma", WordCategory.PEOPLE), noun("maison"))))
+        assertEquals(listOf("ma", "hache"), texts(listOf(word("ma", WordCategory.PEOPLE), noun("hache"))))
+        assertEquals(listOf("cet", "avion"), texts(listOf(little("ce"), noun("avion"))))
+        assertEquals(listOf("c'est"), texts(listOf(little("ce"), verb("est"))))
+        assertEquals(listOf("ce", "bateau"), texts(listOf(little("ce"), noun("bateau"))))
+        assertEquals(listOf("ce", "sera"), texts(listOf(little("ce"), verb("sera"))))
+        assertEquals(listOf("ce", "aller"), texts(listOf(little("ce"), verb("aller"))))
+        assertEquals(listOf("ce", "est"), texts(listOf(little("ce"), word("est"))))
+        assertEquals(listOf("ce", "à"), texts(listOf(little("ce"), little("à"))))
+    }
+
+    @Test
+    fun `only a pronoun, a little word or a negation changes`() {
+        assertEquals(listOf("la", "eau"), texts(listOf(noun("la"), noun("eau"))))
+        assertEquals(listOf("le", "eau"), texts(listOf(word("le"), noun("eau"))))
+        assertEquals(listOf("à", "le", "parc"), texts(listOf(little("à"), noun("le"), noun("parc"))))
+        assertEquals(listOf("à", "le", "parc"), texts(listOf(noun("à"), little("le"), noun("parc"))))
+        assertEquals(listOf("ma", "école"), texts(listOf(noun("ma"), noun("école"))))
+    }
+
+    @Test
+    fun `the capital of a changed word stays`() {
+        assertEquals(listOf("L'eau"), texts(listOf(little("La"), noun("eau"))))
+        assertEquals(listOf("Au", "parc"), texts(listOf(little("À"), little("le"), noun("parc"))))
+        assertEquals(listOf("Mon", "école"), texts(listOf(word("Ma", WordCategory.PEOPLE), noun("école"))))
+        assertEquals(listOf("Qu'il"), texts(listOf(little("Que"), word("il", WordCategory.PEOPLE))))
+    }
+
+    @Test
+    fun `a contraction keeps the pictures of both cells`() {
+        val tokens = sentenceTokens(
+            listOf(
+                SentenceWord("à", WordCategory.LITTLE_WORD, Picture.Pictogram(1)),
+                SentenceWord("le", WordCategory.LITTLE_WORD, Picture.Pictogram(2)),
+                SentenceWord("parc", WordCategory.NOUN, Picture.Pictogram(3)),
+            ),
+        )
+
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L)), tokens.map { token -> token.pictures.map { (it as Picture.Pictogram).id } })
+    }
+
+    @Test
+    fun `every word of the core vocabulary starting with h or y, or caught by the consonant starts, is classified`() {
+        // Such a word added to the vocabulary forces a decision here on its elision (« l'hôpital », « le yaourt », « le oui »).
+        val french = resourceStrings("values", "strings_vocabulary.xml")
+        val vocabulary = CoreVocabulary.build { id -> checkNotNull(french[stringNamesById[id]]) { "no French text for $id" } }
+        val classified = vocabulary.cells.map { it.label }
+            .filter { it.first().lowercaseChar() in "hy" || startsWithVowelSound(it) != (it.first().lowercaseChar() in VOWELS) }
+            .associateWith(::startsWithVowelSound)
+
+        assertEquals(mapOf("hôpital" to true, "yaourt" to false, "oui" to false), classified)
     }
 
     @Test

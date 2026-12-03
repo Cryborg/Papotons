@@ -22,6 +22,9 @@ class ConjugationTableTest {
 
     private fun forms(label: String) = checkNotNull(table.formsOf(label)) { "no forms for $label" }
 
+    /** One-word tenses, whose forms start with the verb itself. */
+    private val simpleTenses = listOf(Tense.PRESENT, Tense.IMPERFECT, Tense.FUTURE)
+
     @Test
     fun `the bundled table is well formed`() {
         assertEquals(emptyList<Int>(), table.malformedLines)
@@ -82,7 +85,6 @@ class ConjugationTableTest {
         // Chaque forme partagée est rendue au premier verbe de la table : la liste est figée ici pour
         // qu'un verbe ajouté qui en crée une nouvelle soit décidé, pas subi.
         val lines = File("src/main/assets/conjugations.tsv").readLines().filter { it.isNotEmpty() }
-        val simpleTenses = listOf(Tense.PRESENT, Tense.IMPERFECT, Tense.FUTURE)
         val owners = HashMap<String, MutableSet<String>>()
         for (line in lines) {
             val infinitive = line.substringBefore('\t')
@@ -146,12 +148,21 @@ class ConjugationTableTest {
     }
 
     @Test
-    fun `every verb of the table starting with h has a mute h`() {
-        // L'élision traite tout h d'une forme conjuguée comme muet (« j'habite ») : un h aspiré
-        // (« hurler » : « je hurle ») ajouté à la table doit d'abord être traité dans Elision.kt.
-        val muteH = setOf("habiter", "habiller")
+    fun `every verb of the table starting with h is classified, and its simple forms with it`() {
+        // A verb in h added to the table forces a decision here on « je » before its forms: mute h
+        // (« j'habite ») or aspirated, to add to the starts of CONSONANT_SOUND_STARTS (« je hurle »).
+        val expected = mapOf("habiter" to true, "habiller" to true)
         val generated = File("src/main/assets/conjugations.tsv").readLines().filter { it.isNotEmpty() }.map { it.substringBefore('\t') }
+        val hVerbs = generated.filter { it.startsWith("h") }
 
-        assertEquals(muteH, generated.filter { it.startsWith("h") }.toSet())
+        assertEquals(expected, hVerbs.associateWith(::startsWithVowelSound))
+        for (verb in hVerbs) {
+            for (tense in simpleTenses) {
+                for (person in GrammaticalPerson.entries) {
+                    val form = forms(verb).form(tense, person)
+                    assertEquals(form, startsWithVowelSound(verb), startsWithVowelSound(form))
+                }
+            }
+        }
     }
 }

@@ -28,7 +28,7 @@
     },
     {
       "chemin": "docs/designs/GRAMMAIRE.md",
-      "reste": "Plan en tranches, rien n'est codé : élisions et contractions, conjugaison selon le sujet, formes des noms et qualificatifs, accords, pronominaux, ergonomie de l'appui long.",
+      "reste": "G1 codée (élisions, contractions, liaisons) ; restent pour elle l'oracle LanguageTool et l'écoute sur la tablette. Plan en tranches pour la suite : verbes impersonnels, locution négative, conjugaison selon le sujet, formes des noms et qualificatifs, accords, pronominaux, ergonomie de l'appui long.",
       "depuis": "2026-11-30"
     },
     {

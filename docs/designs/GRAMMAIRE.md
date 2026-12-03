@@ -1,6 +1,6 @@
 # Grammaire française : la suite d'IDEE-1
 
-État : **plan, rien n'est codé** (2026-11-30, revu le même jour contre le code). La première tranche (page des formes d'un verbe, appui long) est livrée : `IDEE-1.md`. Ce plan découpe le reste en tranches livrables seules, dans l'ordre recommandé. Il accompagne le vocabulaire étendu (`MVP-12.md`) : plus de mots, ce sont aussi des articles, des prépositions, des possessifs et des centaines de noms à accorder.
+État : **G1 codée** (2026-12-03 ; restent l'oracle LanguageTool et l'écoute sur la tablette) ; le reste est un plan (2026-11-30, revu le même jour contre le code). La première tranche (page des formes d'un verbe, appui long) est livrée : `IDEE-1.md`. Ce plan découpe le reste en tranches livrables seules, dans l'ordre recommandé. Il accompagne le vocabulaire étendu (`MVP-12.md`) : plus de mots, ce sont aussi des articles, des prépositions, des possessifs et des centaines de noms à accorder.
 
 ## Ce qui existe
 
@@ -17,7 +17,7 @@ Toute la grammaire dans le paquet `grammar/`, à plat (comme `speech/`) : règle
 
 | Tranche | Quoi | Quand |
 |---|---|---|
-| G1 | Élisions, contractions et formes de liaison dans la phrase | avec le lot 1 de MVP-12 |
+| G1 | Élisions, contractions et formes de liaison dans la phrase | codée le 2026-12-03 (oracle et écoute à faire) |
 | G6a | Verbes impersonnels (falloir, pleuvoir) | avant le lot 1 (« faut » y entre) |
 | G4a | Pas de page des formes sur une locution négative | n'importe quand, avant G3 |
 | G3 | Accorder le verbe au sujet (option) | pendant le test fermé |
@@ -42,6 +42,21 @@ Le lot 1 apporte le, la, les, un, une, de, à, mon, ma, mes, « parce que » : s
 - La capitale du premier mot reste (« Au parc », « L'eau »). L'apostrophe typographique tapée par l'adulte (’) vaut l'apostrophe droite.
 - Un mot fusionné garde les images de chaque case touchée (comme « j'ai ») ; « Effacer le dernier mot » retire toujours le dernier mot touché.
 - Fichiers : `grammar/Elision.kt` et ses tests ; `ConjugationTableTest` lit la liste des h aspirés au lieu de figer « tout h est muet ».
+
+### Plan d'implémentation de G1 (2026-12-03)
+
+- **Contrat** : `sentenceTokens` garde sa signature ; ses deux appelants (`BoardViewModel` : la barre, l. 304, et la phrase dite, l. 494) reçoivent les nouvelles formes sans changer. Chaque mot touché se dit encore tel quel au toucher, comme « je » aujourd'hui ; la phrase entière se dit comme la barre l'affiche.
+- **Une passe, de gauche à droite**, avec deux mots d'avance. Pour chaque mot, dans l'ordre : contraction avec le suivant, élision dans le suivant, forme de liaison, sinon tel quel. Un mot élidé (« qu' ») attend le mot suivant, calculé d'abord, et s'y colle : « parce que » « à » « le » « parc » → « parce qu'au parc » (« à » commence par une voyelle et se contracte).
+- **La queue d'une case** : la règle lit le dernier mot du libellé, après sa dernière apostrophe droite ou typographique : « que » de « parce que », « de » de « à côté de », « à » de « jusqu’à » (« jusqu’à » « le » → « jusqu’au »). C'est là que l'apostrophe typographique compte. Le mot suivant se lit entier pour « je » devant « en » ou « y » et pour « si » devant « il » ou « ils » : « je » « en colère » reste.
+- **Son voyelle** : `startsWithVowelSound` (interne, lue par les tests) sur le premier mot du suivant ; la liste `CONSONANT_SOUND_STARTS` (débuts de mot : h aspirés, plus « onz » et « oui ») est la seule liste, lue aussi par la règle de « je » pour une forme de la page (« je » « hurle » reste). Débuts choisis pour ne prendre aucun mot à h muet (« héros » laisse « héroïne », pas de « hall » qui prendrait « hallucination »).
+- **« ce »** : ajout au plan. Devant un verbe conjugué à son voyelle il s'élide (« ce » « est » → « c'est »), devant un nom ou un qualificatif il devient « cet » ; devant un infinitif ou un mot tapé, il reste (ni « c'aller » ni « cet est »).
+- **Catégories** : seul un mot de `PEOPLE`, `LITTLE_WORD` ou `NEGATION` change (les deux mots pour une contraction). « je » garde sa règle d'aujourd'hui, sans condition de catégorie, mais se lit lui aussi en queue de case (« moi je » « ai » → « moi j'ai »). Un mot tapé au clavier (sans catégorie) ne change pas.
+- **Casse** : l'élision retire la dernière lettre (« Que » → « Qu' ») ; une contraction ou une liaison reprend la capitale de la queue (« À » « le » → « Au »).
+- **Invariants** : 1 et 2, rien en réseau ; 3, aucune grille touchée ; 4, ni stockage ni `SavedWord` (le message garde les mots touchés).
+- **Observabilité** : fonction pure, aucune entrée ni sortie, rien qui puisse échouer à l'exécution. Le défaut possible est une règle fausse, attrapée par les tests ; le test du vocabulaire de base oblige à classer chaque mot en h ou en y ajouté.
+- **Envisagé et écarté** : un type de règle par transformation (interface, liste de règles) : quatre cas fixes, une passe suffit ; un nouveau fichier : `Elision.kt` reste le modèle de la phrase et grossit d'une centaine de lignes ; mots entiers au lieu de débuts pour les h aspirés : « hiboux », « hurlons » demanderaient chaque forme ; élider « je » devant un verbe de la grille à h muet : hors de G1, la grille ne sait pas si sa forme est conjuguée. **Reporté** : l'oracle LanguageTool (aucun serveur local au poste, ni script ni test producteur écrits) ; l'écoute de « l'eau », « s'il » sur la tablette.
+- **Revue du plan** (niveau standard, relue contre le code) : appelants de `sentenceTokens` et `sentenceText` (ViewModel, `MessageBar`) ; catégories du lot 1 dans `MVP-12.md` (pronoms en colonne 0, petits mots en colonne 4) ; seuls mots du vocabulaire de base en h ou y : « hôpital », « yaourt » ; seuls verbes de la table en h : habiter, habiller ; `isConjugated` posé par `onVerbFormClick`.
+- **Tests** (`ElisionTest`, `ConjugationTableTest`) : la liste du plan de test ci-dessous, plus « jusqu’à » « le » « parc », « ce » « avion », « ce » « est », « je » « en colère », « je » « hurle » pris dans la page, images gardées d'une contraction, capitales. `ConjugationTableTest` : chaque verbe de la table en h classé, et chacune de ses formes simples avec lui (un début trop étroit pour « hurler » rougit).
 
 ## G6a : verbes impersonnels
 
