@@ -328,15 +328,15 @@ data class BackupManifest(val version: Long, val boardPaths: List<String>, val p
 /** Le manifeste d'une sauvegarde de Papotons, ou un refus. */
 fun readManifest(text: String): BackupManifest = parse {
     val manifest = JSONObject(text)
-    val version = manifest.opt(KEY_BACKUP) as? Number ?: refuse(RefusalReason.NotPapotons, "No backup mark")
-    if (version.toLong() !in SINGLE_PROFILE_FORMAT_VERSION..BACKUP_FORMAT_VERSION.toLong()) refuse(RefusalReason.NotPapotons, "Backup format $version")
+    val version = (manifest.opt(KEY_BACKUP) as? Int)?.toLong() ?: refuse(RefusalReason.NotPapotons, "No whole backup mark")
+    if (version !in SINGLE_PROFILE_FORMAT_VERSION..BACKUP_FORMAT_VERSION.toLong()) refuse(RefusalReason.NotPapotons, "Backup format $version")
     val paths = manifest.optJSONObject(KEY_PATHS) ?: refuse(RefusalReason.Unreadable, "No paths")
     val boards = paths.optJSONObject(KEY_BOARDS) ?: refuse(RefusalReason.Unreadable, "No board paths")
     if (boards.length() > MAX_BOARDS) refuse(RefusalReason.TooLarge, "${boards.length()} boards")
     val boardPaths = boards.keys().asSequence().map { boards.opt(it) as? String ?: refuse(RefusalReason.Unreadable, "Board path") }.toList()
     // Un même chemin listé mille fois ferait relire mille fois la même grille.
     if (boardPaths.size != boardPaths.toSet().size) refuse(RefusalReason.Invalid, "Repeated board path")
-    if (version.toLong() == SINGLE_PROFILE_FORMAT_VERSION.toLong()) return@parse BackupManifest(version.toLong(), boardPaths, profiles = null, apps = emptyList())
+    if (version == SINGLE_PROFILE_FORMAT_VERSION.toLong()) return@parse BackupManifest(version, boardPaths, profiles = null, apps = emptyList())
     val profiles = manifest.optJSONArray(KEY_PROFILES) ?: refuse(RefusalReason.Invalid, "No profiles")
     if (profiles.length() > MAX_PROFILES) refuse(RefusalReason.TooLarge, "${profiles.length()} profiles")
     val apps = ArrayList<ProfileAppEntity>()
@@ -358,7 +358,7 @@ fun readManifest(text: String): BackupManifest = parse {
             theme = ThemeChoice.fromStored(profile.opt(KEY_THEME) as? String).storedValue,
         )
     }
-    BackupManifest(version.toLong(), boardPaths, profileEntities, apps)
+    BackupManifest(version, boardPaths, profileEntities, apps)
 }
 
 /** Absentes (sauvegarde d'avant la liste, ou aucune appli) : aucune. Leur rang devient leur position. */

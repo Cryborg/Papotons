@@ -169,6 +169,15 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `a backup mark that is not a whole number is refused`() {
+        for (mark in listOf<Any>(2.5, "2")) {
+            val manifest = JSONObject(checkNotNull(entries()[MANIFEST_PATH])).put("ext_papotons_backup", mark)
+
+            assertRefused(RefusalReason.NotPapotons) { readManifest(manifest.toString()) }
+        }
+    }
+
+    @Test
     fun `broken JSON is unreadable, not a crash`() {
         assertRefused(RefusalReason.Unreadable) { readManifest("{\"ext_papotons_backup\": 1, ") }
         assertRefused(RefusalReason.Unreadable) { readBoard("[") }
