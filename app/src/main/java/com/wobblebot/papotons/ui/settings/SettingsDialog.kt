@@ -352,7 +352,7 @@ private fun ColumnScope.SettingsHome(
             if (openProfile.isExitLocked && !content.isAppPinned) {
                 PageExplanation(stringResource(R.string.settings_exit_lock_not_pinned), Modifier.padding(bottom = ROW_VERTICAL_PADDING))
             }
-            // Échecs qui naissent sur l'accueil, chacun sous son interrupteur ; les autres restent sur leur page.
+            // The failures born on this page, each under its switch; the others stay on their own page.
             OptionFailure(content.profiles.failure, ProfileFailure.ExitLockNotSaved)
             SettingsDivider()
             SettingsSwitchRow(
@@ -554,7 +554,7 @@ private fun SettingsDialogPreview() {
             screens = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS)),
             screensState = ScreensUiState(),
             newScreenSize = BoardSize.STANDARD,
-            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT)), openProfileId = 1),
+            profiles = ProfilesUiState(persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.SLOW, theme = ThemeChoice.DARK, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false)), openProfileId = 1),
             voices = persistentListOf(),
             onlineQuestions = OnlineQuestionsSetting(isEnabled = false),
             caregivers = CaregiversUiState(persistentListOf(Caregiver(1, "Marie", codeResetAtMs = null))),

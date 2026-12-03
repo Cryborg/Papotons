@@ -85,7 +85,7 @@ class SettingsDialogTest {
     private var shareCount = 0
     private var printCount = 0
     private var signOutCount = 0
-    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT))
+    private val leoAndAnna = persistentListOf(Profile(1, "Léo", isExitLocked = true, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false), Profile(2, "Anna", isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false))
     private val screenMoves = mutableListOf<Pair<Long, Int>>()
     private val notMovedCallbacks = mutableListOf<() -> Unit>()
     private val deletedScreens = mutableListOf<Long>()

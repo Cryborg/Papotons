@@ -13,10 +13,10 @@ data class Profile(
     val voiceName: String?,
     val speechRate: SpeechRate,
     val theme: ThemeChoice,
-    /** La phrase dite en touchant sa ligne s'efface à la fin de sa lecture. */
-    val clearsSentenceAfterSpeaking: Boolean = false,
-    /** Un mot touché dans un dossier ramène l'écran à sa racine, comme le bouton Accueil. */
-    val returnsHomeAfterFolderWord: Boolean = false,
+    /** The sentence said by touching its line leaves it at the end of its reading. */
+    val clearsSentenceAfterSpeaking: Boolean,
+    /** A word touched in a folder brings the screen back to its root, as the Home button does. */
+    val returnsHomeAfterFolderWord: Boolean,
 )
 
 /**

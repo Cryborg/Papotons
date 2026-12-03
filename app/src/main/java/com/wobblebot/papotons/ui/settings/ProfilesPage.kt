@@ -76,7 +76,7 @@ fun ProfilesPage(state: ProfilesUiState, actions: ProfileActions) {
     val isFull = state.profiles.size >= MAX_PROFILES
     AddButton(stringResource(R.string.profile_add), enabled = !state.isWorking && !isFull) { editedProfileId = NEW_PROFILE }
     if (isFull) PageExplanation(stringResource(R.string.profile_limit_reached, MAX_PROFILES))
-    // L'option de sortie, la voix et la vitesse ont leur message là où elles se choisissent.
+    // The failure of an option shows where the option is chosen.
     state.failure?.takeIf { it !in OPTION_FAILURES }?.let { failure -> FailureText(stringResource(failure.message)) }
     if (editedProfileId == NEW_PROFILE) {
         ProfileDialog(

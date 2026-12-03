@@ -43,7 +43,7 @@ class PeopleDialogTest {
     private var closeCount = 0
 
     private fun profile(id: Long, name: String) =
-        Profile(id, name, isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT)
+        Profile(id, name, isExitLocked = false, voiceName = null, speechRate = SpeechRate.NORMAL, theme = ThemeChoice.LIGHT, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false)
 
     private fun show(caregivers: List<Caregiver>?, session: CaregiverSession?) {
         composeRule.setContent {

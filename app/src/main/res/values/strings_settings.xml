@@ -33,9 +33,9 @@
     <string name="settings_exit_lock_not_pinned">L\'appli n\'est pas épinglée pour l\'instant : Android le demande à chaque ouverture de Papotons.</string>
     <string name="settings_exit_lock_description">Quitter Papotons passe par le contrôle des adultes, et l\'appli demande à s\'épingler à l\'écran</string>
     <string name="settings_clears_sentence">Effacer la phrase une fois dite</string>
+    <string name="settings_clears_sentence_description">La phrase dite en touchant sa ligne s\'efface à la fin de sa lecture, et un appui long sur la ligne la retrouve</string>
     <string name="settings_returns_home">Revenir à l\'accueil après un mot d\'un dossier</string>
-    <string name="settings_returns_home_description">Un mot touché dans un dossier se dit, puis l\'écran revient à son accueil, comme avec le bouton Accueil.</string>
-    <string name="settings_clears_sentence_description">La phrase dite en touchant sa ligne s\'efface à la fin de sa lecture. Un appui long sur la ligne la retrouve.</string>
+    <string name="settings_returns_home_description">Un mot touché dans un dossier se dit, puis l\'écran revient à son accueil, comme avec le bouton Accueil</string>
     <!-- %1$s : le prénom de l'utilisateur ouvert. -->
     <string name="settings_section_grids_of">Pour %1$s</string>
     <string name="settings_section_grids">Grilles</string>

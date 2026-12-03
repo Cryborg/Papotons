@@ -38,8 +38,7 @@ fun isValidProfileName(name: String): Boolean = name.isNotBlank() && name.length
  * [speechRatePercent] : sa vitesse de parole, en pourcentage du débit de la tablette (relue par
  * `SpeechRate.fromPercent`, qui ramène une valeur inconnue à la normale). [theme] : son thème, en
  * valeur stockée de `ThemeChoice` (relue par `ThemeChoice.fromStored` : inconnue, claire).
- * [clearsSentenceAfterSpeaking] : la phrase dite s'efface de sa ligne à la fin de sa lecture ; éteint par défaut.
- * [returnsHomeAfterFolderWord] : un mot touché dans un dossier ramène l'écran à sa racine ; éteint par défaut.
+ * [clearsSentenceAfterSpeaking] and [returnsHomeAfterFolderWord]: the options of `Profile`, off by default.
  */
 @Entity(tableName = "profiles")
 data class ProfileEntity(

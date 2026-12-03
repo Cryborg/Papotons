@@ -110,7 +110,7 @@ class ThemeViewModelTest {
 
     @Test
     fun `an open user missing from the list keeps the theme shown`() = runTest(dispatcher) {
-        val profiles = MutableStateFlow(listOf(Profile(1, "Léo", isExitLocked = false, voiceName = null, SpeechRate.NORMAL, ThemeChoice.DARK)))
+        val profiles = MutableStateFlow(listOf(Profile(1, "Léo", isExitLocked = false, voiceName = null, SpeechRate.NORMAL, ThemeChoice.DARK, clearsSentenceAfterSpeaking = false, returnsHomeAfterFolderWord = false)))
         val fakeRepository = mockk<BoardRepository> {
             every { observeProfiles() } returns profiles
             every { openProfileId } returns MutableStateFlow(1L)
