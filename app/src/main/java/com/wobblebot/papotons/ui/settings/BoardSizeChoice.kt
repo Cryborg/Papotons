@@ -50,18 +50,24 @@ private val PREVIEW_BESIDE_TEXT_MIN_WIDTH = 300.dp
 private val TEXT_SPACING = 8.dp
 
 @StringRes
-internal fun BoardSize.title(): Int = when (this) {
+private fun BoardSize.label(): Int = when (this) {
     BoardSize.LARGE_CELLS -> R.string.board_size_large_cells
     BoardSize.MEDIUM -> R.string.board_size_medium
     BoardSize.STANDARD -> R.string.board_size_standard
 }
 
 @StringRes
-private fun BoardSize.description(): Int = when (this) {
+private fun BoardSize.usage(): Int = when (this) {
     BoardSize.LARGE_CELLS -> R.string.board_size_large_cells_description
     BoardSize.MEDIUM -> R.string.board_size_medium_description
     BoardSize.STANDARD -> R.string.board_size_standard_description
 }
+
+@Composable
+internal fun BoardSize.title(): String = stringResource(R.string.board_size_title, stringResource(label()), homeRowCount, homeColumnCount)
+
+@Composable
+private fun BoardSize.description(): String = stringResource(R.string.board_size_description, homeRowCount * homeColumnCount, stringResource(usage()))
 
 /**
  * Les trois tailles en cartes empilées (lisibles à police agrandie), groupe radio : le bouton radio dit
@@ -102,8 +108,8 @@ private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, onClick: () -> U
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TEXT_SPACING)) {
                     if (!isPreviewBeside) GridPreview(size.homeRowCount, size.homeColumnCount, previewColor)
-                    Text(stringResource(size.title()), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(size.description()), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(size.title(), style = MaterialTheme.typography.titleMedium)
+                    Text(size.description(), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
         }

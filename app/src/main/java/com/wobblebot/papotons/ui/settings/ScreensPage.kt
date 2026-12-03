@@ -145,7 +145,7 @@ private fun ScreenRow(screen: Screen, isFirst: Boolean, isLast: Boolean, isEnabl
         Column(modifier = Modifier.weight(1f).padding(vertical = ROW_VERTICAL_PADDING).semantics(mergeDescendants = true) {}) {
             Text(text = screen.name, style = MaterialTheme.typography.bodyLarge, maxLines = NAME_MAX_LINES, overflow = TextOverflow.Ellipsis)
             Text(
-                text = stringResource(screen.size?.title() ?: R.string.settings_board_size_unknown),
+                text = screen.size?.title() ?: stringResource(R.string.settings_board_size_unknown),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

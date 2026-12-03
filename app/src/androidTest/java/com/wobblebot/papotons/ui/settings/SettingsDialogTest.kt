@@ -537,8 +537,9 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_name)).performTextInput("École")
         composeRule.onNodeWithText(string(R.string.screen_name)).performImeAction()
         assertEquals(emptyList<Triple<String, BoardSize, Boolean>>(), createdScreens)
-        // La carte de la modale, pas la ligne « Maison, Grandes cases » de la liste derrière elle.
-        composeRule.onNode(hasText(string(R.string.board_size_large_cells)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        // The dialog's card, not the screen row behind it, which shows the same title. The dimensions are
+        // written out: composed from the size, rows then columns.
+        composeRule.onNode(hasText("Grandes cases (3\u00A0×\u00A04)") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
 

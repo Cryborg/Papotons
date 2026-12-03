@@ -123,19 +123,6 @@ class CoreVocabularyTest {
         }
     }
 
-    /** Les Réglages écrivent les dimensions de chaque taille : elles doivent suivre les grilles générées. */
-    @Test
-    fun `the dimensions shown in the settings match the home of each size`() {
-        val strings = File("src/main/res/values/strings_settings.xml").readText()
-        val names = mapOf(BoardSize.LARGE_CELLS to "board_size_large_cells", BoardSize.MEDIUM to "board_size_medium", BoardSize.STANDARD to "board_size_standard")
-        for ((size, name) in names) {
-            val shown = checkNotNull(Regex("""<string name="$name">[^<]*\((\d+)[ \u00A0]×[ \u00A0](\d+)\)</string>""").find(strings)) { "$name has no dimensions" }
-            val (rows, columns) = shown.destructured
-            val sizeHome = checkNotNull(boardsById[size.homeBoardId])
-            assertEquals(name, sizeHome.rowCount to sizeHome.columnCount, rows.toInt() to columns.toInt())
-        }
-    }
-
     @Test
     fun `the core vocabulary keeps its ids below the boards of the adult`() {
         assertTrue(seed.boards.all { it.id < FIRST_USER_BOARD_ID })
