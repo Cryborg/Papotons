@@ -168,6 +168,7 @@ private val BackupMessage.text: Int
         BackupMessage.SaveFailed -> R.string.backup_save_failed
         BackupMessage.SaveTooLarge -> R.string.backup_save_too_large
         BackupMessage.Restored -> R.string.backup_restored
+        BackupMessage.RestoredWithoutSomeImages -> R.string.backup_restored_without_some_images
         BackupMessage.Recovered -> R.string.backup_recovered
         BackupMessage.NothingRecovered -> R.string.backup_nothing_recovered
         BackupMessage.RestoreFailed -> R.string.backup_restore_failed

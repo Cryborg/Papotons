@@ -30,7 +30,7 @@ import javax.inject.Inject
 private const val TAG = "BackupViewModel"
 
 /** What the backup section says after a job. */
-enum class BackupMessage { Saved, SavedWithoutSomeImages, SaveFailed, SaveTooLarge, Restored, Recovered, NothingRecovered, RestoreFailed, NotPapotons, Unreadable, TooLarge, Invalid, NoDocumentApp }
+enum class BackupMessage { Saved, SavedWithoutSomeImages, SaveFailed, SaveTooLarge, Restored, RestoredWithoutSomeImages, Recovered, NothingRecovered, RestoreFailed, NotPapotons, Unreadable, TooLarge, Invalid, NoDocumentApp }
 
 @Immutable
 data class BackupUiState(
@@ -190,8 +190,15 @@ class BackupViewModel @Inject constructor(
     fun onConfirmRestore() {
         val pending = section.value.pendingRestore ?: return
         section.update { it.copy(pendingRestore = null, recoveryChoices = persistentListOf()) }
-        val success = if (pending.recovery == null) BackupMessage.Restored else BackupMessage.Recovered
-        work(success = success, failure = BackupMessage.RestoreFailed, isRestoring = true) { store.restore(pending) }
+        work(success = null, failure = BackupMessage.RestoreFailed, isRestoring = true) {
+            val withoutImage = store.restore(pending)
+            val message = when {
+                pending.recovery != null -> BackupMessage.Recovered
+                withoutImage == 0 -> BackupMessage.Restored
+                else -> BackupMessage.RestoredWithoutSomeImages
+            }
+            section.update { it.copy(message = message) }
+        }
     }
 
     fun onCancelRestore() {

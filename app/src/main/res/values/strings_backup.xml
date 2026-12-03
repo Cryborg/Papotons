@@ -16,6 +16,7 @@
     <string name="backup_save_failed">La sauvegarde a échoué. Réessayez ; si cela continue, l\'appareil manque peut-être de place, ou l\'emplacement choisi refuse le fichier.</string>
     <string name="backup_no_document_app">Aucune application de cet appareil ne permet de choisir un fichier.</string>
     <string name="backup_restored">Les grilles ont été restaurées.</string>
+    <string name="backup_restored_without_some_images">Les grilles ont été restaurées, mais des images manquaient à la sauvegarde ou étaient abîmées : leurs cases sont revenues sans image. Vous pouvez leur en choisir une nouvelle en modifiant la grille.</string>
     <string name="backup_recovered">Les grilles retrouvées ont été remises. Relisez chaque grille : des cases peuvent manquer ou être fausses.</string>
     <string name="backup_nothing_recovered">Rien n\'a pu être relu dans les copies abîmées. Elles sont jointes aux sauvegardes que vous enregistrez, si la place le permet, pour qu\'un expert puisse les examiner.</string>
     <string name="backup_restore_failed">La restauration a échoué. Les grilles n\'ont pas changé.</string>

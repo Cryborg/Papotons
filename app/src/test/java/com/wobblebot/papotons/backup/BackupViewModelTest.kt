@@ -50,6 +50,7 @@ class FakeBackupStore : BackupStore {
     var exportFailure: Exception? = null
     var restoreFailure: Exception? = null
     var leftOutImages = 0
+    var imagesNotPutBack = 0
     var analyzeFailure: Exception? = null
     var analyzeGate: CompletableDeferred<Unit>? = null
     /** Comme la copie bloquante du vrai magasin : une annulation n'est vue qu'à la fin de la lecture. */
@@ -79,10 +80,11 @@ class FakeBackupStore : BackupStore {
         return pending
     }
 
-    override suspend fun restore(pending: PendingRestore) {
+    override suspend fun restore(pending: PendingRestore): Int {
         restoreGate?.await()
         restoreFailure?.let { throw it }
         restored += pending
+        return imagesNotPutBack
     }
 
     override suspend fun discard() {
@@ -288,6 +290,19 @@ class BackupViewModelTest {
         assertEquals(listOf(store.pending), store.restored)
         assertNull(viewModel.uiState.value.pendingRestore)
         assertEquals(BackupMessage.Restored, viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `a restore whose images could not all be put back says so`() = runTest(dispatcher) {
+        store.imagesNotPutBack = 1
+        val viewModel = viewModel()
+        viewModel.onRestoreRequested()
+        viewModel.onRestoreDocument(document)
+
+        viewModel.onConfirmRestore()
+
+        assertEquals(listOf(store.pending), store.restored)
+        assertEquals(BackupMessage.RestoredWithoutSomeImages, viewModel.uiState.value.message)
     }
 
     @Test
@@ -600,6 +615,19 @@ class BackupViewModelTest {
         assertNull(viewModel.uiState.value.pendingRestore)
         assertTrue(viewModel.uiState.value.recoveryChoices.isEmpty())
         assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `a recovered copy says to read the boards again whatever the image count`() = runTest(dispatcher) {
+        store.imagesNotPutBack = 1
+        store.recoverable = listOf(store.recovered("Léo"))
+        val viewModel = viewModel()
+        viewModel.onSettingsOpened()
+        viewModel.onRecoverRequested()
+
+        viewModel.onConfirmRestore()
+
+        assertEquals(BackupMessage.Recovered, viewModel.uiState.value.message)
     }
 
     @Test

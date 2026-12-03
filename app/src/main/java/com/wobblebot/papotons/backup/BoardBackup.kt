@@ -103,8 +103,12 @@ interface BackupStore {
     /** Lit et valide une sauvegarde, sans rien écrire dans les grilles. */
     suspend fun analyze(source: Uri): PendingRestore
 
-    /** Remet les images, puis remplace les grilles d'un coup. Va au bout même si l'écran disparaît. */
-    suspend fun restore(pending: PendingRestore)
+    /**
+     * Puts the images back, then replaces the boards at once; goes to the end even if the screen goes
+     * away. Returns how many images pointed to by cells could not be put back (missing from the backup,
+     * or an unreadable photo): their cells came back without them. Always 0 for a recovered copy, which reads no image.
+     */
+    suspend fun restore(pending: PendingRestore): Int
 
     /** Oublie la sauvegarde lue et pas restaurée. */
     suspend fun discard()
@@ -491,24 +495,31 @@ class BoardBackup @Inject constructor(
         content
     }
 
-    override suspend fun restore(pending: PendingRestore): Unit = withContext(NonCancellable + Dispatchers.IO) {
+    override suspend fun restore(pending: PendingRestore): Int = withContext(NonCancellable + Dispatchers.IO) {
         restoreFileLock.withLock { restoreLocked(pending) }
     }
 
-    private suspend fun restoreLocked(pending: PendingRestore) {
+    private suspend fun restoreLocked(pending: PendingRestore): Int {
         // Récupérée d'une copie : ses cases ne visent que des images de l'appareil, que le ménage du
         // lancement n'efface pas tant qu'une copie existe. Rien à remettre, rien à lire d'une archive.
-        if (pending.recovery == null) restoreImages(pending) else Log.i(TAG, "Recovering copy ${pending.recovery.copyName}")
+        val withoutImage = if (pending.recovery == null) {
+            restoreImages(pending)
+        } else {
+            Log.i(TAG, "Recovering copy ${pending.recovery.copyName}")
+            0
+        }
         // Hors du `catch` du manque de mémoire : après la transaction, ce ne serait plus « rien n'a changé ».
         try {
             repository.replaceAll(pending.content, isSaved = pending.recovery == null)
         } finally {
             discardFile()
         }
+        return withoutImage
     }
 
-    private suspend fun restoreImages(pending: PendingRestore) {
-        try {
+    /** Returns how many referenced images could not be put back. */
+    private suspend fun restoreImages(pending: PendingRestore): Int {
+        return try {
             // Les images d'abord : une transaction réussie ne vise jamais une image absente. Un échec
             // ici arrête tout avant la base ; les images écrites en trop partent au ménage du lancement.
             openArchive().use { zip ->
@@ -541,6 +552,7 @@ class BoardBackup @Inject constructor(
                     if (!photos.restore(name) { zip.getInputStream(entry) }) withoutImage++
                 }
                 if (withoutImage > 0) Log.w(TAG, "$withoutImage references restored without an image")
+                withoutImage
             }
         } catch (error: OutOfMemoryError) {
             // Avant la base : un échec ordinaire, affiché, et les grilles n'ont pas changé.

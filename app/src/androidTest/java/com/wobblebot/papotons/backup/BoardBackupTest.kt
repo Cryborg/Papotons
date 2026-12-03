@@ -126,7 +126,7 @@ class BoardBackupTest {
         downloaded.delete()
 
         val pending = backup.analyze(Uri.fromFile(archive))
-        backup.restore(pending)
+        assertEquals(0, backup.restore(pending))
 
         val after = content()
         assertEquals(before.boards.toSet(), after.boards.toSet())
@@ -176,7 +176,7 @@ class BoardBackupTest {
         rewrite { name, bytes -> if (name == photoImagePath(PHOTO)) "pas une image".toByteArray() else bytes }
         crafted.copyTo(restoreFile, overwrite = true)
 
-        backup.restore(pending)
+        assertEquals(1, backup.restore(pending))
 
         assertEquals(1, repository.replacements.value)
         assertTrue(content().cells.any { it.photoFile == PHOTO })
@@ -470,7 +470,7 @@ class BoardBackupTest {
         backup.export(Uri.fromFile(archive))
         val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
         assertFalse(photoImagePath(PHOTO) in names)
-        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(1, backup.restore(backup.analyze(Uri.fromFile(archive))))
 
         // La case garde sa photo : la référence est revenue.
         assertTrue(content().cells.any { it.photoFile == PHOTO })
@@ -503,7 +503,7 @@ class BoardBackupTest {
         val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
         assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in names)
         assertTrue(repository.observeUnsavedChanges().first())
-        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(1, backup.restore(backup.analyze(Uri.fromFile(archive))))
     }
 
     @Test
@@ -528,7 +528,7 @@ class BoardBackupTest {
         assertFalse(pictogramImagePath(DOWNLOADED_PICTOGRAM) in declarations)
         assertTrue(pictogramImagePath(BUNDLED_PICTOGRAM) in declarations)
         assertTrue(repository.observeUnsavedChanges().first())
-        backup.restore(backup.analyze(Uri.fromFile(archive)))
+        assertEquals(2, backup.restore(backup.analyze(Uri.fromFile(archive))))
         assertEquals(before.withoutCellIds().cells.toSet(), content().withoutCellIds().cells.toSet())
     }
 
