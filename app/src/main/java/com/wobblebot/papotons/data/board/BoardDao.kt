@@ -12,6 +12,10 @@ import com.wobblebot.papotons.apps.MAX_APPS_PER_PROFILE
 import com.wobblebot.papotons.backup.MAX_BOARD_ID
 import com.wobblebot.papotons.backup.MAX_BOARDS
 import com.wobblebot.papotons.backup.MAX_CELLS
+import com.wobblebot.papotons.data.history.MAX_HISTORY_SENTENCES
+import com.wobblebot.papotons.data.history.SentenceHistoryEntity
+import com.wobblebot.papotons.data.history.SentenceHistoryWordEntity
+import com.wobblebot.papotons.data.history.SentenceWithWords
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
@@ -20,6 +24,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.isInsideGrid
+import com.wobblebot.papotons.grammar.SentenceWord
 import kotlinx.coroutines.flow.Flow
 
 private const val TAG = "BoardDao"
@@ -534,11 +539,44 @@ abstract class BoardDao {
     @Query("SELECT photo_file FROM cells WHERE board_id = :boardId AND photo_file IS NOT NULL")
     abstract suspend fun photoFilesOf(boardId: Long): List<String>
 
-    @Query("SELECT DISTINCT pictogram_id FROM cells WHERE pictogram_id IS NOT NULL")
+    // The sentence history too: its pictures outlive their cells.
+    @Query("SELECT pictogram_id FROM cells WHERE pictogram_id IS NOT NULL UNION SELECT pictogram_id FROM sentence_history_words WHERE pictogram_id IS NOT NULL")
     abstract suspend fun referencedPictogramIds(): List<Long>
 
-    @Query("SELECT DISTINCT photo_file FROM cells WHERE photo_file IS NOT NULL")
+    @Query("SELECT photo_file FROM cells WHERE photo_file IS NOT NULL UNION SELECT photo_file FROM sentence_history_words WHERE photo_file IS NOT NULL")
     abstract suspend fun referencedPhotoFiles(): List<String>
+
+    @Query("SELECT DISTINCT photo_file FROM sentence_history_words WHERE photo_file IS NOT NULL")
+    abstract suspend fun historyPhotoFiles(): List<String>
+
+    @Transaction
+    @Query("SELECT * FROM sentence_history WHERE profile_id = :profileId ORDER BY id DESC")
+    abstract fun observeSentenceHistory(profileId: Long): Flow<List<SentenceWithWords>>
+
+    @Transaction
+    @Query("SELECT * FROM sentence_history WHERE profile_id = :profileId")
+    abstract suspend fun sentenceHistory(profileId: Long): List<SentenceWithWords>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertHistorySentence(sentence: SentenceHistoryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    abstract suspend fun insertHistoryWords(words: List<SentenceHistoryWordEntity>)
+
+    @Query("DELETE FROM sentence_history WHERE profile_id = :profileId AND id = :sentenceId")
+    abstract suspend fun removeHistorySentence(profileId: Long, sentenceId: Long): Int
+
+    @Query("DELETE FROM sentence_history WHERE profile_id = :profileId AND id NOT IN (SELECT id FROM sentence_history WHERE profile_id = :profileId ORDER BY id DESC LIMIT :kept)")
+    abstract suspend fun keepNewestSentences(profileId: Long, kept: Int): Int
+
+    /** [words] at the head of [profileId]'s history: an equal sentence moves up instead of repeating, the oldest past the limit drops. */
+    @Transaction
+    open suspend fun recordSentence(profileId: Long, words: List<SentenceWord>) {
+        sentenceHistory(profileId).filter { it.toWords() == words }.forEach { removeHistorySentence(profileId, it.sentence.id) }
+        val sentenceId = insertHistorySentence(SentenceHistoryEntity(profileId = profileId))
+        insertHistoryWords(words.mapIndexed { position, word -> SentenceHistoryWordEntity.of(sentenceId, position, word) })
+        keepNewestSentences(profileId, MAX_HISTORY_SENTENCES)
+    }
 
     /** Une seule lecture cohérente : une base vidée entre deux requêtes ne passe pas pour une base sans image. */
     @Transaction

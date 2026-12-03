@@ -96,6 +96,8 @@ class DarkThemeCellsTest {
                         MessageBar(
                             persistentListOf(),
                             onSpeak = {},
+                            isHistoryOpen = false,
+                            onToggleHistory = {},
                             onAskQuestion = {},
                             hasQuestionButton = true,
                             onDeleteLastWord = {},

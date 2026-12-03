@@ -1,6 +1,10 @@
 package com.wobblebot.papotons.ui.board
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +20,25 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,11 +57,15 @@ private val COMPACT_WORD_PICTURE_SPACING = 4.dp
 /**
  * The current sentence, « ? » that ends it as a question, and its erase buttons, as tall as the top bar.
  * Touching the sentence says it: no separate button, which would squeeze one more target next to its neighbours.
+ * A long press, even on an empty line, opens or closes the sentences already said; while they are open,
+ * touching the line closes them without saying anything.
  */
 @Composable
 fun MessageBar(
     words: ImmutableList<SentenceToken>,
     onSpeak: () -> Unit,
+    isHistoryOpen: Boolean,
+    onToggleHistory: () -> Unit,
     onAskQuestion: () -> Unit,
     hasQuestionButton: Boolean,
     onDeleteLastWord: () -> Unit,
@@ -60,7 +73,15 @@ fun MessageBar(
     modifier: Modifier = Modifier,
 ) {
     val hasWords = words.isNotEmpty()
-    val speakLabel = stringResource(R.string.message_speak)
+    val tapLabel = stringResource(if (isHistoryOpen) R.string.sentence_history_close else R.string.message_speak)
+    val historyLabel = stringResource(if (isHistoryOpen) R.string.sentence_history_close else R.string.sentence_history)
+    val canTap = hasWords || isHistoryOpen
+    val onTap = if (isHistoryOpen) onToggleHistory else onSpeak
+    val interactionSource = remember { MutableInteractionSource() }
+    // Read by the gesture without restarting it: a recomposition mid-press must not cut a long press.
+    val currentCanTap by rememberUpdatedState(canTap)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnToggleHistory by rememberUpdatedState(onToggleHistory)
     val hint = stringResource(R.string.message_hint)
     // LazyRow ne compose que les mots visibles : TalkBack lirait une phrase tronquée.
     val sentence = if (hasWords) sentenceText(words) else hint
@@ -73,24 +94,39 @@ fun MessageBar(
         // The sentence holds pictograms: light, like the cells.
         LightCellColors {
             Surface(
-                onClick = onSpeak,
-                enabled = hasWords,
                 modifier = Modifier
                     // At least one target wide, kept by the home and « ? » thresholds of `BoardTopBar`.
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(top = barMetrics.topPadding, bottom = barMetrics.bottomPadding)
-                    // TalkBack lit toute la phrase, puis annonce l'action « Dire la phrase ».
-                    .semantics {
+                    // TalkBack lit toute la phrase, puis annonce ses actions, posées ici plutôt que par un
+                    // `clickable` : une ligne vide ne propose aucun appui simple qui ne ferait rien.
+                    .semantics(mergeDescendants = true) {
                         contentDescription = sentence
-                        // `Surface(onClick)` ne donne aucun rôle : sans lui, TalkBack ne dit pas « bouton ».
                         role = Role.Button
-                        // L'action porte elle-même la parole, sans dépendre de sa fusion avec le `clickable` de
-                        // la Surface : TalkBack et le contacteur disent la phrase (vérifié par le test instrumenté).
-                        onClick(label = speakLabel) {
-                            onSpeak()
+                        if (canTap) {
+                            onClick(label = tapLabel) {
+                                onTap()
+                                true
+                            }
+                        }
+                        onLongClick(label = historyLabel) {
+                            onToggleHistory()
                             true
                         }
+                    }
+                    .clip(BoardCardShape)
+                    .indication(interactionSource, ripple())
+                    .pointerInput(interactionSource) {
+                        detectTapGestures(
+                            onPress = { offset ->
+                                val press = PressInteraction.Press(offset)
+                                interactionSource.emit(press)
+                                interactionSource.emit(if (tryAwaitRelease()) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                            },
+                            onTap = { if (currentCanTap) currentOnTap() },
+                            onLongPress = { currentOnToggleHistory() },
+                        )
                     },
                 shape = BoardCardShape,
                 color = MaterialTheme.colorScheme.surfaceVariant,

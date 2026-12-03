@@ -158,6 +158,8 @@ data class BoardActions(
     val onAppClick: (AppLink) -> Unit = {},
     val onStartEditing: () -> Unit = {},
     val onAddScreen: () -> Unit = {},
+    val onHistorySentenceChosen: (Long) -> Unit = {},
+    val onHistorySentenceRemoved: (Long) -> Unit = {},
 )
 
 /** Branche [BoardScreen] sur son ViewModel : retour arrière, premier plan, modale de la voix. */
@@ -230,6 +232,8 @@ fun BoardRoute(
             onHome = viewModel::onHome,
             onSpeakMessage = viewModel::onSpeakMessage,
             onAskQuestion = viewModel::onAskQuestion,
+            onHistorySentenceChosen = viewModel::onHistorySentenceChosen,
+            onHistorySentenceRemoved = viewModel::onHistorySentenceRemoved,
             onDeleteLastWord = viewModel::onDeleteLastWord,
             onClearMessage = viewModel::onClearMessage,
             onSpeechAlertClick = {
@@ -726,10 +730,22 @@ fun BoardScreen(
     val hasAppsButton = isAppsButtonShown(state.isEditing, isBoardLoaded = state.board != null, hasApps = hasApps)
     // One menu at a time: opening one closes the other.
     var openMenu by rememberSaveable { mutableStateOf<BarMenuKind?>(null) }
+    // The sentences already said, opened from the sentence line: never with a bar menu.
+    var isHistoryOpen by rememberSaveable { mutableStateOf(false) }
     val isMenuOpen = openMenu != null
-    val closeMenus = { openMenu = null }
+    val closeMenus = {
+        openMenu = null
+        isHistoryOpen = false
+    }
     // Composed after the route's handlers, so it goes first: back closes the menu before leaving a folder.
-    BackHandler(enabled = isMenuOpen, onBack = closeMenus)
+    BackHandler(enabled = isMenuOpen || isHistoryOpen, onBack = closeMenus)
+    // Editing replaces the sentence line: no list left open over the edit banner.
+    LaunchedEffect(state.isEditing) { if (state.isEditing) isHistoryOpen = false }
+    /** Any other action of the top bar closes the list first. */
+    fun closingHistory(action: () -> Unit): () -> Unit = {
+        isHistoryOpen = false
+        action()
+    }
     // The list emptied in the Settings, or editing started: no empty menu left open.
     LaunchedEffect(hasAppsButton) { if (!hasAppsButton && openMenu == BarMenuKind.Apps) openMenu = null }
     val activity = LocalActivity.current
@@ -752,12 +768,12 @@ fun BoardScreen(
                         speechStatus = state.speechStatus,
                         hasLostBoards = state.hasLostBoards,
                         isMuted = state.isMuted,
-                        onBack = actions.onBack,
-                        onHome = actions.onHome,
-                        onSpeechAlertClick = actions.onSpeechAlertClick,
-                        onMutedAlertClick = actions.onMutedAlertClick,
-                        onLostBoardsAlertClick = actions.onLostBoardsAlertClick,
-                        onStartEditing = actions.onStartEditing.takeIf { state.isCaregiverMode && !state.isEditing && state.board != null },
+                        onBack = closingHistory(actions.onBack),
+                        onHome = closingHistory(actions.onHome),
+                        onSpeechAlertClick = closingHistory(actions.onSpeechAlertClick),
+                        onMutedAlertClick = closingHistory(actions.onMutedAlertClick),
+                        onLostBoardsAlertClick = closingHistory(actions.onLostBoardsAlertClick),
+                        onStartEditing = closingHistory(actions.onStartEditing).takeIf { state.isCaregiverMode && !state.isEditing && state.board != null },
                     ) { hasQuestionButton ->
                         if (state.isEditing) {
                             EditBanner(
@@ -771,15 +787,35 @@ fun BoardScreen(
                             MessageBar(
                                 words = state.message,
                                 onSpeak = actions.onSpeakMessage,
-                                onAskQuestion = actions.onAskQuestion,
+                                isHistoryOpen = isHistoryOpen,
+                                onToggleHistory = {
+                                    openMenu = null
+                                    isHistoryOpen = !isHistoryOpen
+                                },
+                                onAskQuestion = closingHistory(actions.onAskQuestion),
                                 hasQuestionButton = hasQuestionButton,
-                                onDeleteLastWord = actions.onDeleteLastWord,
-                                onClear = actions.onClearMessage,
+                                onDeleteLastWord = closingHistory(actions.onDeleteLastWord),
+                                onClear = closingHistory(actions.onClearMessage),
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                    BoardContent(state, actions, keyboardLayout, Modifier.weight(1f).fillMaxWidth())
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        BoardContent(state, actions, keyboardLayout, Modifier.fillMaxSize().then(if (isHistoryOpen) CoveredByBarMenu else Modifier))
+                        if (isHistoryOpen) {
+                            // Like a bar menu, but under the top bar only: the sentence line stays there to close it.
+                            BarMenuScrim(Modifier.matchParentSize())
+                            SentenceHistoryMenu(
+                                sentences = state.sentenceHistory,
+                                onChosen = { sentenceId ->
+                                    isHistoryOpen = false
+                                    actions.onHistorySentenceChosen(sentenceId)
+                                },
+                                onRemoved = actions.onHistorySentenceRemoved,
+                                modifier = Modifier.align(Alignment.TopStart),
+                            )
+                        }
+                    }
                 }
                 if (isMenuOpen) BarMenuScrim(Modifier.matchParentSize())
                 if (openMenu == BarMenuKind.Apps && hasAppsButton) {
@@ -817,7 +853,10 @@ fun BoardScreen(
                 },
                 boardPath = board?.path ?: persistentListOf(),
                 isAdultMenuOpen = openMenu == BarMenuKind.Adult,
-                onMoreClick = { openMenu = if (openMenu == BarMenuKind.Adult) null else BarMenuKind.Adult },
+                onMoreClick = {
+                    isHistoryOpen = false
+                    openMenu = if (openMenu == BarMenuKind.Adult) null else BarMenuKind.Adult
+                },
                 screens = board?.screens ?: persistentListOf(),
                 selectedScreenId = board?.rootId,
                 onScreenChosen = { screenId ->
@@ -849,6 +888,7 @@ fun BoardScreen(
                             closeMenus()
                         } else {
                             actions.onAppsMenuOpened()
+                            isHistoryOpen = false
                             openMenu = BarMenuKind.Apps
                         }
                     }

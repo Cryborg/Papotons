@@ -14,6 +14,7 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.CorruptedDatabaseCopies
 import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
 import com.wobblebot.papotons.data.PapotonsDatabases
+import com.wobblebot.papotons.data.history.HistorySentence
 import com.wobblebot.papotons.data.photo.CELL_PHOTOS_DIRECTORY
 import com.wobblebot.papotons.data.photo.CELL_PHOTO_NAME
 import com.wobblebot.papotons.data.pictogram.DOWNLOADED_PICTOGRAMS_DIRECTORY
@@ -30,6 +31,7 @@ import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.domain.SpeechRate
 import com.wobblebot.papotons.domain.ThemeChoice
 import com.wobblebot.papotons.domain.storableVoiceName
+import com.wobblebot.papotons.grammar.SentenceWord
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -318,8 +320,47 @@ class BoardRepository @Inject constructor(
         sentencePictures = pictures
     }
 
-    /** Une photo épargnée ici n'est plus dans aucune case : le ménage d'un lancement suivant la reprendra. */
-    private fun isInSentence(photo: String): Boolean = Picture.Photo(photo) in sentencePictures
+    /**
+     * [photos] without those a sentence of the history shows, nor, if [sparesSentence], a word of the
+     * sentence. A photo spared here is in no cell any more: the sweep of a later launch takes it back
+     * once nothing shows it. History unreadable: none is deleted, the sweep will sort them out.
+     */
+    private suspend fun photosToDelete(photos: List<String>, sparesSentence: Boolean = true): List<String> {
+        if (photos.isEmpty()) return photos
+        val inHistory = try {
+            boardDao.historyPhotoFiles().toSet()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "History photos could not be read, ${photos.size} photos kept for the sweep", exception)
+            return emptyList()
+        }
+        return photos.filterNot { it in inHistory || (sparesSentence && Picture.Photo(it) in sentencePictures) }
+    }
+
+    /** The sentences [profileId] said, newest first. */
+    fun observeSentenceHistory(profileId: Long): Flow<List<HistorySentence>> =
+        databases.observe { it.observeSentenceHistory(profileId) }.map { sentences -> sentences.map { HistorySentence(it.sentence.id, it.toWords()) } }
+
+    /** [words], just said by [profileId], at the head of their history. Not in the backup: no [write]. */
+    suspend fun recordSentence(profileId: Long, words: List<SentenceWord>) {
+        writeHistory("added to") { boardDao.recordSentence(profileId, words) }
+    }
+
+    suspend fun removeHistorySentence(profileId: Long, sentenceId: Long) {
+        writeHistory("removed from") { boardDao.removeHistorySentence(profileId, sentenceId) }
+    }
+
+    /** The history is an extra: a failure is logged, never shown, never a crash after the child spoke. */
+    private suspend fun writeHistory(change: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Sentence could not be $change the history", exception)
+        }
+    }
 
     /**
      * Supprime [profileId] et toutes ses grilles ; jamais le dernier qui a des grilles
@@ -335,7 +376,7 @@ class BoardRepository @Inject constructor(
         }
         val deleted = write { boardDao.deleteProfile(profileId) }
         Log.i(TAG, "Profile $profileId deleted with ${deleted.boardCount} boards")
-        return if (wasOpen) deleted.photoFiles else deleted.photoFiles.filterNot(::isInSentence)
+        return photosToDelete(deleted.photoFiles, sparesSentence = !wasOpen)
     }
 
     /** Les écrans de l'utilisateur à qui appartient [boardId], dans l'ordre des onglets. */
@@ -384,7 +425,7 @@ class BoardRepository @Inject constructor(
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
         val deleted = write { boardDao.deleteScreen(profileId, boardId) }
         Log.i(TAG, "Screen $boardId of profile $profileId deleted with ${deleted.boardCount} boards")
-        return deleted.photoFiles.filterNot(::isInSentence)
+        return photosToDelete(deleted.photoFiles)
     }
 
     /**
@@ -474,7 +515,7 @@ class BoardRepository @Inject constructor(
                 content.spokenText,
             )
         }
-        return previousPhoto?.takeUnless(::isInSentence)
+        return previousPhoto?.let { photosToDelete(listOf(it)).firstOrNull() }
     }
 
     /**
@@ -486,7 +527,7 @@ class BoardRepository @Inject constructor(
     suspend fun deleteCell(cell: Cell, boardId: Long, openRootBoardId: Long): List<String> {
         val deleted = write { boardDao.deleteCellAndOrphanBoards(cell.id, setOf(boardId, openRootBoardId)) }
         Log.i(TAG, "Cell ${cell.id} deleted with ${deleted.boardCount} boards")
-        return deleted.photoFiles.filterNot(::isInSentence)
+        return photosToDelete(deleted.photoFiles)
     }
 
     /**

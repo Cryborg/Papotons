@@ -30,7 +30,7 @@ data class Cell(
     /** Ce que la case dit, s'il diffère de son libellé (« Mamie » affiché, « Mamie Jeanne » dit). */
     val spokenText: String? = null,
 ) {
-    val picture: Picture? get() = photoFile?.let(Picture::Photo) ?: pictogramId?.let(Picture::Pictogram)
+    val picture: Picture? get() = storedPicture(photoFile, pictogramId)
 
     /** Ce qui se dit et entre dans la phrase. */
     val spoken: String get() = spokenText ?: label
@@ -43,6 +43,13 @@ sealed interface Picture {
 
     data class Photo(val fileName: String) : Picture
 }
+
+/** A picture stored as two columns: the photo wins over the pictogram. */
+fun storedPicture(photoFile: String?, pictogramId: Long?): Picture? = photoFile?.let(Picture::Photo) ?: pictogramId?.let(Picture::Pictogram)
+
+val Picture?.storedPhotoFile: String? get() = (this as? Picture.Photo)?.fileName
+
+val Picture?.storedPictogramId: Long? get() = (this as? Picture.Pictogram)?.id
 
 @Immutable
 data class Board(

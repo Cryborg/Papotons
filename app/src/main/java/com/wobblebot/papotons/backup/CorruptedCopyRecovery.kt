@@ -31,7 +31,7 @@ private const val FIRST_SCHEMA_WITH_SCREENS = 5
 internal const val FIRST_SCHEMA_WITH_PROFILE_APPS = 10
 
 /** Le schéma de la version actuelle de la base (`InvariantsTest` tient l'égalité). */
-private const val LATEST_SCHEMA = 10
+private const val LATEST_SCHEMA = 11
 
 /** Grilles qui doivent viser un utilisateur absent pour qu'il soit refait quand d'autres se relisent. */
 private const val MIN_BOARDS_TO_REBUILD_A_PROFILE = 2

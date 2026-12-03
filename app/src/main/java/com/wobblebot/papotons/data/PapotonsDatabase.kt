@@ -11,6 +11,8 @@ import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.Migration4To5
 import com.wobblebot.papotons.data.board.Migration9To10
 import com.wobblebot.papotons.R
+import com.wobblebot.papotons.data.history.SentenceHistoryEntity
+import com.wobblebot.papotons.data.history.SentenceHistoryWordEntity
 import com.wobblebot.papotons.data.profile.Migration3To4
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
@@ -21,8 +23,15 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
  * dans `app/schemas/` et versionné.
  */
 @Database(
-    entities = [ProfileEntity::class, BoardEntity::class, CellEntity::class, ProfileAppEntity::class],
-    version = 10,
+    entities = [
+        ProfileEntity::class,
+        BoardEntity::class,
+        CellEntity::class,
+        ProfileAppEntity::class,
+        SentenceHistoryEntity::class,
+        SentenceHistoryWordEntity::class,
+    ],
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -32,6 +41,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10, spec = Migration9To10::class),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class PapotonsDatabase : RoomDatabase() {

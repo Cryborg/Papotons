@@ -337,4 +337,36 @@ class MigrationTest {
             database.close()
         }
     }
+
+    /** Version 11: an empty history of sentences, cleared with its user; nothing else moves (invariant 4). */
+    @Test
+    fun version10GainsAnEmptySentenceHistoryAndKeepsEverything() {
+        helper.createDatabase(DATABASE_NAME, 10).apply {
+            execSQL("INSERT INTO profiles (id, name, start_board_id, is_exit_locked, voice_name, speech_rate_percent, theme) VALUES (1, 'Léo', NULL, 0, 'fr-a', 80, 'dark')")
+            execSQL("INSERT INTO boards (id, name, row_count, column_count, profile_id, core_board_id, screen_position) VALUES (1, 'home', 2, 2, 1, 1, 0)")
+            execSQL("INSERT INTO cells (id, board_id, grid_row, grid_column, label, linked_board_id, pictogram_id, word_category, photo_file, spoken_text) VALUES (3, 1, 0, 1, 'eau', NULL, 7, 'NOUN', 'cell-3.jpg', NULL)")
+            close()
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 11, true).apply {
+            query("SELECT COUNT(*) FROM sentence_history").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            query("SELECT name, is_exit_locked, voice_name, speech_rate_percent, theme FROM profiles").use {
+                it.moveToFirst()
+                assertEquals(listOf<Any?>("Léo", 0, "fr-a", 80, "dark"), listOf(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3), it.getString(4)))
+            }
+            query("SELECT label, pictogram_id, photo_file FROM cells").use {
+                it.moveToFirst()
+                assertEquals(listOf<Any?>("eau", 7L, "cell-3.jpg"), listOf(it.getString(0), it.getLong(1), it.getString(2)))
+            }
+            // The foreign key came with the new table: a user's sentences leave with the user.
+            execSQL("PRAGMA foreign_keys = ON")
+            execSQL("INSERT INTO sentence_history (id, profile_id) VALUES (1, 1)")
+            execSQL("INSERT INTO sentence_history_words (sentence_id, position, label, word_category, pictogram_id, photo_file, is_conjugated) VALUES (1, 0, 'eau', NULL, NULL, NULL, 0)")
+            execSQL("DELETE FROM cells")
+            execSQL("DELETE FROM boards")
+            execSQL("DELETE FROM profiles")
+            query("SELECT COUNT(*) FROM sentence_history_words").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            close()
+        }
+    }
 }

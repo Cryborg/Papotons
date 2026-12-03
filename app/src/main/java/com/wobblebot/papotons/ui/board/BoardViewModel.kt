@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wobblebot.papotons.data.DATABASE_REPLACEMENT_TIMEOUT_MS
 import com.wobblebot.papotons.data.board.BoardRepository
+import com.wobblebot.papotons.data.history.HistorySentence
 import com.wobblebot.papotons.data.photo.PhotoStore
 import com.wobblebot.papotons.data.pictogram.ArasaacClient
 import com.wobblebot.papotons.data.pictogram.PictogramStore
@@ -153,6 +154,11 @@ class BoardViewModel @Inject constructor(
      * [savedState] either, like the forms page: the word typed goes with it, even with the process.
      */
     private val keyboard = MutableStateFlow<KeyboardInput?>(null)
+
+    /** The open user's sentence history, newest first; empty before the home board is open. */
+    private val sentenceHistory: StateFlow<List<HistorySentence>> = repository.openProfileId
+        .flatMapLatest { profileId -> if (profileId == null) flowOf(emptyList()) else repository.observeSentenceHistory(profileId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Vide jusqu'à la fin de sa lecture : un appui long d'ici là parle comme un appui simple. */
     private var conjugationTable = ConjugationTable.EMPTY
@@ -313,8 +319,12 @@ class BoardViewModel @Inject constructor(
                 editor = secondary.editor,
                 pictogramSearch = secondary.pictogramSearch,
             )
-        }.combine(combine(verbForms, keyboard, ::Pair)) { state, (page, typing) ->
-            state.copy(verbForms = page, keyboard = typing)
+        }.combine(combine(verbForms, keyboard, sentenceHistory, ::Triple)) { state, (page, typing, history) ->
+            state.copy(
+                verbForms = page,
+                keyboard = typing,
+                sentenceHistory = history.map { SaidSentence(it.id, sentenceTokens(it.words).toImmutableList()) }.toImmutableList(),
+            )
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BoardUiState())
 
@@ -494,6 +504,19 @@ class BoardViewModel @Inject constructor(
         val text = sentenceText(sentenceTokens(words))
         if (endsWithQuestion(words)) speaker.ask(text) else speaker.speak(text, interrupt = true)
         mediaVolume.refresh()
+        val profileId = repository.openProfileId.value ?: return
+        viewModelScope.launch { repository.recordSentence(profileId, words) }
+    }
+
+    /** A sentence of the history back in the line, in place of the one there, without saying it. */
+    fun onHistorySentenceChosen(sentenceId: Long) {
+        val words = sentenceHistory.value.firstOrNull { it.id == sentenceId }?.words ?: return
+        message.value = words.toPersistentList()
+    }
+
+    fun onHistorySentenceRemoved(sentenceId: Long) {
+        val profileId = repository.openProfileId.value ?: return
+        viewModelScope.launch { repository.removeHistorySentence(profileId, sentenceId) }
     }
 
     /** Ends the sentence with « ? » (once) and says it, as a question. */

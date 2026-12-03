@@ -1,7 +1,9 @@
 package com.wobblebot.papotons.ui.board
 
-import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.domain.storedPhotoFile
+import com.wobblebot.papotons.domain.storedPictogramId
+import com.wobblebot.papotons.domain.storedPicture
 import com.wobblebot.papotons.grammar.SentenceWord
 import java.io.Serializable
 
@@ -19,23 +21,12 @@ internal data class SavedWord(
     // Un état sauvé sans ce champ se relit avec `false` (sérialisation Java).
     val isConjugated: Boolean = false,
 ) : Serializable {
-    fun toSentenceWord() = SentenceWord(
-        label,
-        WordCategory.fromStoredName(categoryName),
-        photoFile?.let(Picture::Photo) ?: pictogramId?.let(Picture::Pictogram),
-        isConjugated,
-    )
+    fun toSentenceWord() = SentenceWord(label, WordCategory.fromStoredName(categoryName), storedPicture(photoFile, pictogramId), isConjugated)
 
     companion object {
         private const val serialVersionUID = 1L
 
-        fun from(word: SentenceWord): SavedWord {
-            val picture = word.picture
-            return when (picture) {
-                is Picture.Pictogram -> SavedWord(word.label, word.category?.name, picture.id, null, word.isConjugated)
-                is Picture.Photo -> SavedWord(word.label, word.category?.name, null, picture.fileName, word.isConjugated)
-                null -> SavedWord(word.label, word.category?.name, null, null, word.isConjugated)
-            }
-        }
+        fun from(word: SentenceWord) =
+            SavedWord(word.label, word.category?.name, word.picture.storedPictogramId, word.picture.storedPhotoFile, word.isConjugated)
     }
 }

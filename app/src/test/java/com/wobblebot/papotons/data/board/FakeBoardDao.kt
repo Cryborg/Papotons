@@ -1,6 +1,9 @@
 package com.wobblebot.papotons.data.board
 
 import android.database.sqlite.SQLiteConstraintException
+import com.wobblebot.papotons.data.history.SentenceHistoryEntity
+import com.wobblebot.papotons.data.history.SentenceHistoryWordEntity
+import com.wobblebot.papotons.data.history.SentenceWithWords
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.NO_PROFILE
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
@@ -20,9 +23,9 @@ private const val SQLITE_MAX_BOUND_PARAMETERS = 999
 
 /**
  * Hérite des corps des transactions (`seedIfEmpty`, `insertWord`, `insertFolder`, `insertFolderLink`, `deleteCellAndOrphanBoards`, `moveCell`,
- * `insertProfileWithCoreVocabulary`, `deleteProfile`, `addApp`, `setAppMinutes`), sans leur annulation en cas d'échec.
+ * `insertProfileWithCoreVocabulary`, `deleteProfile`, `addApp`, `setAppMinutes`, `recordSentence`), sans leur annulation en cas d'échec.
  * Imite l'index unique des positions, la CASCADE et le RESTRICT des cases, la clé étrangère des
- * grilles vers leur utilisateur et celle des applis (CASCADE), uniquement sur les nouvelles écritures ; la vraie Room se teste
+ * grilles vers leur utilisateur, celles des applis et de l'historique des phrases (CASCADE), uniquement sur les nouvelles écritures ; la vraie Room se teste
  * dans BoardDaoTest.
  *
  * Commodité de départ : une grille de [boards] sans utilisateur est rangée chez l'utilisateur 1 (créé
@@ -234,7 +237,7 @@ class FakeBoardDao(
 
     override suspend fun deleteAllProfiles() {
         profiles.value = emptyList()
-        removeAppsOfMissingProfiles()
+        removeRowsOfMissingProfiles()
     }
 
     /** Comme Room, qui n'émet qu'après la transaction : jamais une base vide entre les deux. */
@@ -248,9 +251,56 @@ class FakeBoardDao(
         }
     }
 
-    override suspend fun referencedPictogramIds(): List<Long> = cells.value.mapNotNull { it.pictogramId }.distinct()
+    override suspend fun referencedPictogramIds(): List<Long> = (cells.value.mapNotNull { it.pictogramId } + historyWords.value.mapNotNull { it.pictogramId }).distinct()
 
-    override suspend fun referencedPhotoFiles(): List<String> = cells.value.mapNotNull { it.photoFile }.distinct()
+    override suspend fun referencedPhotoFiles(): List<String> = (cells.value.mapNotNull { it.photoFile } + historyPhotoFiles()).distinct()
+
+    val historySentences = MutableStateFlow<List<SentenceHistoryEntity>>(emptyList())
+    val historyWords = MutableStateFlow<List<SentenceHistoryWordEntity>>(emptyList())
+
+    /** Thrown by every write of the history while set: a lost or full database. */
+    var historyWriteFailure: RuntimeException? = null
+
+    override suspend fun historyPhotoFiles(): List<String> = historyWords.value.mapNotNull { it.photoFile }.distinct()
+
+    override fun observeSentenceHistory(profileId: Long): Flow<List<SentenceWithWords>> =
+        combine(historySentences, historyWords) { sentences, words -> historyOf(sentences, words, profileId) }
+
+    override suspend fun sentenceHistory(profileId: Long): List<SentenceWithWords> = historyOf(historySentences.value, historyWords.value, profileId)
+
+    private fun historyOf(sentences: List<SentenceHistoryEntity>, words: List<SentenceHistoryWordEntity>, profileId: Long) =
+        sentences.filter { it.profileId == profileId }.sortedByDescending { it.id }.map { sentence -> SentenceWithWords(sentence, words.filter { it.sentenceId == sentence.id }) }
+
+    /** Imite la clé étrangère vers l'utilisateur ; les ids montent, comme l'auto-incrément. */
+    override suspend fun insertHistorySentence(sentence: SentenceHistoryEntity): Long {
+        historyWriteFailure?.let { throw it }
+        if (profiles.value.none { it.id == sentence.profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (sentence of profile ${sentence.profileId})")
+        val id = (historySentences.value.maxOfOrNull { it.id } ?: 0) + 1
+        historySentences.value += sentence.copy(id = id)
+        return id
+    }
+
+    override suspend fun insertHistoryWords(words: List<SentenceHistoryWordEntity>) {
+        historyWords.value += words
+    }
+
+    override suspend fun removeHistorySentence(profileId: Long, sentenceId: Long): Int {
+        historyWriteFailure?.let { throw it }
+        return removeSentences { it.profileId == profileId && it.id == sentenceId }
+    }
+
+    override suspend fun keepNewestSentences(profileId: Long, kept: Int): Int {
+        val newest = historySentences.value.filter { it.profileId == profileId }.sortedByDescending { it.id }.take(kept).map { it.id }.toSet()
+        return removeSentences { it.profileId == profileId && it.id !in newest }
+    }
+
+    /** Comme la CASCADE de `sentence_history_words.sentence_id`. */
+    private fun removeSentences(predicate: (SentenceHistoryEntity) -> Boolean): Int {
+        val removed = historySentences.value.filter(predicate).map { it.id }.toSet()
+        historySentences.value = historySentences.value.filterNot { it.id in removed }
+        historyWords.value = historyWords.value.filterNot { it.sentenceId in removed }
+        return removed.size
+    }
 
     override suspend fun countLinksTo(boardId: Long): Int = cells.value.count { it.linkedBoardId == boardId }
 
@@ -314,7 +364,7 @@ class FakeBoardDao(
         if (boards.value.any { it.profileId == profileId }) throw SQLiteConstraintException("FOREIGN KEY constraint failed (RESTRICT)")
         val before = profiles.value.size
         profiles.value = profiles.value.filterNot { it.id == profileId }
-        removeAppsOfMissingProfiles()
+        removeRowsOfMissingProfiles()
         return before - profiles.value.size
     }
 
@@ -416,14 +466,15 @@ class FakeBoardDao(
         val withBoards = boards.value.map { it.profileId }.toSet()
         val before = profiles.value.size
         profiles.value = profiles.value.filter { it.id in withBoards }
-        removeAppsOfMissingProfiles()
+        removeRowsOfMissingProfiles()
         return before - profiles.value.size
     }
 
-    /** Comme la CASCADE de `profile_apps.profile_id`. */
-    private fun removeAppsOfMissingProfiles() {
+    /** Comme les CASCADE de `profile_apps.profile_id` et de `sentence_history.profile_id`. */
+    private fun removeRowsOfMissingProfiles() {
         val profileIds = profiles.value.map { it.id }.toSet()
         apps.value = apps.value.filter { it.profileId in profileIds }
+        removeSentences { it.profileId !in profileIds }
     }
 
     override suspend fun allApps(): List<ProfileAppEntity> = apps.value.sortedWith(compareBy({ it.profileId }, { it.position }))

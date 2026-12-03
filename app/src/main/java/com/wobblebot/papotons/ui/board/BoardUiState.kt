@@ -42,6 +42,10 @@ data class CaregiverSession(val caregiverId: Long?) {
     fun caregiverName(caregivers: List<Caregiver>?): String? = caregiverId?.let { id -> caregivers?.firstOrNull { it.id == id }?.name }
 }
 
+/** A sentence of the history, as its line shows it; [id] picks it or removes it. */
+@Immutable
+data class SaidSentence(val id: Long, val words: ImmutableList<SentenceToken>)
+
 @Immutable
 data class BoardUiState(
     /** `null` tant que l'accueil n'est pas lu (au premier lancement, le temps d'insérer le vocabulaire de base). */
@@ -71,6 +75,8 @@ data class BoardUiState(
     val verbForms: VerbFormsPage? = null,
     /** The child's keyboard and the word being typed; `null`: closed. */
     val keyboard: KeyboardInput? = null,
+    /** The sentences the open user said, newest first. */
+    val sentenceHistory: ImmutableList<SaidSentence> = persistentListOf(),
 ) {
     val isSettingsOpen: Boolean get() = settingsPage != null
 

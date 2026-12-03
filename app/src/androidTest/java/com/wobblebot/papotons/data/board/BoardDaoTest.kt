@@ -6,10 +6,14 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wobblebot.papotons.data.PapotonsDatabase
+import com.wobblebot.papotons.data.history.MAX_HISTORY_SENTENCES
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.HOME_BOARD_ID
+import com.wobblebot.papotons.domain.Picture
+import com.wobblebot.papotons.domain.WordCategory
+import com.wobblebot.papotons.grammar.SentenceWord
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -511,5 +515,67 @@ class BoardDaoTest {
         boardDao.deleteProfile(anna)
 
         assertEquals(listOf(LEO.id), boardDao.allApps().map { it.profileId }.distinct())
+    }
+
+    private fun sentence(vararg labels: String, photo: String? = null) =
+        labels.map { SentenceWord(it, category = null, picture = photo?.let(Picture::Photo)) }
+
+    private suspend fun historyOf(profileId: Long) = boardDao.sentenceHistory(profileId).sortedByDescending { it.sentence.id }.map { it.toWords() }
+
+    @Test
+    fun aSentenceSaidAgainMovesToTheHeadAndTheOldestDropsPastTheLimit() = runBlocking {
+        boardDao.recordSentence(LEO.id, sentence("je", "veux"))
+        boardDao.recordSentence(LEO.id, sentence("eau"))
+        boardDao.recordSentence(LEO.id, sentence("je", "veux"))
+        assertEquals(listOf(sentence("je", "veux"), sentence("eau")), historyOf(LEO.id))
+
+        repeat(MAX_HISTORY_SENTENCES) { index -> boardDao.recordSentence(LEO.id, sentence("mot$index")) }
+
+        val history = historyOf(LEO.id)
+        assertEquals(MAX_HISTORY_SENTENCES, history.size)
+        assertEquals(sentence("mot${MAX_HISTORY_SENTENCES - 1}"), history.first())
+        assertEquals(sentence("mot0"), history.last())
+    }
+
+    @Test
+    fun theWordsOfASentenceComeBackInTheirOrder() = runBlocking {
+        val words = listOf(
+            SentenceWord("je", WordCategory.PEOPLE, Picture.Pictogram(6632)),
+            SentenceWord("ai", WordCategory.VERB, Picture.Photo("cell-9.jpg"), isConjugated = true),
+            SentenceWord("faim", category = null, picture = null),
+        )
+
+        boardDao.recordSentence(LEO.id, words)
+
+        assertEquals(listOf(words), historyOf(LEO.id))
+    }
+
+    @Test
+    fun aUserDeletedOrReplacedTakesTheirHistoryWithThem() = runBlocking {
+        val anna = ProfileEntity(id = 2, name = "Anna", startBoardId = null)
+        boardDao.insertProfile(anna)
+        boardDao.insertAll(listOf(home, BoardEntity(id = 3, name = "anna", rowCount = 1, columnCount = 1, profileId = 2, screenPosition = 0)), emptyList())
+        boardDao.recordSentence(LEO.id, sentence("je"))
+        boardDao.recordSentence(anna.id, sentence("papa"))
+
+        boardDao.deleteProfile(anna.id)
+        assertTrue(boardDao.sentenceHistory(anna.id).isEmpty())
+        assertEquals(1, boardDao.sentenceHistory(LEO.id).size)
+
+        boardDao.replaceAll(listOf(LEO), listOf(home), emptyList(), apps = emptyList())
+        assertTrue(boardDao.sentenceHistory(LEO.id).isEmpty())
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM sentence_history_words").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+    }
+
+    @Test
+    fun picturesShownOnlyByTheHistoryStayReferenced() = runBlocking {
+        boardDao.insertAll(listOf(home), listOf(word(0, 0, "a").copy(pictogramId = 11, photoFile = "cell.jpg")))
+        boardDao.recordSentence(LEO.id, listOf(SentenceWord("mamie", null, Picture.Photo("mamie.jpg")), SentenceWord("chat", null, Picture.Pictogram(12))))
+
+        val referenced = boardDao.referencedImages()
+
+        assertEquals(setOf(11L, 12L), referenced.pictogramIds)
+        assertEquals(setOf("cell.jpg", "mamie.jpg"), referenced.photoFiles)
+        assertEquals(listOf("mamie.jpg"), boardDao.historyPhotoFiles())
     }
 }
