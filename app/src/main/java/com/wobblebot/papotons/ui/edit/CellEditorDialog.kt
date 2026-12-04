@@ -200,26 +200,6 @@ private fun CellEditor(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { heading() },
                 )
-                OutlinedTextField(
-                    value = label,
-                    // Une ligne : la case ne coupe ses mots qu'aux espaces.
-                    onValueChange = { typed ->
-                        label = typed.replace('\n', ' ').takeWhole(MAX_LABEL_LENGTH)
-                        isLabelMissing = false
-                    },
-                    label = { Text(stringResource(R.string.editor_label)) },
-                    singleLine = true,
-                    isError = isLabelMissing,
-                    supportingText = if (isLabelMissing) {
-                        { Text(stringResource(R.string.editor_label_required), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(labelFocus),
-                )
                 if (existing == null) {
                     EditorSection(R.string.editor_kind) {
                         FlowRow(
@@ -245,6 +225,26 @@ private fun CellEditor(
                         onFolderChosen(choice)
                     }
                 }
+                OutlinedTextField(
+                    value = label,
+                    // Une ligne : la case ne coupe ses mots qu'aux espaces.
+                    onValueChange = { typed ->
+                        label = typed.replace('\n', ' ').takeWhole(MAX_LABEL_LENGTH)
+                        isLabelMissing = false
+                    },
+                    label = { Text(stringResource(R.string.editor_label)) },
+                    singleLine = true,
+                    isError = isLabelMissing,
+                    supportingText = if (isLabelMissing) {
+                        { Text(stringResource(R.string.editor_label_required), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(labelFocus),
+                )
                 // Un dossier ne parle pas.
                 if (!isFolder) {
                     OutlinedTextField(
