@@ -93,7 +93,7 @@ data class DatabaseSnapshot(
     val apps: List<ProfileAppEntity>,
 )
 
-/** Les pictos (embarqués ou téléchargés) et les photos visés par les cases, lus d'un coup avec le nombre de grilles. */
+/** Les pictos (embarqués ou téléchargés) et les photos visés par les cases et par l'historique des phrases, lus d'un coup avec le nombre de grilles. */
 data class ReferencedImages(val boardCount: Int, val pictogramIds: Set<Long>, val photoFiles: Set<String>)
 
 @Dao

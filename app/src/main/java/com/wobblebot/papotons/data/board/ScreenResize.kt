@@ -1,6 +1,7 @@
 package com.wobblebot.papotons.data.board
 
 import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.domain.isInsideGrid
 
 data class BoardDimensions(val rowCount: Int, val columnCount: Int)
 
@@ -36,7 +37,7 @@ fun blockingBoardOf(resize: Map<Long, BoardDimensions>, boards: List<BoardEntity
     return resize.entries.firstOrNull { (boardId, target) ->
         val board = boardsById[boardId] ?: return@firstOrNull false
         slotsByBoard[boardId].orEmpty().any { slot ->
-            val isVisible = slot.row in 0 until board.rowCount && slot.column in 0 until board.columnCount
+            val isVisible = isInsideGrid(slot.row, slot.column, board.rowCount, board.columnCount)
             isVisible && (slot.row >= target.rowCount || slot.column >= target.columnCount)
         }
     }?.key

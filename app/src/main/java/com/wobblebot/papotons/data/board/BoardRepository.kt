@@ -733,7 +733,7 @@ class BoardRepository @Inject constructor(
 
     /**
      * Une fois par processus, après [ensureHomeBoard] : efface les pictos téléchargés et les photos que
-     * plus aucune case ni aucun mot de la phrase ne vise. Lire, puis vérifier, puis effacer : une
+     * plus aucune case, aucun mot de la phrase ni aucune phrase de l'historique ne vise. Lire, puis vérifier, puis effacer : une
      * corruption détectée pendant la lecture vide la base et lève l'alerte ou laisse une copie, et
      * c'est après qu'on le voit. Rien n'est effacé tant qu'une perte est possible : base trouvée vide,
      * alerte levée, copie corrompue (ses images doivent survivre pour la récupérer), préférences
