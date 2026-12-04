@@ -25,7 +25,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -61,11 +63,13 @@ internal val CoveredByBarMenu: Modifier = Modifier
     .focusGroup()
 
 /**
- * Over what the menu covers while it is open: it takes every touch and closes nothing, so no entry of
- * the menu ever stands where the child expects a cell that would answer.
+ * Over what the menu covers while it is open: it takes every touch, so no cell under it ever answers.
+ * [onTouched] runs once the finger is lifted, never on the press: the touch never reaches what the
+ * scrim leaves behind. A bar menu keeps the no-op default (its entries stand where the child expects a cell).
  */
 @Composable
-internal fun BarMenuScrim(modifier: Modifier = Modifier) {
+internal fun BarMenuScrim(modifier: Modifier = Modifier, onTouched: () -> Unit = {}) {
+    val currentOnTouched by rememberUpdatedState(onTouched)
     Box(
         modifier = modifier
             .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
@@ -75,6 +79,7 @@ internal fun BarMenuScrim(modifier: Modifier = Modifier) {
                         val event = awaitPointerEvent()
                         event.changes.forEach { it.consume() }
                     } while (event.changes.any { it.pressed })
+                    currentOnTouched()
                 }
             },
     )

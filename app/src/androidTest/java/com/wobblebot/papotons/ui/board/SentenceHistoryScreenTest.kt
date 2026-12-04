@@ -9,15 +9,18 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.espresso.Espresso
@@ -52,13 +55,14 @@ class SentenceHistoryScreenTest {
     )
     private val chosen = mutableListOf<Long>()
     private var spokenCount = 0
+    private var cellClickCount = 0
 
     private fun said(id: Long, vararg words: String) = SaidSentence(id, words.map { SentenceToken(it, persistentListOf()) }.toImmutableList())
 
     /** [state] read at each composition: a test may change it, as the ViewModel would. */
     private fun show(state: () -> BoardUiState, onRemoved: (Long) -> Unit = {}) {
         val actions = BoardActions(
-            onCellClick = {},
+            onCellClick = { cellClickCount++ },
             onBack = {},
             onHome = {},
             onSpeakMessage = { spokenCount++ },
@@ -170,6 +174,18 @@ class SentenceHistoryScreenTest {
         listOf("je veux", "eau", "maman").forEach { removeButton(it).performClick() }
 
         composeRule.onNodeWithText(context.getString(R.string.sentence_history_empty)).assertIsFocused()
+    }
+
+    /** The only cell fills the grid: without the scrim, this touch would say it. */
+    @Test
+    fun touchingBesideTheListClosesItWithoutTouchingTheGrid() {
+        show(homeState)
+        line().performTouchInput { longClick() }
+
+        composeRule.onRoot().performTouchInput { click(percentOffset(0.5f, 0.8f)) }
+
+        entry("eau").assertDoesNotExist()
+        assertEquals(0, cellClickCount)
     }
 
     @Test
