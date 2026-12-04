@@ -61,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -105,6 +106,8 @@ import com.wobblebot.papotons.ui.settings.ScreenActions
 import com.wobblebot.papotons.ui.settings.ScreenDialog
 import com.wobblebot.papotons.ui.settings.ScreenDialogTarget
 import com.wobblebot.papotons.ui.settings.CREATION_FAILURES
+import com.wobblebot.papotons.ui.settings.EDIT_FAILURES
+import com.wobblebot.papotons.ui.settings.EditScreenDialog
 import com.wobblebot.papotons.ui.settings.ScreensUiState
 import com.wobblebot.papotons.ui.settings.ScreensViewModel
 import com.wobblebot.papotons.ui.settings.message
@@ -158,6 +161,7 @@ data class BoardActions(
     val onAppClick: (AppLink) -> Unit = {},
     val onStartEditing: () -> Unit = {},
     val onAddScreen: () -> Unit = {},
+    val onEditScreen: () -> Unit = {},
     val onHistorySentenceChosen: (Long) -> Unit = {},
     val onHistorySentenceRemoved: (Long) -> Unit = {},
 )
@@ -199,6 +203,7 @@ fun BoardRoute(
     var isPeopleDialogOpen by remember { mutableStateOf(false) }
     // Like the Settings' screen dialog: a rotation closes it.
     var isNewScreenDialogOpen by remember { mutableStateOf(false) }
+    var isEditScreenDialogOpen by remember { mutableStateOf(false) }
     val screensState by screensViewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     val isExitLocked = profilesState.openProfile()?.isExitLocked
@@ -266,6 +271,7 @@ fun BoardRoute(
             onSwitchKeyboardLayout = keyboardViewModel::onSwitchLayout,
             onStartEditing = viewModel::onStartEditing,
             onAddScreen = { isNewScreenDialogOpen = true },
+            onEditScreen = { isEditScreenDialogOpen = true },
         )
     }
     // User not read yet: no pinning (it would be asked at every launch of an unprotected user), but the
@@ -280,10 +286,11 @@ fun BoardRoute(
         viewModel.onReturnToForeground()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
-    // The Screens page of the Settings shows its own failures; a creation from the bar's « + » is said here.
+    // The Screens page of the Settings shows its own failures; a creation from the bar's « + » or an edit from
+    // the edit banner is said here.
     LaunchedEffect(screensState.failure) {
         val failure = screensState.failure ?: return@LaunchedEffect
-        if (failure in CREATION_FAILURES && state.settingsPage != SettingsPage.Screens) {
+        if ((failure in CREATION_FAILURES || failure in EDIT_FAILURES) && state.settingsPage != SettingsPage.Screens) {
             Toast.makeText(context, failure.message, Toast.LENGTH_LONG).show()
             screensViewModel.onShown()
         }
@@ -291,13 +298,21 @@ fun BoardRoute(
     if (isNewScreenDialogOpen) {
         NewScreenFromBarDialog(
             state = state,
-            onCreate = { name, size, withCoreVocabulary ->
-                screensViewModel.onCreate(name, size, withCoreVocabulary) { screenId ->
+            onCreate = { name, size ->
+                screensViewModel.onCreate(name, size) { screenId ->
                     // The caregiver mode may have ended during the write: the child stays where they are.
                     if (viewModel.isCaregiverModeNow) viewModel.onScreenChosen(screenId)
                 }
             },
             onClose = { isNewScreenDialogOpen = false },
+        )
+    }
+    if (isEditScreenDialogOpen) {
+        EditScreenFromBannerDialog(
+            state = state,
+            onEdit = screensViewModel::onEdit,
+            loadBlockedSizes = screensViewModel::blockedSizes,
+            onClose = { isEditScreenDialogOpen = false },
         )
     }
     // Only the Users page of the Settings shows this failure: switched from the people list, it is elsewhere.
@@ -667,17 +682,33 @@ private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
 
 /** The bar's « + »: a new screen, then shown. Never left open over the child's grid once the caregiver mode ends. */
 @Composable
-private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, BoardSize, Boolean) -> Unit, onClose: () -> Unit) {
+private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, BoardSize) -> Unit, onClose: () -> Unit) {
     LaunchedEffect(state.isCaregiverMode) { if (!state.isCaregiverMode) onClose() }
     if (!state.isCaregiverMode) return
     ScreenDialog(
         target = ScreenDialogTarget.New(state.newScreenSize),
-        onSave = { name, size, withCoreVocabulary ->
+        onSave = { name, size ->
             onClose()
-            onCreate(name, size ?: state.newScreenSize, withCoreVocabulary)
+            onCreate(name, size ?: state.newScreenSize)
         },
         onClose = onClose,
     )
+}
+
+/** The edit banner's pencil: the open screen's name and size. Closed with editing, never left over the child's grid. */
+@Composable
+private fun EditScreenFromBannerDialog(
+    state: BoardUiState,
+    onEdit: (screenId: Long, name: String, size: BoardSize?) -> Unit,
+    loadBlockedSizes: suspend (screenId: Long) -> Map<BoardSize, String>,
+    onClose: () -> Unit,
+) {
+    val board = state.board
+    val screen = board?.screens?.firstOrNull { it.id == board.rootId }?.takeIf { state.isEditing }
+    LaunchedEffect(screen == null) { if (screen == null) onClose() }
+    if (screen == null) return
+    // One state per screen: never another one's draft.
+    key(screen.id) { EditScreenDialog(screen, onEdit, loadBlockedSizes, onClose) }
 }
 
 /** The confirmations of a restore or a recovery, over the Settings, where the backup lives. */
@@ -796,6 +827,8 @@ fun BoardScreen(
                                 onDone = actions.onStopEditing,
                                 onEditFolder = actions.onEditFolder,
                                 folderName = state.board?.takeIf { it.canGoBack }?.name,
+                                onEditScreen = actions.onEditScreen,
+                                screenName = state.board?.takeIf { !it.canGoBack }?.name,
                                 hasMoveFailed = state.hasMoveFailed,
                                 modifier = Modifier.weight(1f),
                             )
@@ -819,8 +852,8 @@ fun BoardScreen(
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         BoardContent(state, actions, keyboardLayout, Modifier.fillMaxSize().then(if (isHistoryOpen) CoveredByBarMenu else Modifier))
                         if (isHistoryOpen) {
-                            // Like a bar menu, but under the top bar only: the sentence line stays there to close it.
-                            BarMenuScrim(Modifier.matchParentSize())
+                            // Under the top bar only: the sentence line stays there to close it, and so does any touch beside the list.
+                            BarMenuScrim(Modifier.matchParentSize(), onTouched = { isHistoryOpen = false })
                             SentenceHistoryMenu(
                                 sentences = state.sentenceHistory,
                                 onChosen = { sentenceId ->

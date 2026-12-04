@@ -25,6 +25,9 @@ enum class ScreenFailure { NotCreated, NotChanged, DoesNotFit, NotDeleted, NotMo
 /** What [ScreensViewModel.onCreate] fails with. */
 val CREATION_FAILURES = setOf(ScreenFailure.NotCreated, ScreenFailure.TooMany)
 
+/** What [ScreensViewModel.onEdit] fails with. */
+val EDIT_FAILURES = setOf(ScreenFailure.NotChanged, ScreenFailure.DoesNotFit)
+
 /** Les écrans eux-mêmes viennent de la grille affichée ([com.wobblebot.papotons.ui.board.DisplayedBoard.screens]). */
 @Immutable
 data class ScreensUiState(
@@ -50,8 +53,8 @@ class ScreensViewModel @Inject constructor(
     }
 
     /** [onCreated] receives the new screen's id once it is written. */
-    fun onCreate(name: String, size: BoardSize, withCoreVocabulary: Boolean, onCreated: (Long) -> Unit = {}) = work.run(::creationFailure, targetId = null) {
-        onCreated(repository.createScreen(name, size, withCoreVocabulary))
+    fun onCreate(name: String, size: BoardSize, onCreated: (Long) -> Unit = {}) = work.run(::creationFailure, targetId = null) {
+        onCreated(repository.createScreen(name, size))
     }
 
     /** The name, and the size if [size] is not `null`, together. */

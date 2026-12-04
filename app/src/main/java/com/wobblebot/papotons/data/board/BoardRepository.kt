@@ -421,15 +421,11 @@ class BoardRepository @Inject constructor(
     fun observeBoardNames(boardIds: List<Long>): Flow<Map<Long, String>> =
         databases.observe { it.observeBoards(boardIds) }.map { boards -> boards.associate { it.id to it.name } }
 
-    /**
-     * Un nouvel écran de l'utilisateur ouvert, rangé en dernier ; il ne s'ouvre pas. Vide, sauf
-     * [withCoreVocabulary] : le vocabulaire de base de [size]. Rend son id.
-     */
-    suspend fun createScreen(name: String, size: BoardSize, withCoreVocabulary: Boolean): Long {
+    /** Un nouvel écran vide de l'utilisateur ouvert, rangé en dernier ; il ne s'ouvre pas. Rend son id. */
+    suspend fun createScreen(name: String, size: BoardSize): Long {
         require(isValidProfileName(name)) { "Invalid screen name" }
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
-        val vocabulary = vocabularyOf(size)
-        val seed = if (withCoreVocabulary) vocabulary else vocabulary.emptyRoot(size.homeBoardId)
+        val seed = vocabularyOf(size).emptyRoot(size.homeBoardId)
         val boardId = write { boardDao.insertScreen(profileId, name, seed, size.homeBoardId) }
         Log.i(TAG, "Screen $boardId created for profile $profileId with ${seed.boards.size} boards")
         return boardId

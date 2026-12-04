@@ -33,9 +33,9 @@ private val BANNER_SPACING = 8.dp
 private const val BANNER_MAX_LINES = 2
 
 /**
- * « Terminer », the only way out of editing, stays written as long as it leaves a target for the
- * title, the only access to editing a folder: pencil, button margins and spacing make the fixed
- * part; the word grows with the font.
+ * « Terminer », the only way out of editing, stays written as long as it leaves room for a pencil (the
+ * folder's title, or the screen's button beside « Terminer »): pencil, button margins and spacing make
+ * the fixed part; the word grows with the font.
  */
 private val WRITTEN_DONE_FIXED_WIDTH = 104.dp
 private val DONE_LABEL_WIDTH = 64.dp
@@ -47,12 +47,15 @@ private val WRITTEN_FOLDER_TITLE_MIN_WIDTH = 96.dp
  * À la place de la phrase en édition, dans la même barre à hauteur fixe : rien ne bouge (invariant 3).
  * [hasMoveFailed] : un déplacement de case a échoué, dit à la place du titre (la barre ne grandit pas).
  * [folderName] : le dossier ouvert, `null` sur un écran ; [onEditFolder] l'ouvre dans l'éditeur.
+ * [screenName] : l'écran ouvert, `null` dans un dossier ; [onEditScreen] ouvre son nom et sa taille.
  */
 @Composable
 fun EditBanner(
     onDone: () -> Unit,
     onEditFolder: () -> Unit,
     folderName: String?,
+    onEditScreen: () -> Unit,
+    screenName: String?,
     hasMoveFailed: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -62,6 +65,8 @@ fun EditBanner(
             onDone = onDone,
             onEditFolder = onEditFolder,
             folderName = folderName,
+            onEditScreen = onEditScreen,
+            screenName = screenName,
             isDoneWritten = maxWidth >= WRITTEN_DONE_FIXED_WIDTH + DONE_LABEL_WIDTH * fontScale,
             hasMoveFailed = hasMoveFailed,
         )
@@ -73,6 +78,8 @@ private fun BannerRow(
     onDone: () -> Unit,
     onEditFolder: () -> Unit,
     folderName: String?,
+    onEditScreen: () -> Unit,
+    screenName: String?,
     isDoneWritten: Boolean,
     hasMoveFailed: Boolean,
 ) {
@@ -108,6 +115,12 @@ private fun BannerRow(
                         liveRegion = LiveRegionMode.Polite
                     },
             )
+        }
+        // Pas dans un dossier : le crayon du titre y modifie déjà le dossier, deux crayons se confondraient.
+        if (screenName != null) {
+            IconButton(onClick = onEditScreen) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.screen_edit_description, screenName))
+            }
         }
         if (isDoneWritten) {
             Button(onClick = onDone) {

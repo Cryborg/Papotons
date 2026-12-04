@@ -582,7 +582,7 @@ private fun SettingsDialogPreview() {
             onThemeChosen = { _, _ -> },
         ),
         caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-        screenActions = ScreenActions(onCreate = { _, _, _ -> }, onEdit = { _, _, _ -> }, loadBlockedSizes = { emptyMap() }, onDelete = {}, onMove = { _, _, _ -> }),
+        screenActions = ScreenActions(onCreate = { _, _ -> }, onEdit = { _, _, _ -> }, loadBlockedSizes = { emptyMap() }, onDelete = {}, onMove = { _, _, _ -> }),
         voiceActions = VoiceActions(onChosen = { _, _ -> }, onSpeechRateChosen = { _, _ -> }, onPreview = { _, _, _ -> }, onOnlineQuestionsChanged = {}),
         appsActions = AppsSettingsActions(loadApps = { persistentListOf() }, onAdd = {}, onMinutesChosen = { _, _ -> }, onRemove = {}, onAllowOverlay = {}),
         onPageChosen = {},

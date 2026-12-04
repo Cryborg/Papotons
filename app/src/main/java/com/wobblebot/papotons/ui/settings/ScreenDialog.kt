@@ -2,28 +2,22 @@ package com.wobblebot.papotons.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -33,8 +27,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.profile.normalizedProfileName
 import com.wobblebot.papotons.domain.BoardSize
+import com.wobblebot.papotons.domain.Screen
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableMap
 
 private val FIELD_SPACING = 8.dp
 
@@ -51,14 +47,14 @@ sealed interface ScreenDialogTarget {
 }
 
 /**
- * Créer un écran (nom, taille, vide ou avec le vocabulaire de base) ou en modifier un (nom, taille). Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
+ * Créer un écran vide (nom, taille) ou en modifier un (nom, taille). Rien n'est sauvé (`remember`), comme la modale des utilisateurs : une
  * rotation la ferme, et aucun brouillon ne revient après la mort du processus. Le corps défile : nom,
- * tailles, case à cocher et clavier ouvert sur un téléphone couché ne tiennent pas d'un coup.
+ * tailles et clavier ouvert sur un téléphone couché ne tiennent pas d'un coup.
  */
 @Composable
 fun ScreenDialog(
     target: ScreenDialogTarget,
-    onSave: (name: String, size: BoardSize?, withCoreVocabulary: Boolean) -> Unit,
+    onSave: (name: String, size: BoardSize?) -> Unit,
     onClose: () -> Unit,
 ) {
     val existing = target as? ScreenDialogTarget.Existing
@@ -72,12 +68,11 @@ fun ScreenDialog(
             }
         )
     }
-    var withCoreVocabulary by remember { mutableStateOf(false) }
     var isNameMissing by remember { mutableStateOf(false) }
     val save = {
         val normalized = normalizedProfileName(name)
         isNameMissing = normalized.isEmpty()
-        if (!isNameMissing) onSave(normalized, size, withCoreVocabulary)
+        if (!isNameMissing) onSave(normalized, size)
     }
     AlertDialog(
         onDismissRequest = onClose,
@@ -102,7 +97,6 @@ fun ScreenDialog(
                 Text(stringResource(R.string.settings_board_size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 if (existing == null) {
                     BoardSizeChoice(selected = size, onChosen = { size = it })
-                    CoreVocabularyChoice(isChecked = withCoreVocabulary, onCheckedChange = { withCoreVocabulary = it })
                 } else {
                     Text(stringResource(R.string.screen_size_explanation), style = MaterialTheme.typography.bodyMedium)
                     BoardSizeChoice(
@@ -123,31 +117,33 @@ fun ScreenDialog(
     )
 }
 
-/** Toute la ligne coche la case, lue d'un bloc par TalkBack. */
+/**
+ * Name and size of [screen], from the Settings or the edit banner; the sizes where it would not fit are greyed
+ * once read. [onEdit] runs only when something changed, [size] `null` when the size stays.
+ */
 @Composable
-private fun CoreVocabularyChoice(isChecked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FIELD_SPACING),
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .toggleable(value = isChecked, role = Role.Checkbox, onValueChange = onCheckedChange),
-    ) {
-        Checkbox(checked = isChecked, onCheckedChange = null)
-        Column {
-            Text(stringResource(R.string.screen_core_vocabulary), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(R.string.screen_core_vocabulary_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+internal fun EditScreenDialog(
+    screen: Screen,
+    onEdit: (screenId: Long, name: String, size: BoardSize?) -> Unit,
+    loadBlockedSizes: suspend (screenId: Long) -> Map<BoardSize, String>,
+    onClose: () -> Unit,
+) {
+    val blockedSizes by produceState<ImmutableMap<BoardSize, String>?>(null) {
+        value = loadBlockedSizes(screen.id).filterKeys { it != screen.size }.toImmutableMap()
     }
+    ScreenDialog(
+        target = ScreenDialogTarget.Existing(screen.name, screen.size, blockedSizes),
+        onSave = { name, size ->
+            onClose()
+            val newSize = size?.takeIf { it != screen.size }
+            if (name != screen.name || newSize != null) onEdit(screen.id, name, newSize)
+        },
+        onClose = onClose,
+    )
 }
 
 @Preview
 @Composable
 private fun NewScreenDialogPreview() {
-    ScreenDialog(target = ScreenDialogTarget.New(BoardSize.STANDARD), onSave = { _, _, _ -> }, onClose = {})
+    ScreenDialog(target = ScreenDialogTarget.New(BoardSize.STANDARD), onSave = { _, _ -> }, onClose = {})
 }

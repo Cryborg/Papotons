@@ -93,7 +93,7 @@ class SettingsDialogTest {
     private val deletedScreens = mutableListOf<Long>()
     private val editedScreens = mutableListOf<Triple<Long, String, BoardSize?>>()
     private var blockedSizes = emptyMap<BoardSize, String>()
-    private val createdScreens = mutableListOf<Triple<String, BoardSize, Boolean>>()
+    private val createdScreens = mutableListOf<Pair<String, BoardSize>>()
     private val homeAndHouse = persistentListOf(Screen(1, "Accueil", BoardSize.STANDARD), Screen(1000, "Maison", BoardSize.LARGE_CELLS))
     private var shownScreens by mutableStateOf<ImmutableList<Screen>>(homeAndHouse)
     private var screensState by mutableStateOf(ScreensUiState())
@@ -152,7 +152,7 @@ class SettingsDialogTest {
                         onThemeChosen = { id, theme -> chosenThemes += id to theme },
                     ),
                     caregiverActions = CaregiverActions(onSave = { _, _, _ -> }, onDelete = {}),
-                    screenActions = ScreenActions(onCreate = { name, size, withCoreVocabulary -> createdScreens += Triple(name, size, withCoreVocabulary) }, onEdit = { id, name, size -> editedScreens += Triple(id, name, size) }, loadBlockedSizes = { blockedSizes }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex, onNotMoved -> screenMoves += id to targetIndex; notMovedCallbacks += onNotMoved }),
+                    screenActions = ScreenActions(onCreate = { name, size -> createdScreens += name to size }, onEdit = { id, name, size -> editedScreens += Triple(id, name, size) }, loadBlockedSizes = { blockedSizes }, onDelete = { deletedScreens += it }, onMove = { id, targetIndex, onNotMoved -> screenMoves += id to targetIndex; notMovedCallbacks += onNotMoved }),
                     voiceActions = VoiceActions(
                         onChosen = { id, name -> chosenVoices += id to name },
                         onSpeechRateChosen = { id, rate -> chosenSpeechRates += id to rate },
@@ -646,14 +646,14 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_add)).performClick()
         composeRule.onNodeWithText(string(R.string.screen_name)).performTextInput("École")
         composeRule.onNodeWithText(string(R.string.screen_name)).performImeAction()
-        assertEquals(emptyList<Triple<String, BoardSize, Boolean>>(), createdScreens)
+        assertEquals(emptyList<Pair<String, BoardSize>>(), createdScreens)
         // The dialog's card, not the screen row behind it, which shows the same title. The dimensions are
         // written out: composed from the size, rows then columns.
         composeRule.onNode(hasText("Grandes cases (3\u00A0×\u00A04)") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
 
-        assertEquals(listOf(Triple("École", BoardSize.LARGE_CELLS, false)), createdScreens)
+        assertEquals(listOf("École" to BoardSize.LARGE_CELLS), createdScreens)
     }
 
     private fun sizeCard(title: String) = composeRule.onNode(hasText(title) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
@@ -694,24 +694,6 @@ class SettingsDialogTest {
         composeRule.onNodeWithText(string(R.string.screen_save)).performClick()
 
         assertEquals(listOf(Triple(1L, "Maison de Léo", null)), editedScreens)
-    }
-
-    /** Toute la ligne coche « Partir du vocabulaire de base », et le choix arrive à la création. */
-    @Test
-    fun aNewScreenGetsTheCoreVocabularyOnlyWhenChecked() {
-        page = SettingsPage.Screens
-        show()
-
-        composeRule.onNodeWithText(string(R.string.screen_add)).performClick()
-        composeRule.onNodeWithText(string(R.string.screen_name)).performTextInput("Maison")
-        val choice = composeRule.onNode(
-            hasText(string(R.string.screen_core_vocabulary)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox),
-        )
-        choice.performScrollTo().assertIsOff()
-        choice.performClick().assertIsOn()
-        composeRule.onNodeWithText(string(R.string.screen_create)).performClick()
-
-        assertEquals(listOf(Triple("Maison", BoardSize.STANDARD, true)), createdScreens)
     }
 
     /** Il faut un écran pour parler : « Supprimer » du dernier reste, grisé, et la modale n'en a plus. */

@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,13 +49,11 @@ import com.wobblebot.papotons.domain.Screen
 import com.wobblebot.papotons.ui.board.TARGET_SPACING
 import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.toImmutableMap
 
 /** Les actions sur les écrans, regroupées pour la signature des Réglages. */
 @Immutable
 data class ScreenActions(
-    val onCreate: (name: String, size: BoardSize, withCoreVocabulary: Boolean) -> Unit,
+    val onCreate: (name: String, size: BoardSize) -> Unit,
     /** [size] `null`: the size does not change. */
     val onEdit: (screenId: Long, name: String, size: BoardSize?) -> Unit,
     val loadBlockedSizes: suspend (screenId: Long) -> Map<BoardSize, String>,
@@ -158,16 +155,16 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
     if (editedScreenId == NEW_SCREEN) {
         ScreenDialog(
             target = ScreenDialogTarget.New(newScreenSize),
-            onSave = { name, size, withCoreVocabulary ->
+            onSave = { name, size ->
                 close()
-                actions.onCreate(name, checkNotNull(size) { "A new screen always has a size" }, withCoreVocabulary)
+                actions.onCreate(name, checkNotNull(size) { "A new screen always has a size" })
             },
             onClose = close,
         )
     } else {
         screens.firstOrNull { it.id == editedScreenId }?.let { screen ->
             // One state per screen: never another one's draft.
-            key(screen.id) { EditScreenDialog(screen, actions, onClose = close) }
+            key(screen.id) { EditScreenDialog(screen, actions.onEdit, actions.loadBlockedSizes, onClose = close) }
         }
     }
     screens.firstOrNull { it.id == deletedScreenId }?.let { screen ->
@@ -181,23 +178,6 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
             onCancel = closeDeletion,
         )
     }
-}
-
-/** Name and size; the sizes where the screen would not fit are greyed once read. */
-@Composable
-private fun EditScreenDialog(screen: Screen, actions: ScreenActions, onClose: () -> Unit) {
-    val blockedSizes by produceState<ImmutableMap<BoardSize, String>?>(null) {
-        value = actions.loadBlockedSizes(screen.id).filterKeys { it != screen.size }.toImmutableMap()
-    }
-    ScreenDialog(
-        target = ScreenDialogTarget.Existing(screen.name, screen.size, blockedSizes),
-        onSave = { name, size, _ ->
-            onClose()
-            val newSize = size?.takeIf { it != screen.size }
-            if (name != screen.name || newSize != null) actions.onEdit(screen.id, name, newSize)
-        },
-        onClose = onClose,
-    )
 }
 
 /**

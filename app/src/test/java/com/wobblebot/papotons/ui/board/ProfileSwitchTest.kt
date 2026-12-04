@@ -135,7 +135,8 @@ class ProfileSwitchTest {
         val anna = createAnna()
         repository.switchProfile(anna)
         val viewModel = startViewModel()
-        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
+        repository.addFolder(annaLarge, 0, 0, CellContent("Animaux", null, null, null, null), BoardSize.LARGE_CELLS)
 
         viewModel.onScreenChosen(annaLarge)
 
@@ -150,15 +151,12 @@ class ProfileSwitchTest {
     fun `a folder created in a second profile's large cells screen takes their folder size`() = runTest(dispatcher) {
         val anna = createAnna()
         repository.switchProfile(anna)
-        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        // Les grandes cases sont pleines : une place libérée pour le dossier.
-        val freed = dao.cells.value.first { it.boardId == annaLarge && it.linkedBoardId == null }
-        dao.cells.value -= freed
+        val annaLarge = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         val viewModel = startViewModel()
         viewModel.onScreenChosen(annaLarge)
         viewModel.startEditingAsCaregiver()
 
-        viewModel.onEmptySlotClick(freed.row, freed.column)
+        viewModel.onEmptySlotClick(0, 0)
         viewModel.onEditorSave(CellContent("Animaux", null, null, null, null), asFolder = true)
 
         val created = dao.boards.value.single { it.name == "Animaux" }
@@ -170,7 +168,7 @@ class ProfileSwitchTest {
     @Test
     fun `switching profiles shows the tabs of the new profile`() = runTest(dispatcher) {
         val anna = createAnna()
-        val leoSchool = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val leoSchool = repository.createScreen("École", BoardSize.LARGE_CELLS)
         val viewModel = startViewModel()
         assertEquals(listOf(homeOf(FIRST_PROFILE_ID), leoSchool), viewModel.state().board?.screens?.map { it.id })
 
@@ -233,7 +231,7 @@ class ProfileSwitchTest {
     @Test
     fun `while switching, a board never shows the tabs of the other profile`() = runTest(dispatcher) {
         val anna = createAnna()
-        repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        repository.createScreen("École", BoardSize.LARGE_CELLS)
         val viewModel = BoardViewModel(repository, speaker, FakeMediaVolume(), FakeArasaacClient(), FakePictogramStore(), FakePhotoStore(), FakeConjugations(), onlineQuestions, SavedStateHandle())
         val shown = mutableListOf<DisplayedBoard>()
         backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }

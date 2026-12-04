@@ -3,7 +3,6 @@ package com.wobblebot.papotons.data.board
 import android.content.Context
 import com.wobblebot.papotons.backup.MAX_BOARD_ID
 import com.wobblebot.papotons.backup.MAX_BOARDS
-import com.wobblebot.papotons.backup.MAX_CELLS
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileEntity
@@ -94,33 +93,13 @@ class BoardScreensTest {
     }
 
     @Test
-    fun `a new screen gets the vocabulary of its size, after the last screen, without opening`() = runTest {
-        val dao = FakeBoardDao()
-        val repository = freshRepository(dao)
-        val homeBefore = repository.ensureHomeBoard()
-
-        val screenId = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-
-        assertEquals(listOf(HOME_BOARD_ID, screenId), dao.screenIds())
-        val created = dao.boards.value.filter { it.id >= FIRST_USER_BOARD_ID }
-        assertEquals(listOf(BoardSize.LARGE_CELLS.homeBoardId, 14L), created.map { it.coreBoardId })
-        assertEquals("Maison", created.single { it.id == screenId }.name)
-        assertNull(created.single { it.id != screenId }.screenPosition)
-        // Les cases aux positions de l'instantané (invariant 3).
-        val originalPlaces = seed.cells.filter { it.boardId == BoardSize.LARGE_CELLS.homeBoardId }.map { Triple(it.row, it.column, it.label) }
-        assertEquals(originalPlaces.toSet(), dao.cells.value.filter { it.boardId == screenId }.map { Triple(it.row, it.column, it.label) }.toSet())
-        assertEquals(homeBefore, repository.ensureHomeBoard())
-        assertTrue(repository.observeUnsavedChanges().first())
-    }
-
-    @Test
-    fun `a new screen without the core vocabulary is one empty board, still known by its size`() = runTest {
+    fun `a new screen is one empty board, last of the screens, still known by its size`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
         val boardsBefore = dao.boards.value
         val cellsBefore = dao.cells.value
 
-        val screenId = repository.createScreen("Moyen", BoardSize.MEDIUM, withCoreVocabulary = false)
+        val screenId = repository.createScreen("Moyen", BoardSize.MEDIUM)
 
         assertEquals(listOf(HOME_BOARD_ID, screenId), dao.screenIds())
         val created = dao.boards.value - boardsBefore.toSet()
@@ -137,10 +116,10 @@ class BoardScreensTest {
     fun `screens beyond the limit are refused`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        repeat(MAX_SCREENS - 1) { repository.createScreen("Écran $it", BoardSize.LARGE_CELLS, withCoreVocabulary = true) }
+        repeat(MAX_SCREENS - 1) { repository.createScreen("Écran $it", BoardSize.LARGE_CELLS) }
         val boardCount = dao.boards.value.size
 
-        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
+        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS) } }
         assertEquals(boardCount, dao.boards.value.size)
     }
 
@@ -148,7 +127,7 @@ class BoardScreensTest {
     fun `deleting a screen never gives to delete a photo a word of the sentence still shows`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = false)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         repository.addWord(house, 0, 0, CellContent("Mamie", null, null, "mamie.jpg", null))
         repository.addWord(house, 0, 1, CellContent("Papi", null, null, "papi.jpg", null))
         repository.keepSentencePictures(setOf(Picture.Photo("mamie.jpg")))
@@ -161,9 +140,11 @@ class BoardScreensTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
         val home = dao.boards.value.map { it.id }.toSet()
-        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS)
+        repository.addFolder(school, 0, 0, CellContent("Classe", null, null, null, null), BoardSize.LARGE_CELLS)
         val schoolBoards = dao.boards.value.map { it.id }.toSet() - home
-        val house = repository.createScreen("Maison", BoardSize.MEDIUM, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.MEDIUM)
+        repository.addFolder(house, 0, 0, CellContent("Cuisine", null, null, null, null), BoardSize.MEDIUM)
 
         repository.deleteScreen(house)
 
@@ -186,7 +167,7 @@ class BoardScreensTest {
     fun `a board that is not a screen is never deleted as one`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         val folderId = seed.subtree(HOME_BOARD_ID).boards.first { it.id != HOME_BOARD_ID }.id
         val boards = dao.boards.value
 
@@ -200,7 +181,7 @@ class BoardScreensTest {
     fun `a screen still opened by a folder is not deleted`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         dao.insertCell(CellEntity(boardId = HOME_BOARD_ID, row = 6, column = 7, label = "door", linkedBoardId = house, pictogramId = null, category = null))
         val boards = dao.boards.value
 
@@ -212,7 +193,7 @@ class BoardScreensTest {
     fun `a screen is renamed`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
 
         repository.editScreen(house, "Chez papi", size = null)
 
@@ -226,8 +207,8 @@ class BoardScreensTest {
     fun `a screen moves to any rank, the others keeping their order`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
 
         repository.moveScreen(HOME_BOARD_ID, 2)
         assertEquals(listOf(school, house, HOME_BOARD_ID), dao.screenIds())
@@ -242,9 +223,9 @@ class BoardScreensTest {
     fun `a move keeps the ranks already taken, gaps included`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val park = repository.createScreen("Parc", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS)
+        val park = repository.createScreen("Parc", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         repository.deleteScreen(park)
         val positions = dao.screenPositions()
 
@@ -258,8 +239,8 @@ class BoardScreensTest {
     fun `a rank past the end is the last rank`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
 
         repository.moveScreen(school, 99)
         assertEquals(listOf(HOME_BOARD_ID, house, school), dao.screenIds())
@@ -273,7 +254,7 @@ class BoardScreensTest {
     fun `a move to the rank the screen already has fails and changes nothing`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         val boards = dao.boards.value
 
         assertThrows(ScreenNotMovedException::class.java) { runBlocking { repository.moveScreen(HOME_BOARD_ID, 0) } }
@@ -286,7 +267,7 @@ class BoardScreensTest {
     fun `a folder of the adult takes the folder size of its screen and an id above the core vocabulary`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val medium = repository.createScreen("Moyen", BoardSize.MEDIUM, withCoreVocabulary = true)
+        val medium = repository.createScreen("Moyen", BoardSize.MEDIUM)
         val freeRow = BoardSize.MEDIUM.homeRowCount - 1
         val freeColumn = (0 until BoardSize.MEDIUM.homeColumnCount).first { column -> dao.cells.value.none { it.boardId == medium && it.row == freeRow && it.column == column } }
 
@@ -336,7 +317,7 @@ class BoardScreensTest {
     fun `screen actions never reach the screens of another profile`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val leoHouse = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val leoHouse = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         val anna = repository.createProfile("Anna")
         repository.switchProfile(anna)
         val annaHome = dao.screenIds(anna).single()
@@ -357,12 +338,12 @@ class BoardScreensTest {
     fun `a screen created after a deletion still comes last`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val school = repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val park = repository.createScreen("Parc", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val school = repository.createScreen("École", BoardSize.LARGE_CELLS)
+        val park = repository.createScreen("Parc", BoardSize.LARGE_CELLS)
+        val house = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         repository.deleteScreen(park)
 
-        val garden = repository.createScreen("Jardin", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val garden = repository.createScreen("Jardin", BoardSize.LARGE_CELLS)
 
         assertEquals(listOf(HOME_BOARD_ID, school, house, garden), dao.screenIds())
     }
@@ -372,36 +353,20 @@ class BoardScreensTest {
     fun `a screen that would exceed the boards of a backup is refused, one that fits is created`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val largeBoardCount = seed.subtree(BoardSize.LARGE_CELLS.homeBoardId).boards.size
+        val screenBoardCount = 1
         val firstFillerId = 100_000L
         fun fillUpTo(boardCount: Int) {
             val missing = boardCount - dao.boards.value.size
             dao.boards.value += (0 until missing).map { BoardEntity(firstFillerId + it, "rempli", 1, 1, profileId = FIRST_PROFILE_ID) }
         }
-        fillUpTo(MAX_BOARDS - largeBoardCount + 1)
+        fillUpTo(MAX_BOARDS - screenBoardCount + 1)
 
-        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
-        assertEquals(MAX_BOARDS - largeBoardCount + 1, dao.boards.value.size)
+        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS) } }
+        assertEquals(MAX_BOARDS - screenBoardCount + 1, dao.boards.value.size)
 
         dao.boards.value = dao.boards.value.filter { it.id != firstFillerId }
-        repository.createScreen("Juste", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        repository.createScreen("Juste", BoardSize.LARGE_CELLS)
         assertEquals(MAX_BOARDS, dao.boards.value.size)
-    }
-
-    @Test
-    fun `a screen that would exceed the cells of a backup is refused, one that fits is created`() = runTest {
-        val dao = FakeBoardDao()
-        val repository = freshRepository(dao)
-        val largeCellCount = seed.subtree(BoardSize.LARGE_CELLS.homeBoardId).cells.size
-        dao.extraCellCount = MAX_CELLS - dao.cells.value.size - largeCellCount + 1
-        val boardCount = dao.boards.value.size
-
-        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
-        assertEquals(boardCount, dao.boards.value.size)
-
-        dao.extraCellCount -= 1
-        repository.createScreen("Juste", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
-        assertEquals(MAX_CELLS, dao.countCells())
     }
 
     /** Une sauvegarde retouchée peut porter une grille d'id très haut : l'écran suivant ne doit pas dépasser la borne. */
@@ -409,14 +374,14 @@ class BoardScreensTest {
     fun `a screen whose board ids would pass the backup limit is refused, one that fits is created`() = runTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
-        val largeBoardCount = seed.subtree(BoardSize.LARGE_CELLS.homeBoardId).boards.size
-        val tooHigh = MAX_BOARD_ID - largeBoardCount + 1
+        val screenBoardCount = 1
+        val tooHigh = MAX_BOARD_ID - screenBoardCount + 1
         dao.boards.value += BoardEntity(tooHigh, "rempli", 1, 1, profileId = FIRST_PROFILE_ID)
 
-        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
+        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("De trop", BoardSize.LARGE_CELLS) } }
 
         dao.boards.value = dao.boards.value.map { if (it.id == tooHigh) it.copy(id = tooHigh - 1) else it }
-        repository.createScreen("Juste", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        repository.createScreen("Juste", BoardSize.LARGE_CELLS)
         assertEquals(MAX_BOARD_ID, dao.boards.value.maxOf { it.id })
     }
 
@@ -426,10 +391,10 @@ class BoardScreensTest {
         val dao = FakeBoardDao()
         val repository = freshRepository(dao)
         dao.boards.value = dao.boards.value.map { if (it.id == HOME_BOARD_ID) it.copy(screenPosition = MAX_SCREEN_POSITION - 1) else it }
-        val last = repository.createScreen("Maison", BoardSize.LARGE_CELLS, withCoreVocabulary = true)
+        val last = repository.createScreen("Maison", BoardSize.LARGE_CELLS)
         assertEquals(MAX_SCREEN_POSITION, dao.boards.value.single { it.id == last }.screenPosition)
 
-        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("École", BoardSize.LARGE_CELLS, withCoreVocabulary = true) } }
+        assertThrows(TooManyScreensException::class.java) { runBlocking { repository.createScreen("École", BoardSize.LARGE_CELLS) } }
         assertEquals(listOf(HOME_BOARD_ID, last), dao.screenIds())
     }
 }
