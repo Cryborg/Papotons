@@ -45,6 +45,7 @@ private val SELECTED_BORDER_WIDTH = 2.dp
 private val PREVIEW_SIZE = 56.dp
 private val PREVIEW_GAP = 2.dp
 private val PREVIEW_CORNER = 2.dp
+private const val PREVIEW_MAX_GAP_FRACTION = 0.2f
 private val PREVIEW_SPACING = 16.dp
 
 /**
@@ -59,6 +60,8 @@ private fun BoardSize.label(): Int = when (this) {
     BoardSize.LARGE_CELLS -> R.string.board_size_large_cells
     BoardSize.MEDIUM -> R.string.board_size_medium
     BoardSize.STANDARD -> R.string.board_size_standard
+    BoardSize.SMALL_CELLS -> R.string.board_size_small_cells
+    BoardSize.TINY_CELLS -> R.string.board_size_tiny_cells
 }
 
 @StringRes
@@ -66,6 +69,8 @@ private fun BoardSize.usage(): Int = when (this) {
     BoardSize.LARGE_CELLS -> R.string.board_size_large_cells_description
     BoardSize.MEDIUM -> R.string.board_size_medium_description
     BoardSize.STANDARD -> R.string.board_size_standard_description
+    BoardSize.SMALL_CELLS -> R.string.board_size_small_cells_description
+    BoardSize.TINY_CELLS -> R.string.board_size_tiny_cells_description
 }
 
 @Composable
@@ -78,7 +83,7 @@ private fun BoardSize.description(): String {
 }
 
 /**
- * Les trois tailles en cartes empilées (lisibles à police agrandie), groupe radio : le bouton radio dit
+ * Les tailles en cartes empilées (lisibles à police agrandie), groupe radio : le bouton radio dit
  * le choix, le contour le souligne. [selected] `null`: none (a screen of an unknown size). A size of
  * [blocked] is greyed, with the name of the board that prevents it; all are without [isEnabled].
  */
@@ -133,10 +138,11 @@ private fun BoardSizeCard(size: BoardSize, isSelected: Boolean, isEnabled: Boole
 @Composable
 private fun GridPreview(rowCount: Int, columnCount: Int, color: Color) {
     Canvas(modifier = Modifier.size(PREVIEW_SIZE)) {
-        val gap = PREVIEW_GAP.toPx()
+        // Capped by the cell pitch, or a dense grid would draw dots between wide gaps.
+        val gap = minOf(PREVIEW_GAP.toPx(), size.width / maxOf(rowCount, columnCount) * PREVIEW_MAX_GAP_FRACTION)
         val cellWidth = (size.width - gap * (columnCount - 1)) / columnCount
         val cellHeight = (size.height - gap * (rowCount - 1)) / rowCount
-        val corner = CornerRadius(PREVIEW_CORNER.toPx())
+        val corner = CornerRadius(minOf(PREVIEW_CORNER.toPx(), gap))
         for (row in 0 until rowCount) {
             for (column in 0 until columnCount) {
                 drawRoundRect(

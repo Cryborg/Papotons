@@ -292,25 +292,31 @@ abstract class BoardDao {
     }
 
     /**
-     * Un nouvel écran de [profileId] : [seed] (le sous-arbre d'un accueil de taille, ou cet accueil
-     * seul et sans case, ids de `CoreVocabulary`) copié à neuf, racine nommée [name], rangée après le
-     * dernier écran. Jamais au-delà de [MAX_SCREENS] écrans ni de [MAX_BOARDS] grilles. Rend l'id de
-     * l'écran.
+     * Un nouvel écran vide de [profileId] : une grille aux dimensions d'accueil de [size], nommée [name], rangée
+     * après le dernier écran ; elle retient l'accueil de sa taille dans `CoreVocabulary`, s'il en a un. Jamais
+     * au-delà de [MAX_SCREENS] écrans ni de [MAX_BOARDS] grilles. Rend l'id de l'écran.
      */
     @Transaction
-    open suspend fun insertScreen(profileId: Long, name: String, seed: VocabularySeed, rootCoreBoardId: Long): Long {
+    open suspend fun insertScreen(profileId: Long, name: String, size: BoardSize): Long {
         if (profile(profileId) == null) throw ProfileNotFoundException(profileId)
         val screens = screensOf(profileId)
         val position = (screens.mapNotNull { it.screenPosition }.maxOrNull() ?: (FIRST_SCREEN_POSITION - 1)) + 1
+        val root = BoardEntity(
+            id = nextUserBoardId(),
+            name = name,
+            rowCount = size.homeRowCount,
+            columnCount = size.homeColumnCount,
+            profileId = profileId,
+            coreBoardId = size.homeBoardId,
+            screenPosition = position,
+        )
         // Au-delà des grilles ou du rang, la sauvegarde refuserait la base : l'export doit rester possible
         // (invariant 4). Un rang maximal ne vient que d'une sauvegarde modifiée à la main : la récupération
         // d'une copie abîmée renumérote ses écrans à la suite.
-        val firstBoardId = nextUserBoardId()
-        if (screens.size >= MAX_SCREENS || isOverExportLimits(seed, firstBoardId) || position > MAX_SCREEN_POSITION) throw TooManyScreensException()
-        val copy = seed.forProfile(profileId, firstBoardId)
-        val boards = copy.boards.asScreen(rootCoreBoardId, position, name)
-        insertAll(boards, copy.cells)
-        return boards.first { it.screenPosition != null }.id
+        val isOverLimits = isOverExportLimits(VocabularySeed(boards = listOf(root), cells = emptyList()), root.id)
+        if (screens.size >= MAX_SCREENS || isOverLimits || position > MAX_SCREEN_POSITION) throw TooManyScreensException()
+        insertAll(listOf(root), emptyList())
+        return root.id
     }
 
     /**

@@ -25,6 +25,7 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.FolderChoice
+import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
@@ -201,11 +202,8 @@ class BoardRepository @Inject constructor(
         return openableStartBoard(profileId)
     }
 
-    /** Le vocabulaire de [size] seul : celui d'un nouvel écran qui le demande ; sa racine sert aussi d'écran vide. */
-    private fun vocabularyOf(size: BoardSize) = CoreVocabulary.build(context::getString).subtree(size.homeBoardId)
-
     /** Le vocabulaire du premier écran d'un utilisateur : l'accueil standard. */
-    private fun homeVocabulary() = vocabularyOf(BoardSize.STANDARD)
+    private fun homeVocabulary() = CoreVocabulary.build(context::getString).subtree(HOME_BOARD_ID)
 
     /** [savedProfileId] s'il a des grilles, sinon le plus petit utilisateur qui en a, retenu pour la suite. */
     private suspend fun openableProfile(savedProfileId: Long?): Long {
@@ -425,9 +423,8 @@ class BoardRepository @Inject constructor(
     suspend fun createScreen(name: String, size: BoardSize): Long {
         require(isValidProfileName(name)) { "Invalid screen name" }
         val profileId = checkNotNull(openProfile.value) { "No open profile before the home board" }
-        val seed = vocabularyOf(size).emptyRoot(size.homeBoardId)
-        val boardId = write { boardDao.insertScreen(profileId, name, seed, size.homeBoardId) }
-        Log.i(TAG, "Screen $boardId created for profile $profileId with ${seed.boards.size} boards")
+        val boardId = write { boardDao.insertScreen(profileId, name, size) }
+        Log.i(TAG, "Screen $boardId created for profile $profileId at size $size")
         return boardId
     }
 

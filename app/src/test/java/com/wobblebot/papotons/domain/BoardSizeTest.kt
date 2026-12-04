@@ -10,11 +10,22 @@ class BoardSizeTest {
         assertEquals(BoardSize.LARGE_CELLS, BoardSize.ofHome(3, 4))
         assertEquals(BoardSize.MEDIUM, BoardSize.ofHome(5, 6))
         assertEquals(BoardSize.STANDARD, BoardSize.ofHome(7, 8))
+        assertEquals(BoardSize.SMALL_CELLS, BoardSize.ofHome(9, 10))
+        assertEquals(BoardSize.TINY_CELLS, BoardSize.ofHome(11, 12))
         assertNull(BoardSize.ofHome(6, 5))
         assertNull(BoardSize.ofHome(4, 6))
     }
 
-    /** Sinon deux tailles se confondraient à la lecture (une taille plus dense est prévue, MVP-13). */
+    /** Décision du 2026-12-04 : les tailles denses n'ont pas de vocabulaire de base, et leurs dossiers ont les dimensions de l'écran. */
+    @Test
+    fun `the dense sizes have no core vocabulary and folders as big as their home`() {
+        assertEquals(setOf(BoardSize.SMALL_CELLS, BoardSize.TINY_CELLS), BoardSize.entries.filter { it.homeBoardId == null }.toSet())
+        for (size in listOf(BoardSize.SMALL_CELLS, BoardSize.TINY_CELLS)) {
+            assertEquals("$size", size.homeRowCount to size.homeColumnCount, size.folderRowCount to size.folderColumnCount)
+        }
+    }
+
+    /** Sinon deux tailles se confondraient à la lecture. */
     @Test
     fun `no two sizes share their home dimensions`() {
         val dimensions = BoardSize.entries.map { it.homeRowCount to it.homeColumnCount }

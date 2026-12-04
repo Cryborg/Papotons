@@ -77,10 +77,10 @@ class CoreVocabularyTest {
     }
 
     @Test
-    fun `every size has its home at its fixed id, with its dimensions`() {
+    fun `every size with a core vocabulary has its home at its fixed id, with its dimensions`() {
         val expected = mapOf(BoardSize.LARGE_CELLS to (3 to 4), BoardSize.MEDIUM to (5 to 6), BoardSize.STANDARD to (7 to 8))
         for ((size, dimensions) in expected) {
-            val sizeHome = checkNotNull(boardsById[size.homeBoardId]) { "$size home missing" }
+            val sizeHome = checkNotNull(boardsById[size.coreHomeId]) { "$size home missing" }
             assertEquals("$size", dimensions, sizeHome.rowCount to sizeHome.columnCount)
             // Ce que les Réglages dessinent : l'accueil réel.
             assertEquals("$size", dimensions, size.homeRowCount to size.homeColumnCount)
@@ -93,12 +93,12 @@ class CoreVocabularyTest {
      */
     @Test
     fun `the sets of the sizes are disjoint, closed, and cover the whole core vocabulary`() {
-        val homes = BoardSize.entries.map { it.homeBoardId }.toSet()
+        val homes = sizesWithCoreVocabulary.map { it.coreHomeId }.toSet()
         assertTrue(seed.cells.none { it.linkedBoardId in homes })
         val seen = mutableSetOf<Long>()
-        for (size in BoardSize.entries) {
-            val reached = mutableSetOf(size.homeBoardId)
-            val queue = ArrayDeque(listOf(size.homeBoardId))
+        for (size in sizesWithCoreVocabulary) {
+            val reached = mutableSetOf(size.coreHomeId)
+            val queue = ArrayDeque(listOf(size.coreHomeId))
             while (queue.isNotEmpty()) {
                 val boardId = queue.removeFirst()
                 for (cell in seed.cells.filter { it.boardId == boardId }) {
@@ -116,7 +116,7 @@ class CoreVocabularyTest {
 
     @Test
     fun `the last row of the medium home stays free under its first four columns`() {
-        val mediumHome = checkNotNull(boardsById[BoardSize.MEDIUM.homeBoardId])
+        val mediumHome = checkNotNull(boardsById[BoardSize.MEDIUM.coreHomeId])
         val lastRow = mediumHome.rowCount - 1
         for (column in 0 until 4) {
             assertNull("column $column", seed.cells.firstOrNull { it.boardId == mediumHome.id && it.row == lastRow && it.column == column })

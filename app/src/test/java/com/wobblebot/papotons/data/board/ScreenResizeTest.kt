@@ -105,6 +105,28 @@ class ScreenResizeTest {
         assertEquals("École", dao.boards.value.single { it.id == ime.id }.name)
     }
 
+    /** Moyen, puis dense, puis plus dense : chaque case garde ses coordonnées ; le retour est refusé dès qu'une case dépasse. */
+    @Test
+    fun `the dense sizes grow the screen and its own folders to its dimensions, and keep every cell`() = runTest {
+        val dao = dao()
+
+        dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.SMALL_CELLS)
+        assertEquals(9 to 10, dao.dimensions()[ime.id])
+        assertEquals(9 to 10, dao.dimensions()[meals.id])
+        assertEquals(4 to 6, dao.dimensions()[food.id])
+
+        dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.TINY_CELLS)
+        assertEquals(11 to 12, dao.dimensions()[ime.id])
+        assertEquals(11 to 12, dao.dimensions()[desserts.id])
+        assertEquals(cells.map { Triple(it.boardId, it.row, it.column) }.toSet(), dao.slots())
+
+        dao.insertCell(wordCell(ime, 10, 0))
+        assertThrows(ScreenDoesNotFitException::class.java) {
+            runBlocking { dao.editScreen(FIRST_PROFILE_ID, ime.id, "IME", BoardSize.SMALL_CELLS) }
+        }
+        assertEquals(11 to 12, dao.dimensions()[ime.id])
+    }
+
     /** Lignes et colonnes ne s'échangent pas : (3, 0) sort d'un 3 × 4, (0, 3) y tient. */
     @Test
     fun `a cell below the smaller screen refuses it, a cell on its last column does not`() = runTest {

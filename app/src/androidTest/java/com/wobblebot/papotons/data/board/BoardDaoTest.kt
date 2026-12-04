@@ -28,10 +28,6 @@ import org.junit.runner.RunWith
 
 private val LEO = ProfileEntity(id = 1, name = "Léo", startBoardId = null)
 
-/** Les grandes cases dans `CoreVocabulary` : l'accueil et son dossier. */
-private const val LARGE_CELLS_HOME_ID = 13L
-private const val LARGE_CELLS_FOOD_ID = 14L
-
 /** Ce que le DAO factice des tests JVM ne sait pas faire : index, clés étrangères, conflits. */
 @RunWith(AndroidJUnit4::class)
 class BoardDaoTest {
@@ -307,7 +303,7 @@ class BoardDaoTest {
 
         val anna = boardDao.insertProfileWithCoreVocabulary("Anna", seed)
         val annaHome = checkNotNull(boardDao.firstScreenOf(anna))
-        boardDao.insertScreen(anna, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        boardDao.insertScreen(anna, "Maison", BoardSize.LARGE_CELLS)
         val nested = boardDao.insertFolder(BoardEntity(name = "dossier", rowCount = 1, columnCount = 1), word(6, 7, "dossier").copy(boardId = annaHome))
         boardDao.insertFolder(BoardEntity(name = "dedans", rowCount = 1, columnCount = 1), word(0, 0, "dedans").copy(boardId = nested))
         assertEquals(anna, boardDao.profileOf(nested))
@@ -318,7 +314,7 @@ class BoardDaoTest {
 
         val deleted = boardDao.deleteProfile(anna)
 
-        assertEquals(seed.boards.size + 2 + 2, deleted.boardCount)
+        assertEquals(seed.boards.size + 1 + 2, deleted.boardCount)
         assertEquals(listOf("anna.jpg"), deleted.photoFiles)
         assertEquals(leoBoards, boardDao.allBoards())
         assertEquals(leoCells, boardDao.allCells())
@@ -333,8 +329,8 @@ class BoardDaoTest {
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
         val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID))
         val annaHome = checkNotNull(boardDao.firstScreenOf(anna))
-        val annaHouse = boardDao.insertScreen(anna, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
-        val annaHouseFolder = boardDao.allBoards().single { it.profileId == anna && it.coreBoardId == LARGE_CELLS_FOOD_ID }.id
+        val annaHouse = boardDao.insertScreen(anna, "Maison", BoardSize.LARGE_CELLS)
+        val annaHouseFolder = boardDao.insertFolder(BoardEntity(name = "repas", rowCount = 2, columnCount = 3), word(0, 0, "repas").copy(boardId = annaHouse))
 
         assertTrue(annaHome >= FIRST_USER_BOARD_ID)
         assertEquals(HOME_BOARD_ID, boardDao.firstScreenOf(LEO.id))
@@ -354,9 +350,9 @@ class BoardDaoTest {
     fun screensMoveUnderTheUniqueIndexAndNeverShareAPlace() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
-        val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
 
-        val school = boardDao.insertScreen(LEO.id, "École", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        val school = boardDao.insertScreen(LEO.id, "École", BoardSize.LARGE_CELLS)
 
         boardDao.moveScreen(LEO.id, school, 0)
 
@@ -371,7 +367,7 @@ class BoardDaoTest {
     fun aScreenMoveThatFailsHalfwayKeepsTheOrder() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
-        val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
         database.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_last_screen_write BEFORE UPDATE OF screen_position ON boards " +
                 "WHEN OLD.screen_position < 0 BEGIN SELECT RAISE(ABORT, 'disk full'); END"
@@ -387,7 +383,9 @@ class BoardDaoTest {
     fun aScreenResizeThatFailsHalfwayChangesNeitherNameNorSize() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
-        val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
+        val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
+        val folder = BoardEntity(name = "repas", rowCount = BoardSize.LARGE_CELLS.folderRowCount, columnCount = BoardSize.LARGE_CELLS.folderColumnCount)
+        boardDao.insertFolder(folder, word(0, 0, "repas").copy(boardId = house))
         val before = boardDao.boardsOfProfile(LEO.id)
         database.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_folder_resize BEFORE UPDATE OF row_count ON boards " +
@@ -445,10 +443,8 @@ class BoardDaoTest {
         val vocabulary = CoreVocabulary.build { "label$it" }
         boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
         val leoBoards = boardDao.allBoards()
-        val house = boardDao.insertScreen(LEO.id, "Maison", vocabulary.subtree(LARGE_CELLS_HOME_ID), LARGE_CELLS_HOME_ID)
-        val houseFood = boardDao.allBoards().single { it.coreBoardId == LARGE_CELLS_FOOD_ID }.id
-        // Les grandes cases sont pleines : une place libérée pour le dossier.
-        boardDao.allCells().singleOrNull { it.boardId == houseFood && it.row == 1 && it.column == 2 }?.let { boardDao.deleteCell(it.id) }
+        val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
+        val houseFood = boardDao.insertFolder(BoardEntity(name = "repas", rowCount = 2, columnCount = 3), word(0, 0, "repas").copy(boardId = house))
         val nested = boardDao.insertFolder(BoardEntity(name = "dedans", rowCount = 1, columnCount = 1), word(1, 2, "dedans").copy(boardId = houseFood))
         boardDao.insertCell(word(0, 0, "Papi").copy(boardId = nested, photoFile = "papi.jpg"))
 

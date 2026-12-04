@@ -110,6 +110,24 @@ class BoardScreensTest {
         assertEquals(cellsBefore, dao.cells.value)
         // Ce que lisent les Réglages, et l'éditeur pour donner leur taille aux dossiers créés dans l'écran.
         assertEquals(BoardSize.MEDIUM, repository.observeScreensOfOwner(screenId).first().single { it.id == screenId }.size)
+        assertEquals(BoardSize.MEDIUM.homeBoardId, screen.coreBoardId)
+    }
+
+    @Test
+    fun `a new screen of a size without core vocabulary copies nothing from it`() = runTest {
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+        val boardsBefore = dao.boards.value
+        val cellsBefore = dao.cells.value
+
+        val screenId = repository.createScreen("Dense", BoardSize.TINY_CELLS)
+
+        assertEquals(listOf(HOME_BOARD_ID, screenId), dao.screenIds())
+        val screen = (dao.boards.value - boardsBefore.toSet()).single()
+        assertEquals(cellsBefore, dao.cells.value)
+        assertEquals(BoardSize.TINY_CELLS.homeRowCount to BoardSize.TINY_CELLS.homeColumnCount, screen.rowCount to screen.columnCount)
+        assertNull(screen.coreBoardId)
+        assertEquals(BoardSize.TINY_CELLS, repository.observeScreensOfOwner(screenId).first().single { it.id == screenId }.size)
     }
 
     @Test

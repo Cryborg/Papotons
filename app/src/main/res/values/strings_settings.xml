@@ -68,4 +68,8 @@
     <string name="board_size_medium_description">téléphone tenu debout, petite tablette.</string>
     <string name="board_size_standard">Standard</string>
     <string name="board_size_standard_description">tablette.</string>
+    <string name="board_size_small_cells">Petites cases</string>
+    <string name="board_size_small_cells_description">grande tablette, utilisateur aguerri.</string>
+    <string name="board_size_tiny_cells">Très petites cases</string>
+    <string name="board_size_tiny_cells_description">grande tablette, utilisateur très aguerri.</string>
 </resources>

@@ -11,7 +11,7 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 /**
  * Une grille appartient à un utilisateur ([profileId], RESTRICT : un utilisateur ne se supprime
  * qu'après ses grilles). [coreBoardId] : l'id, dans `CoreVocabulary`, de la grille du vocabulaire de
- * base dont celle-ci est la copie, ou de l'accueil de sa taille pour la racine d'un écran créé vide ;
+ * base dont celle-ci est la copie, ou de l'accueil de sa taille, s'il en a un, pour la racine d'un écran créé vide ;
  * `null` pour une grille de l'adulte. La taille d'un écran, elle, se lit à ses dimensions (`BoardSize.ofHome`).
  * [screenPosition] non nul fait de la grille un écran de son utilisateur (un onglet, dans cet ordre) ;
  * `null` pour une grille de dossier. L'index unique interdit deux écrans

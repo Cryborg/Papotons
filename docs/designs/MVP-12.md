@@ -96,7 +96,7 @@ Ce qui tombe avec : la colonne `vocabulary_version` et sa migration Room, le for
 ## 13. Envisagé et écarté
 
 - **Accueil en 7 × 11, comme Crescendo** : 21 places de plus à l'accueil, mais des cases plus petites (environ 72 dp de large sur une tablette 10 pouces debout), un plan moteur standard à refaire et trois tailles à réaccorder. À reprendre si le test fermé montre que la page 2 ne suffit pas.
-- **Quatrième taille « avancée »** (8 × 11) : un jeu complet de plus à tenir. Demandée le 2026-12-01 pour les grands écrans : c'est MVP-13, hors de ce plan.
+- **Quatrième taille « avancée »** (8 × 11) : un jeu complet de plus à tenir. Demandée le 2026-12-01 pour les grands écrans (MVP-13), livrée le 2026-12-04 hors de ce plan : 9 × 10 et 11 × 12, sans vocabulaire de base.
 - **Vocabulaire en asset lu au lancement** (comme la conjugaison) : il perd les ressources `R.string` (la traduction future) et oblige à charger avant toute graine. Une fonction par grille règle la limite de taille.
 - **Grilles du vocabulaire de base partagées entre écrans** : la création d'un écran copie toujours son vocabulaire (MVP-11) ; depuis le 2026-11-30 l'adulte peut poser sur un écran un dossier existant (`docs/designs/DOSSIER-PARTAGE.md`), qui peut donc être un dossier de base, sans conséquence depuis l'abandon de la mise à niveau.
 - **Reprendre le vocabulaire français d'une autre appli** : ceux du commerce ne sont pas libres ; celui de Cboard est surtout traduit de l'anglais (non vérifié dans le détail).

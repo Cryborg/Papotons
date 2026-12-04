@@ -62,6 +62,9 @@ private val CORE_VOCABULARY_SEEDED = booleanPreferencesKey("core_vocabulary_seed
 /** A folder linking back to the home board, followed again and again: past SQLite's bound parameters. */
 private const val DEEP_STACK_LOOPS = 600
 
+private const val LARGE_SCREEN_ID = 13L
+private const val HIDDEN_MEDIUM_HOME_ID = 7L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -873,13 +876,13 @@ class BoardViewModelTest {
     private val screenBoards = boards.map {
         if (it.id == HOME_BOARD_ID) it.copy(screenPosition = 0, rowCount = BoardSize.STANDARD.homeRowCount, columnCount = BoardSize.STANDARD.homeColumnCount) else it
     } + listOf(
-        BoardEntity(id = BoardSize.LARGE_CELLS.homeBoardId, name = "large", rowCount = BoardSize.LARGE_CELLS.homeRowCount, columnCount = BoardSize.LARGE_CELLS.homeColumnCount, screenPosition = 1),
+        BoardEntity(id = LARGE_SCREEN_ID, name = "large", rowCount = BoardSize.LARGE_CELLS.homeRowCount, columnCount = BoardSize.LARGE_CELLS.homeColumnCount, screenPosition = 1),
         BoardEntity(id = 14, name = "large food", rowCount = 2, columnCount = 3),
-        BoardEntity(id = BoardSize.MEDIUM.homeBoardId, name = "medium", rowCount = 1, columnCount = 1),
+        BoardEntity(id = HIDDEN_MEDIUM_HOME_ID, name = "medium", rowCount = 1, columnCount = 1),
     )
     private val screenCells = cells + listOf(
-        CellEntity(id = 20, boardId = BoardSize.LARGE_CELLS.homeBoardId, row = 0, column = 0, label = "food", linkedBoardId = 14, pictogramId = null, category = null),
-        CellEntity(id = 21, boardId = BoardSize.LARGE_CELLS.homeBoardId, row = 0, column = 1, label = "ai", linkedBoardId = null, category = "VERB", pictogramId = 80),
+        CellEntity(id = 20, boardId = LARGE_SCREEN_ID, row = 0, column = 0, label = "food", linkedBoardId = 14, pictogramId = null, category = null),
+        CellEntity(id = 21, boardId = LARGE_SCREEN_ID, row = 0, column = 1, label = "ai", linkedBoardId = null, category = "VERB", pictogramId = 80),
     )
 
     @Test
@@ -887,7 +890,7 @@ class BoardViewModelTest {
         val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
 
         val board = checkNotNull(viewModel.state().board)
-        assertEquals(listOf(HOME_BOARD_ID, BoardSize.LARGE_CELLS.homeBoardId), board.screens.map { it.id })
+        assertEquals(listOf(HOME_BOARD_ID, LARGE_SCREEN_ID), board.screens.map { it.id })
         assertEquals(listOf(BoardSize.STANDARD, BoardSize.LARGE_CELLS), board.screens.map { it.size })
         assertEquals(HOME_BOARD_ID, board.rootId)
     }
@@ -903,24 +906,24 @@ class BoardViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect { state -> state.board?.let(shown::add) } }
 
         viewModel.tap("A")
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
 
         assertTrue(shown.isNotEmpty())
-        assertTrue(shown.all { it.screens.map(Screen::id) == listOf(HOME_BOARD_ID, BoardSize.LARGE_CELLS.homeBoardId) })
+        assertTrue(shown.all { it.screens.map(Screen::id) == listOf(HOME_BOARD_ID, LARGE_SCREEN_ID) })
     }
 
     /** La page ouverte sur l'écran lui-même : la pile ne change pas, c'est le choix de l'onglet qui la ferme. */
     @Test
     fun `choosing the tab of the shown screen closes the forms of a verb`() = runTest(dispatcher) {
         val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.onCellLongClick(viewModel.cell("ai"))
         assertNotNull(viewModel.state().verbForms)
 
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
 
         assertNull(viewModel.state().verbForms)
-        assertEquals(BoardSize.LARGE_CELLS.homeBoardId, viewModel.state().board?.id)
+        assertEquals(LARGE_SCREEN_ID, viewModel.state().board?.id)
     }
 
     @Test
@@ -929,9 +932,9 @@ class BoardViewModelTest {
         viewModel.tap("je")
         viewModel.tap("A")
 
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
 
-        assertEquals(BoardSize.LARGE_CELLS.homeBoardId, viewModel.state().board?.id)
+        assertEquals(LARGE_SCREEN_ID, viewModel.state().board?.id)
         assertEquals(false, viewModel.state().board?.canGoBack)
         assertEquals(BoardSize.LARGE_CELLS, viewModel.state().boardSize)
         assertEquals(listOf("je"), viewModel.messageTexts())
@@ -941,13 +944,13 @@ class BoardViewModelTest {
     @Test
     fun `inside a folder the tab of its screen stays marked and home returns to that screen`() = runTest(dispatcher) {
         val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.tap("food")
 
         assertEquals(14L, viewModel.state().board?.id)
-        assertEquals(BoardSize.LARGE_CELLS.homeBoardId, viewModel.state().board?.rootId)
+        assertEquals(LARGE_SCREEN_ID, viewModel.state().board?.rootId)
         viewModel.onHome()
-        assertEquals(BoardSize.LARGE_CELLS.homeBoardId, viewModel.state().board?.id)
+        assertEquals(LARGE_SCREEN_ID, viewModel.state().board?.id)
     }
 
     /** Le premier onglet s'ouvre au lancement : le rang décide, pas l'id. */
@@ -956,19 +959,19 @@ class BoardViewModelTest {
         val reordered = screenBoards.map {
             when (it.id) {
                 HOME_BOARD_ID -> it.copy(screenPosition = 4)
-                BoardSize.LARGE_CELLS.homeBoardId -> it.copy(screenPosition = 2)
+                LARGE_SCREEN_ID -> it.copy(screenPosition = 2)
                 else -> it
             }
         }
 
         val viewModel = startViewModel(FakeBoardDao(reordered, screenCells))
 
-        assertEquals(BoardSize.LARGE_CELLS.homeBoardId, viewModel.state().board?.id)
+        assertEquals(LARGE_SCREEN_ID, viewModel.state().board?.id)
     }
 
     @Test
     fun `a stack saved on another screen survives the process death`() = runTest(dispatcher) {
-        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(BoardSize.LARGE_CELLS.homeBoardId, 14)))
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(LARGE_SCREEN_ID, 14)))
 
         val restored = startViewModel(FakeBoardDao(screenBoards, screenCells), savedState = savedState)
 
@@ -979,7 +982,7 @@ class BoardViewModelTest {
     /** L'accueil moyen n'est pas un écran : une pile qui part de lui ne se garde pas. */
     @Test
     fun `a saved stack that does not start at a screen is dropped`() = runTest(dispatcher) {
-        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(BoardSize.MEDIUM.homeBoardId)))
+        val savedState = SavedStateHandle(mapOf(NAVIGATION_KEY to longArrayOf(HIDDEN_MEDIUM_HOME_ID)))
 
         val restored = startViewModel(FakeBoardDao(screenBoards, screenCells), savedState = savedState)
 
@@ -991,10 +994,10 @@ class BoardViewModelTest {
     fun `a shown screen deleted in the settings gives way to the first screen`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = startViewModel(dao)
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.tap("food")
 
-        dao.deleteScreen(FIRST_PROFILE_ID, BoardSize.LARGE_CELLS.homeBoardId)
+        dao.deleteScreen(FIRST_PROFILE_ID, LARGE_SCREEN_ID)
 
         assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
         assertEquals(listOf(HOME_BOARD_ID), viewModel.state().board?.screens?.map { it.id })
@@ -1005,7 +1008,7 @@ class BoardViewModelTest {
     fun `a folder created in a large cells screen takes their folder size`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = startViewModel(dao)
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.tap("food")
         assertEquals(14L, viewModel.state().board?.id)
         viewModel.startEditingAsCaregiver()
@@ -1022,9 +1025,9 @@ class BoardViewModelTest {
     @Test
     fun `after a resize a new folder takes the folder size of the new size`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
-        dao.editScreen(FIRST_PROFILE_ID, BoardSize.LARGE_CELLS.homeBoardId, "large", BoardSize.MEDIUM)
+        dao.editScreen(FIRST_PROFILE_ID, LARGE_SCREEN_ID, "large", BoardSize.MEDIUM)
         val viewModel = startViewModel(dao)
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         assertEquals(BoardSize.MEDIUM, viewModel.state().boardSize)
         viewModel.startEditingAsCaregiver()
 
@@ -1037,7 +1040,7 @@ class BoardViewModelTest {
 
     /** Dans « large food » (14), au premier emplacement libre : un éditeur de nouvelle case. */
     private fun TestScope.editorInLargeFood(dao: FakeBoardDao): BoardViewModel = startViewModel(dao).also { viewModel ->
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.tap("food")
         viewModel.startEditingAsCaregiver()
         viewModel.onEmptySlotClick(0, 0)
@@ -1147,7 +1150,7 @@ class BoardViewModelTest {
     fun `a folder cell says whether another cell opens its folder too`() = runTest(dispatcher) {
         val dao = FakeBoardDao(screenBoards, screenCells)
         val viewModel = startViewModel(dao)
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.startEditingAsCaregiver()
         viewModel.tap("food")
         viewModel.onEditFolder()
@@ -2865,10 +2868,10 @@ class BoardViewModelTest {
     @Test
     fun `choosing the tab of the shown screen closes the keyboard`() = runTest(dispatcher) {
         val viewModel = startViewModel(FakeBoardDao(screenBoards, screenCells))
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
         viewModel.onKeyboardClick()
 
-        viewModel.onScreenChosen(BoardSize.LARGE_CELLS.homeBoardId)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
 
         assertFalse(viewModel.state().isKeyboardOpen)
     }
