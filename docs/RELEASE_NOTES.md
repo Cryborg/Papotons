@@ -2,6 +2,19 @@
 
 Une section par version publiée, la plus récente en tête. `/deploy` en tire les notes de la fiche Play (500 caractères au plus, aucun tiret cadratin).
 
+## v0.3.0
+
+<fr-FR>
+✨ Un appui long sur la phrase rouvre les dix dernières phrases dites.
+✨ La phrase respecte le français : « l'eau », « au parc », « mon école ».
+✨ En option, le verbe se conjugue selon le sujet : « je » puis « manger » donne « je mange ».
+✨ En option, la phrase s'efface une fois dite.
+✨ En option, un mot pris dans un dossier ramène à l'accueil.
+🔧 Rangez les écrans en les faisant glisser.
+🔧 Changez la taille d'un écran sans qu'aucune case ne bouge.
+🐛 Et d'autres petites corrections.
+</fr-FR>
+
 ## v0.2.0
 
 <fr-FR>
