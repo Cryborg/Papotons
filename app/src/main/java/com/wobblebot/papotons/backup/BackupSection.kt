@@ -36,6 +36,7 @@ import com.wobblebot.papotons.ui.settings.SettingsSection
 import com.wobblebot.papotons.ui.settings.appBadgeColors
 
 private const val TAG = "BackupSection"
+/** Avec `application/zip`, le stockage local ajouterait `.zip` au nom proposé. */
 private const val BACKUP_MIME_TYPE = "application/octet-stream"
 private const val ANY_MIME_TYPE = "*/*"
 
