@@ -134,16 +134,7 @@ private fun recoverProfiles(
         if (id in profiles) {
             // Un id relu deux fois : l'une des deux clés est brouillée, et rien ne dit à quel enfant sont
             // les grilles. Aucun des deux noms n'est cru : jamais les grilles de l'un sous le prénom de l'autre.
-            profiles[id] = profiles.getValue(id).copy(
-                name = defaultProfileName,
-                isExitLocked = true,
-                voiceName = null,
-                speechRatePercent = SpeechRate.NORMAL.percent,
-                theme = ThemeChoice.LIGHT.storedValue,
-                clearsSentenceAfterSpeaking = false,
-                returnsHomeAfterFolderWord = false,
-                agreesVerbsWithSubject = false,
-            )
+            profiles[id] = ProfileEntity(id = id, name = defaultProfileName, startBoardId = profiles.getValue(id).startBoardId)
             degrade("profile id repeated")
             continue
         }
