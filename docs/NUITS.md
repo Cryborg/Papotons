@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-05
+
+- Tâches : `testDebugUnitTest` et `lintDebug` verts en une série (37 s) ; aucun schéma Room orphelin.
+- Part : 8 commits importés de la tournée cloud (paramètre mort de la sauvegarde retiré ; réglages de la grille dans leur propre fichier ; fiche Play qui annonce les cinq tailles de cases ; deux questions au TODO ; tranche tournante et état de la tournée) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-04
 
 - Tâches : `testDebugUnitTest` et `lintDebug` verts en une série (46 s) ; aucun schéma Room orphelin.
