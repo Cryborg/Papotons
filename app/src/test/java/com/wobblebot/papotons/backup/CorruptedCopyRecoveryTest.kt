@@ -10,6 +10,7 @@ import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.MAX_PROFILES
 import com.wobblebot.papotons.data.profile.MAX_PROFILE_NAME_LENGTH
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
+import com.wobblebot.papotons.data.profile.ProfileEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -322,6 +323,19 @@ class CorruptedCopyRecoveryTest {
         assertEquals(listOf(1L, 10L, 20L), recovered.content.boards.map { it.id })
         assertEquals(emptyMap<String, Int>(), recovered.leftOut)
         assertEquals(mapOf("profile name" to 2, "profile id repeated" to 1), recovered.degraded)
+    }
+
+    @Test
+    fun `a repeated profile id keeps none of the options read in its rows, every one back to its default`() = runTest {
+        val scrambled = profile(1, isExitLocked = 0L) + mapOf(
+            "voice_name" to "fr-fr-x-vlf-local", "speech_rate_percent" to 150L, "theme" to "dark",
+            "clears_sentence_after_speaking" to 1L, "returns_home_after_folder_word" to 1L, "agrees_verbs_with_subject" to 1L,
+        )
+        val recovered = recover(
+            tables(profiles = listOf(scrambled, profile(1, "double")), boards = listOf(board(1, screenPosition = 0))),
+        )!!
+
+        assertEquals(listOf(ProfileEntity(id = 1, name = DEFAULT_NAME, startBoardId = null)), recovered.content.profiles)
     }
 
     @Test

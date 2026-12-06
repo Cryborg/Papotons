@@ -115,8 +115,6 @@ private const val TAG = "BoardScreen"
 /** Réglages de synthèse vocale d'Android : action non publique, d'où les replis. */
 private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
 
-/** Avec `application/zip`, le stockage local ajouterait `.zip` au nom proposé. */
-
 @Immutable
 data class BoardActions(
     val onCellClick: (Cell) -> Unit,
