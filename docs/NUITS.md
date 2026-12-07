@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-07
+
+- Tâches : aucune, le lot ne touche ni code ni ressource.
+- Part : 6 commits (le design des raccourcis de la barre porte les noms actuels du voile du menu Applis ; tranches tournantes et état de la tournée cloud) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-06
 
 - Tâches : `testDebugUnitTest` et `lintDebug` verts en une série (40 s) ; aucun schéma Room orphelin.
