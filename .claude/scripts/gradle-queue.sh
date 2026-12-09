@@ -18,8 +18,12 @@
 # Variables : GRADLE_QUEUE_TIMEOUT (secondes d'attente max, defaut 10800 : un long
 #             test d'un autre projet tient plus d'une heure, et d'autres builds
 #             peuvent attendre devant)
+#             GRADLE_QUEUE_STALL_MINUTES (defaut 30, 0 pour couper la garde) :
+#             minutes sans aucun fichier ecrit dans le depot apres lesquelles le
+#             build est juge fige, puis arrete
 # Sortie    : le code de gradlew ; 75 si le verrou n'est jamais venu (le build
-#             n'a pas commence), 130 ou 143 si l'attente a ete interrompue.
+#             n'a pas commence), 124 si le build s'est fige et a ete arrete,
+#             130 ou 143 si l'attente a ete interrompue.
 #
 # ⚠️ Format du verrou fige : le mod voisinage de l'atelier lit
 # /tmp/claude-gradle-locks/*.lock/{project,tree,task,since}. Ne renomme ni le
@@ -28,6 +32,7 @@
 set -euo pipefail
 
 TIMEOUT="${GRADLE_QUEUE_TIMEOUT:-10800}"
+STALL_MINUTES="${GRADLE_QUEUE_STALL_MINUTES:-30}"
 
 # Un JAVA_HOME qui ne mene nulle part (JDK desinstalle ou mis a jour) fait
 # refuser gradlew. Sans lui, le `java` du PATH.
@@ -70,7 +75,10 @@ else
 fi
 
 held=0
+build_pid=""
 release() {
+  # Sortir sans arreter gradlew laisserait un build tourner hors de la file.
+  if [ -n "$build_pid" ]; then kill "$build_pid" 2>/dev/null || true; fi
   if [ "$held" -eq 1 ]; then rm -rf "$LOCK_DIR" 2>/dev/null || true; fi
 }
 trap release EXIT
@@ -136,5 +144,52 @@ while true; do
   sleep 3
 done
 
+# La pile du fil le plus gourmand de la JVM Gradle la plus chaude (daemon ou
+# executeur de tests) : elle dit quelle tache et quel fichier ont fige le build.
+# Au mieux : sans jstack ni ps GNU, rien ne s'affiche.
+print_hot_stack() {
+  local jvm
+  jvm="$(ps -eo pid,pcpu,args --sort=-pcpu 2>/dev/null \
+    | awk '/[G]radleDaemon|[G]radle Test Executor|[G]radleWorkerMain/ { print $1; exit }')" || true
+  [ -n "$jvm" ] && command -v jstack >/dev/null 2>&1 || return 0
+  echo "gradle-queue: fil le plus gourmand de la JVM $jvm :" >&2
+  jstack "$jvm" 2>/dev/null | awk '
+    function flush() { if (cpu > best) { best = cpu; hottest = block } cpu = 0 }
+    /^"/ { flush(); block = $0; cpu = 0
+           if (match($0, /cpu=[0-9.,]+ms/)) { c = substr($0, RSTART + 4, RLENGTH - 6); gsub(",", ".", c); cpu = c + 0 }
+           lines = 1; next }
+    /^$/ { flush(); next }
+    { if (lines < 30) { block = block "\n" $0; lines++ } }
+    END { flush(); print hottest }' >&2 || true
+}
+
 echo "gradle-queue: verrou acquis ($PROJECT), lancement du build" >&2
-"${GRADLEW[@]}" "$@"
+# Le temoin de progres vit dans le verrou, hors du depot : le toucher ne compte
+# pas comme une ecriture du build.
+progress="$LOCK_DIR/progress"
+touch "$progress"
+"${GRADLEW[@]}" "$@" &
+build_pid=$!
+# Un build fige tient le verrou de TOUTE la machine : sans cette garde, un lint
+# a bloque la file 50 minutes (2026-12-09), quatre builds d'autres sessions
+# derriere. Une tache qui avance ecrit dans le depot (sortie des tests a la fin
+# de chaque cas, resultats classe par classe, classes compilees, rapports). Le
+# plus long silence sain mesure : un cas de simulation d'Avalys, dix minutes.
+while kill -0 "$build_pid" 2>/dev/null; do
+  sleep 30 &
+  wait $! || true
+  [ "$STALL_MINUTES" -gt 0 ] || continue
+  if [ -n "$(find "$TOPLEVEL" -path "$TOPLEVEL/.git" -prune -o -type f -newer "$progress" -print -quit 2>/dev/null)" ]; then
+    touch "$progress"
+  elif [ -n "$(find "$progress" -mmin +"$STALL_MINUTES" 2>/dev/null)" ] && kill -0 "$build_pid" 2>/dev/null; then
+    echo "gradle-queue: build fige, aucun fichier ecrit depuis ${STALL_MINUTES} min : arret." >&2
+    print_hot_stack
+    echo "gradle-queue: ne pas relancer a l'identique ; la pile ci-dessus dit quoi isoler." >&2
+    kill "$build_pid" 2>/dev/null || true
+    exit 124
+  fi
+done
+code=0
+wait "$build_pid" || code=$?
+build_pid=""
+exit "$code"
