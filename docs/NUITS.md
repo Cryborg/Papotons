@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-09
+
+- Tâches : aucune, le lot ne touche ni code ni ressource.
+- Part : 3 commits (tranche tournante de la relecture, état de la tournée cloud) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-07
 
 - Tâches : aucune, le lot ne touche ni code ni ressource.
