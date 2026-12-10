@@ -44,7 +44,9 @@ private data class LaunchConditions(val installedLabels: Map<String, String>?, v
  */
 @Singleton
 class InstalledApps @Inject constructor(@ApplicationContext private val context: Context) {
-    private var conditions by mutableStateOf(LaunchConditions(installedLabels = null, canDrawOverlays = false, isKioskLocked = false))
+    private var conditions by mutableStateOf(
+        LaunchConditions(installedLabels = null, canDrawOverlays = Settings.canDrawOverlays(context), isKioskLocked = false),
+    )
     private var icons by mutableStateOf<Map<String, ImageBitmap>>(emptyMap())
     private val iconMutex = Mutex()
 
