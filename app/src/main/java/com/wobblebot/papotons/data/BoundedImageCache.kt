@@ -1,12 +1,17 @@
 package com.wobblebot.papotons.data
 
+import com.wobblebot.papotons.domain.BoardSize
 import java.io.File
 
+/** La phrase et la barre du bas, en plus des cases de l'écran. */
+private const val IMAGES_BEYOND_SCREEN = 40
+
 /**
- * Plus que le plus grand écran (accueil 7 × 8 et la phrase) : les images d'un même écran ne se
- * chassent pas entre elles. Vaut pour les photos des cases, les pictos téléchargés et les icônes des applis.
+ * Plus que le plus grand écran et la phrase : les images d'un même écran ne se chassent pas entre
+ * elles, sinon chaque case chassée se redécode et chasse la suivante, sans fin. Vaut pour les photos
+ * des cases, les pictos téléchargés et les icônes des applis.
  */
-internal const val MAX_DECODED_IMAGES = 96
+internal val MAX_DECODED_IMAGES = BoardSize.entries.maxOf { it.homeRowCount * it.homeColumnCount } + IMAGES_BEYOND_SCREEN
 
 /**
  * Ajoute [key] en ordre d'arrivée ; au-delà de [maxSize], les plus anciennement ajoutées sortent

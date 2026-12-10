@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.data
 
+import com.wobblebot.papotons.domain.BoardSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +49,13 @@ class BoundedImageCacheTest {
         val cache = (1L..3L).fold(emptyMap<Long, String>()) { images, id -> images.plusEvictingOldest(id, "image $id", maxSize = 2) }
 
         assertEquals(listOf(2L, 3L), cache.keys.toList())
+    }
+
+    @Test
+    fun `the default bound holds every cell of the largest screen`() {
+        val largestScreen = BoardSize.entries.maxOf { maxOf(it.homeRowCount * it.homeColumnCount, it.folderRowCount * it.folderColumnCount) }
+
+        assertTrue(MAX_DECODED_IMAGES > largestScreen)
     }
 
     @Test
