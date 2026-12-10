@@ -937,6 +937,14 @@ class BoardViewModel @Inject constructor(
             closePages()
             return null
         }
+        // La racine supprimée alors qu'un de ses dossiers, partagé avec un autre écran, existe encore :
+        // ni onglets ni taille. Par son nom et non par les onglets, vides aussi pour un utilisateur sans
+        // écran, que l'accueil rouvrirait sur la même grille sans fin.
+        if (stack.size > 1 && stack.first() !in ancestorNames) {
+            Log.w(TAG, "Root ${stack.first()} of stack $stack not found, home reopened")
+            reopenHome()
+            return null
+        }
         board.cells.filterNot { it.isInside(board.rowCount, board.columnCount) }.forEach { cell ->
             Log.w(TAG, "Cell ${cell.id} at (${cell.row}, ${cell.column}) is outside a ${board.rowCount} x ${board.columnCount} grid")
         }
