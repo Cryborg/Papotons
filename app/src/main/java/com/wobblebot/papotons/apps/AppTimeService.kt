@@ -62,6 +62,8 @@ class AppTimeService : Service() {
         lastStartId = startId
         if (!startInForeground()) {
             session.stop()
+            // The app is already opening (launchApp does not wait for this refusal): without a countdown, bring the child back now.
+            startActivity(returnToPapotonsIntent(this))
             stopSelf(startId)
             return START_NOT_STICKY
         }
