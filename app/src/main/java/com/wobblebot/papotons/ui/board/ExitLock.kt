@@ -99,6 +99,8 @@ fun leaveToHomeScreen(activity: Activity) {
  * while Papotons is in the foreground (the only moment Android lets the service start), then
  * unpinning, then the app. Any failure stops the session (its time comes back) and leaves (or puts
  * back) Papotons pinned. True if the app was started.
+ * The service may still refuse the foreground after this returns true: it then stops the session and
+ * brings Papotons back ([AppTimeService.onStartCommand]), and [ExitLockEffect] pins it again on resume.
  */
 fun launchApp(activity: Activity, planned: PlannedLaunch, session: AppSession): Boolean {
     if (!session.start(planned.launch, planned.durationMs, SystemClock.elapsedRealtime())) return false
