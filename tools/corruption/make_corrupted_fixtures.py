@@ -18,6 +18,7 @@ import pathlib
 import random
 import sqlite3
 import struct
+import tempfile
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -29,6 +30,8 @@ SEED = 20261107
 FIXTURE_SCHEMA = 5
 IN_USE_SCHEMA = 10
 FILE_MODE = 0o644
+# Au-delà des 32 768 ids que la récupération lit avant de conclure à la fin d'une table sans `max(id)`.
+HIGH_IDS_OFFSET = 40_000
 
 # Deux utilisateurs, comme une famille avec deux enfants ; ids de grilles comme l'appli les donne
 # (1 à 999 pour le premier, 1000 et plus ensuite).
@@ -196,12 +199,35 @@ def main() -> None:
     variants["cells-first-key-garbled"] = broken
 
     variants[f"cells-page-half-zeroed-schema-{IN_USE_SCHEMA}"] = half_zeroed_cells_page_in_use()
+    variants["cells-first-page-random-high-ids"] = first_cells_page_random_with_high_ids(healthy)
 
     for name, content in variants.items():
         path = OUTPUT / f"{name}.db"
         path.write_bytes(bytes(content))
         path.chmod(FILE_MODE)
     print(f"{len(healthy) // PAGE_SIZE} pages, roots {pages}, cells leaves {cell_leaves}")
+
+
+def first_cells_page_random_with_high_ids(healthy: bytes) -> bytearray:
+    """La première feuille des cases remplie d'octets aléatoires, dans une base aux ids de cases hauts.
+
+    Chaque restauration réécrit les cases avec des ids neufs : après quelques dizaines, la plus petite
+    case vivante est loin de 1, et toutes les tranches d'avant elle descendent dans la feuille abîmée.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "high-ids.db"
+        path.write_bytes(healthy)
+        connection = sqlite3.connect(path)
+        connection.execute(f"UPDATE cells SET id = id + {HIGH_IDS_OFFSET}")
+        connection.execute(f"UPDATE sqlite_sequence SET seq = seq + {HIGH_IDS_OFFSET} WHERE name = 'cells'")
+        connection.commit()
+        connection.execute("VACUUM")
+        connection.close()
+        broken = bytearray(path.read_bytes())
+        leaves = table_leaves(bytes(broken), root_pages(path)["cells"])
+    # Son propre tirage : celui des autres variantes ne bouge pas.
+    overwrite_page(broken, leaves[0], 0, random.Random(SEED + HIGH_IDS_OFFSET).randbytes(PAGE_SIZE))
+    return broken
 
 
 def half_zeroed_cells_page_in_use() -> bytearray:

@@ -119,6 +119,14 @@ class CorruptedCopyRecoveryFixturesTest {
     @Test(timeout = TABLE_END_TIMEOUT_MS)
     fun cellsLastPageAndSequenceRandom() = check("cells-last-page-and-sequence-random", Recovered(profiles = 2, boards = 7, cells = 163, announced = 224))
 
+    /**
+     * Des ids de cases qui commencent à 40 001, comme après des dizaines de restaurations, et la
+     * première feuille illisible : les 78 tranches d'avant y descendent toutes, sans rien relire, et la
+     * lecture continue quand même jusqu'au `max(id)` lu. Les cases 40 001 à 40 079 sont perdues.
+     */
+    @Test(timeout = TABLE_END_TIMEOUT_MS)
+    fun cellsFirstPageRandomHighIds() = check("cells-first-page-random-high-ids", Recovered(profiles = 2, boards = 7, cells = 145, announced = 224))
+
     /** Confirmée, la récupération remplace les grilles par celles relues, et ne les dit pas sauvegardées. */
     @Test
     fun aRecoveredCopyReplacesTheBoardsAndStaysUnsaved(): Unit = runBlocking {

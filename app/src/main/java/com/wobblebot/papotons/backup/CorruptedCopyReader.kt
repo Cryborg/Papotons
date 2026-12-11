@@ -34,7 +34,10 @@ private const val MAX_RECOVERY_ID = 10_000_000L
  * La lecture s'arrête après autant de tranches abîmées de suite dont aucun id ne se relit : au-delà
  * du vrai dernier id, chaque recherche descend dans la dernière feuille abîmée, et chaque tranche
  * coûterait 512 requêtes jusqu'à [MAX_RECOVERY_ID]. Une page compte quelques dizaines de lignes :
- * 32 768 ids illisibles d'affilée ne sont plus une page, c'est la fin de la table.
+ * 32 768 ids illisibles d'affilée ne sont plus une page, c'est la fin de la table. Sauf avant un
+ * `max(id)` lu que la séquence ne contredit pas : la fin est alors connue, et chaque restauration
+ * donnant des ids neufs, les cases vivantes peuvent commencer bien après une première feuille abîmée.
+ * Ce trou-là se paie à 512 requêtes par tranche : environ une minute par million d'ids.
  */
 private const val DAMAGED_CHUNKS_TO_STOP = 64
 
@@ -129,13 +132,15 @@ private fun readTable(database: SQLiteDatabase, table: String, copyName: String,
     val maxId = fromTable?.takeIf { it > 0 }?.let { maxOf(it, fromSequence ?: 0L) }
     Log.w(TAG, "Copy $copyName: $table damaged, read by chunks up to ${maxId ?: "the damaged chunks"} (max(id): $fromTable, sequence: $fromSequence)")
     val last = (maxId ?: MAX_RECOVERY_ID).coerceAtMost(MAX_RECOVERY_ID)
+    // Un `max(id)` au-delà de la séquence est brouillé : il ne dit pas où finit la table.
+    val knownLastId = fromTable?.takeIf { it > 0 && fromSequence != null && it <= fromSequence }
     val rows = ArrayList<CopyRow>()
     var damagedChunks = 0
     var unreadableIds = 0
     var damagedInARow = 0
     // De 1, pas de `min(id)` : la première clé de la feuille de gauche, brouillée, se lit sans erreur.
     var start = 1L
-    while (start <= last && damagedInARow < DAMAGED_CHUNKS_TO_STOP) {
+    while (start <= last && ((knownLastId != null && start <= knownLastId) || damagedInARow < DAMAGED_CHUNKS_TO_STOP)) {
         checkCancelled()
         val end = minOf(start + RECOVERY_CHUNK_IDS - 1, last)
         val chunk = readOrNull { database.rows("SELECT * FROM $table WHERE id BETWEEN ? AND ? ORDER BY id", start, end) }
@@ -158,7 +163,7 @@ private fun readTable(database: SQLiteDatabase, table: String, copyName: String,
         }
         start = end + 1
     }
-    if (damagedInARow >= DAMAGED_CHUNKS_TO_STOP) Log.w(TAG, "Copy $copyName: $table, reading stopped at id $start after $DAMAGED_CHUNKS_TO_STOP damaged chunks")
+    if (start <= last) Log.w(TAG, "Copy $copyName: $table, reading stopped at id $start after $DAMAGED_CHUNKS_TO_STOP damaged chunks")
     Log.w(TAG, "Copy $copyName: $table, $damagedChunks damaged chunks, $unreadableIds ids unreadable")
     return rows
 }
