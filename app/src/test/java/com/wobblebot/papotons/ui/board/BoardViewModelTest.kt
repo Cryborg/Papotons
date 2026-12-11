@@ -1003,6 +1003,21 @@ class BoardViewModelTest {
         assertEquals(listOf(HOME_BOARD_ID), viewModel.state().board?.screens?.map { it.id })
     }
 
+    /** Le dossier ouvert survit, partagé avec l'accueil : sans sa racine, il n'aurait ni onglets ni taille. */
+    @Test
+    fun `a shown screen deleted under a shared folder gives way to the first screen`() = runTest(dispatcher) {
+        val sharedFood = CellEntity(id = 30, boardId = HOME_BOARD_ID, row = 0, column = 2, label = "food", linkedBoardId = 14, pictogramId = null, category = null)
+        val dao = FakeBoardDao(screenBoards, screenCells + sharedFood)
+        val viewModel = startViewModel(dao)
+        viewModel.onScreenChosen(LARGE_SCREEN_ID)
+        viewModel.tap("food")
+
+        dao.deleteScreen(FIRST_PROFILE_ID, LARGE_SCREEN_ID)
+
+        assertEquals(HOME_BOARD_ID, viewModel.state().board?.id)
+        assertEquals(listOf(HOME_BOARD_ID), viewModel.state().board?.screens?.map { it.id })
+    }
+
     /** Dans un dossier de l'écran (pile [13, 14]) : la taille vient de la racine, pas de la grille ouverte. */
     @Test
     fun `a folder created in a large cells screen takes their folder size`() = runTest(dispatcher) {
