@@ -3,6 +3,9 @@ package com.wobblebot.papotons.caregiver
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.wobblebot.papotons.data.FakePreferences
+import com.wobblebot.papotons.data.PREFERENCES_RESET
+import com.wobblebot.papotons.data.PreferencesReset
+import com.wobblebot.papotons.data.PreferencesResetRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
@@ -21,6 +24,10 @@ import java.util.Base64
 
 /** Copie de la clé privée du dépôt : un renommage ferait oublier tous les accompagnants. */
 private val CAREGIVERS = stringPreferencesKey("caregivers")
+private val CORRUPTED_CAREGIVERS = stringPreferencesKey("caregivers_corrupted")
+
+private const val UNREADABLE_JSON = "{pas du json"
+private const val DAMAGED_BASE64 = "[{\"id\":1,\"name\":\"Marie\",\"codeHash\":\"%%%\",\"codeSalt\":\"AA==\"}]"
 
 class CaregiverRepositoryTest {
     private val store = FakePreferences()
@@ -149,8 +156,7 @@ class CaregiverRepositoryTest {
     /** Base64 abîmé : illisible, donc aucun accompagnant. Sel vide : listé, jamais vérifié ; « Code oublié ? » le répare. */
     @Test
     fun `damaged codes never crash`() = runTest {
-        val damagedBase64 = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to
-            "[{\"id\":1,\"name\":\"Marie\",\"codeHash\":\"%%%\",\"codeSalt\":\"AA==\"}]")))
+        val damagedBase64 = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to DAMAGED_BASE64)))
         val emptySalt = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to
             "[{\"id\":1,\"name\":\"Marie\",\"codeHash\":\"AA==\",\"codeSalt\":\"\"}]")))
 
@@ -190,7 +196,7 @@ class CaregiverRepositoryTest {
 
     @Test
     fun `an unreadable file means no caregiver, so the parental question comes back`() = runTest {
-        val damaged = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to "{pas du json")))
+        val damaged = CaregiverRepository(FakePreferences(mutablePreferencesOf(CAREGIVERS to UNREADABLE_JSON)))
 
         assertEquals(emptyList<Caregiver>(), damaged.observeCaregivers().first())
         assertFalse(damaged.verify(1, "4721"))
@@ -211,5 +217,57 @@ class CaregiverRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.add("Marie", "47") } }
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.add("Marie", "ab\uD83D\uDE00cd") } }
         assertTrue(repository.observeCaregivers().first().isEmpty())
+    }
+
+    @Test
+    fun `an unreadable list is kept and marked before an added caregiver rewrites it`() = runTest {
+        val damagedStore = FakePreferences(mutablePreferencesOf(CAREGIVERS to UNREADABLE_JSON))
+        val damaged = CaregiverRepository(damagedStore)
+
+        damaged.add("Marie", "4721")
+
+        assertEquals(UNREADABLE_JSON, damagedStore.current[CORRUPTED_CAREGIVERS])
+        assertEquals(true, damagedStore.current[PREFERENCES_RESET])
+        assertEquals(listOf("Marie"), damaged.observeCaregivers().first().map { it.name })
+    }
+
+    @Test
+    fun `an unreadable list shows the lost caregivers notice as soon as it is read`() = runTest {
+        for (json in listOf(UNREADABLE_JSON, DAMAGED_BASE64)) {
+            val damagedStore = FakePreferences(mutablePreferencesOf(CAREGIVERS to json))
+
+            assertEquals(emptyList<Caregiver>(), CaregiverRepository(damagedStore).observeCaregivers().first())
+
+            assertEquals(PreferencesReset.Caregivers, PreferencesResetRepository(FakePreferences(), damagedStore).observe().first())
+            assertEquals(json, damagedStore.current[CORRUPTED_CAREGIVERS])
+        }
+    }
+
+    /** Readable but doubtful: kept as is, "Forgotten code?" repairs it. */
+    @Test
+    fun `a readable list with an empty salt is neither set aside nor marked`() = runTest {
+        val emptySalt = "[{\"id\":1,\"name\":\"Marie\",\"codeHash\":\"AA==\",\"codeSalt\":\"\"}]"
+        val doubtfulStore = FakePreferences(mutablePreferencesOf(CAREGIVERS to emptySalt))
+
+        assertEquals(1, CaregiverRepository(doubtfulStore).observeCaregivers().first().size)
+
+        assertNull(doubtfulStore.current[CORRUPTED_CAREGIVERS])
+        assertNull(doubtfulStore.current[PREFERENCES_RESET])
+        assertEquals(emptySalt, doubtfulStore.current[CAREGIVERS])
+    }
+
+    /** "Got it" only removes the mark: the copy stays, and the notice does not come back while the list is read. */
+    @Test
+    fun `the kept copy outlives the acknowledged notice`() = runTest {
+        val damagedStore = FakePreferences(mutablePreferencesOf(CAREGIVERS to UNREADABLE_JSON))
+        backgroundScope.launch { CaregiverRepository(damagedStore).observeCaregivers().collect {} }
+        runCurrent()
+
+        PreferencesResetRepository(FakePreferences(), damagedStore).acknowledge(PreferencesReset.Caregivers)
+        runCurrent()
+
+        assertNull(damagedStore.current[PREFERENCES_RESET])
+        assertEquals(UNREADABLE_JSON, damagedStore.current[CORRUPTED_CAREGIVERS])
+        assertNull(damagedStore.current[CAREGIVERS])
     }
 }

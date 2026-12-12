@@ -2,11 +2,13 @@ package com.wobblebot.papotons.caregiver
 
 import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.wobblebot.papotons.data.PREFERENCES_READ_RETRY_DELAY_MS
+import com.wobblebot.papotons.data.PREFERENCES_RESET
 import com.wobblebot.papotons.data.profile.isValidProfileName
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,9 @@ import javax.inject.Singleton
 private const val TAG = "CaregiverRepository"
 private val CAREGIVERS = stringPreferencesKey("caregivers")
 
+/** The last unreadable list, like the `.corrupted` copy of an unreadable preferences file. */
+private val CORRUPTED_CAREGIVERS = stringPreferencesKey("caregivers_corrupted")
+
 /** A caregiver mode stays opened by an id: a deleted caregiver's id must never be given again. */
 private val LAST_CAREGIVER_ID = longPreferencesKey("last_caregiver_id")
 
@@ -31,10 +36,10 @@ private val LAST_CAREGIVER_ID = longPreferencesKey("last_caregiver_id")
 class CaregiverNotFoundException(caregiverId: Long) : IOException("Caregiver $caregiverId not found")
 
 /**
- * Les accompagnants et leurs codes. Un fichier illisible (lecture ratée, texte abîmé) vaut « aucun
- * accompagnant » : le contrôle retombe sur le calcul, qui arrête encore un enfant, et un adulte garde
- * l'accès aux Réglages. Le premier ajout réécrit alors le fichier. Les noms suivent la règle des
- * noms d'utilisateur ; ni nom ni code ne vont au journal.
+ * Caregivers and their codes. An unreadable file (failed read, damaged text) means "no caregiver":
+ * the adult check falls back to the sum, which still stops a child, and an adult keeps access to the
+ * Settings. Damaged text is set aside and marked before an addition rewrites it. Names follow the
+ * user name rule; neither names nor codes go to the log.
  */
 @Singleton
 class CaregiverRepository @Inject constructor(@CaregiversStore private val store: DataStore<Preferences>) {
@@ -42,7 +47,13 @@ class CaregiverRepository @Inject constructor(@CaregiversStore private val store
     internal var hashDispatcher: CoroutineDispatcher = Dispatchers.Default
 
     fun observeCaregivers(): Flow<List<Caregiver>> = store.data
-        .map { preferences -> read(preferences).map { it.summary() } }
+        .map { preferences ->
+            val json = preferences[CAREGIVERS] ?: return@map emptyList()
+            val caregivers = parseOrNull(json)
+            // Set aside as soon as it is seen, so the Settings say the loss before anyone adds a caregiver.
+            if (caregivers == null) store.edit { setAsideIfUnreadable(it) }
+            caregivers.orEmpty().map { it.summary() }
+        }
         // Une lecture ratée ne termine pas le flux : terminé, il figerait « aucun accompagnant » et un
         // ajout, écrit pourtant, ne s'afficherait jamais (doublons au nouvel essai).
         .retryWhen { cause, attempt ->
@@ -59,6 +70,7 @@ class CaregiverRepository @Inject constructor(@CaregiversStore private val store
         val hash = hash(code, salt)
         var addedId = 0L
         store.edit { preferences ->
+            setAsideIfUnreadable(preferences)
             val caregivers = read(preferences)
             addedId = maxOf(preferences[LAST_CAREGIVER_ID] ?: 0, caregivers.maxOfOrNull { it.id } ?: 0) + 1
             preferences[LAST_CAREGIVER_ID] = addedId
@@ -128,17 +140,29 @@ class CaregiverRepository @Inject constructor(@CaregiversStore private val store
 
     private suspend fun hash(code: String, salt: ByteArray) = withContext(hashDispatcher) { CaregiverCode.hash(code, salt) }
 
-    private fun read(preferences: Preferences): List<StoredCaregiver> {
-        val json = preferences[CAREGIVERS] ?: return emptyList()
+    private fun read(preferences: Preferences): List<StoredCaregiver> = preferences[CAREGIVERS]?.let(::parseOrNull).orEmpty()
+
+    // Same rule as an unreadable preferences file (createPreferences): kept aside, the list starts over
+    // empty, and PREFERENCES_RESET makes the Settings say the loss.
+    private fun setAsideIfUnreadable(preferences: MutablePreferences) {
+        val json = preferences[CAREGIVERS] ?: return
+        if (parseOrNull(json) != null) return
+        preferences[CORRUPTED_CAREGIVERS] = json
+        preferences.remove(CAREGIVERS)
+        preferences[PREFERENCES_RESET] = true
+        Log.e(TAG, "Unreadable caregivers set aside, starting from none")
+    }
+
+    private fun parseOrNull(json: String): List<StoredCaregiver>? {
         // Le nom de l'exception seulement : le message d'org.json recopie le texte lu (noms, hachés, sels).
         return try {
             parseCaregivers(json)
         } catch (exception: JSONException) {
             Log.e(TAG, "Caregivers unreadable (${exception.javaClass.simpleName}), treated as none")
-            emptyList()
+            null
         } catch (exception: IllegalArgumentException) {
             Log.e(TAG, "Caregivers unreadable (${exception.javaClass.simpleName}), treated as none")
-            emptyList()
+            null
         }
     }
 }
