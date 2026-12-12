@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import com.wobblebot.papotons.domain.takeWhole
 import com.wobblebot.papotons.ui.board.GridGeometry
 import com.wobblebot.papotons.ui.board.GridSlot
@@ -18,6 +19,11 @@ private const val TITLE_HEIGHT = 36f
 private const val FOOTER_HEIGHT = 32f
 private const val CELL_SPACING = 6f
 private const val CELL_PADDING = 4f
+
+internal const val POINTS_PER_INCH = 72f
+
+/** Sharp on paper; beyond, a grid full of photos runs a modest tablet out of memory. */
+private const val PRINTED_PIXELS_PER_INCH = 300f
 
 /** ISO A4, rounded to whole points: what `PdfDocument` takes. */
 private const val A4_SHORT_SIDE = 595
@@ -64,6 +70,18 @@ internal fun fitCentered(box: Rect, imageSize: Size): Rect {
     val scale = minOf(box.width / imageSize.width, box.height / imageSize.height)
     val fitted = imageSize * scale
     return Rect(box.center - Offset(fitted.width / 2, fitted.height / 2), fitted)
+}
+
+/**
+ * The `inSampleSize` that still gives [PRINTED_PIXELS_PER_INCH] to an image of [imageSize] fitted in a
+ * [pictureArea] of points: the largest power of two (the decoder rounds down to one), at least 1.
+ */
+internal fun printSampleSize(imageSize: IntSize, pictureArea: Size): Int {
+    val fitted = fitCentered(Rect(Offset.Zero, pictureArea), imageSize.toSize()).size
+    val neededWidth = fitted.width * PRINTED_PIXELS_PER_INCH / POINTS_PER_INCH
+    var sampleSize = 1
+    while (sampleSize * 2 <= imageSize.width && imageSize.width / (sampleSize * 2) >= neededWidth) sampleSize *= 2
+    return sampleSize
 }
 
 /** Landscape when the grid is wider than tall: the paper keeps the tablet's shape. */

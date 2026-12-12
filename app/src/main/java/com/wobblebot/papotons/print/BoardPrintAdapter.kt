@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 
 private const val TAG = "BoardPrintAdapter"
+private const val MILS_PER_INCH = 1000f
 
 /**
  * One page, [board], redrawn on each write (preview, then print) for the paper the adult picked in
@@ -34,7 +35,7 @@ internal class BoardPrintAdapter(
     private val context: Context,
     private val board: DisplayedBoard,
     private val documentName: String,
-    private val decode: suspend (Picture) -> Bitmap?,
+    private val decode: suspend (Picture, Size) -> Bitmap?,
 ) : PrintDocumentAdapter() {
     private val scope = MainScope()
     private lateinit var attributes: PrintAttributes
@@ -68,7 +69,7 @@ internal class BoardPrintAdapter(
         val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Any failure, not only I/O: unanswered, the print dialog waits forever.
             val failure: Throwable? = try {
-                val images = board.decodedImages(decode)
+                val images = board.decodedImages(paperSize(pageAttributes), decode)
                 withContext(Dispatchers.Default) { write(pageAttributes, images, destination) }
                 null
             } catch (exception: CancellationException) {
@@ -92,6 +93,12 @@ internal class BoardPrintAdapter(
 
     override fun onFinish() {
         scope.cancel()
+    }
+
+    // The whole paper, not its printable area: a cell a little larger only keeps a few more pixels.
+    private fun paperSize(pageAttributes: PrintAttributes): Size {
+        val paper = checkNotNull(pageAttributes.mediaSize) { "No paper size to print on" }
+        return Size(paper.widthMils * POINTS_PER_INCH / MILS_PER_INCH, paper.heightMils * POINTS_PER_INCH / MILS_PER_INCH)
     }
 
     private fun write(pageAttributes: PrintAttributes, images: Map<Picture, Bitmap>, destination: ParcelFileDescriptor) {

@@ -10,6 +10,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.util.Log
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.FileProvider
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.data.photo.CELL_PHOTOS_DIRECTORY
@@ -67,7 +68,8 @@ class BoardPrinter @Inject constructor(
      * `FileProvider`. Throws when the file cannot be written, leaving no partial file.
      */
     suspend fun writeSharedPdf(board: DisplayedBoard): Uri {
-        val images = board.decodedImages(::decode)
+        val pageSize = sharedPageSize(rowCount = board.grid.size, columnCount = board.grid.firstOrNull()?.size ?: 0)
+        val images = board.decodedImages(Size(pageSize.width.toFloat(), pageSize.height.toFloat()), ::decode)
         val documentName = context.getString(R.string.print_document_name, board.name)
         val credit = context.getString(R.string.about_arasaac_credit)
         val file = withContext(Dispatchers.IO) {
@@ -75,7 +77,6 @@ class BoardPrinter @Inject constructor(
             if (!directory.isDirectory && !directory.mkdirs()) throw IOException("The shared directory could not be created")
             deleteOldSharedFiles(directory)
             val file = File(directory, sharedPdfFileName(documentName, LocalDateTime.now()))
-            val pageSize = sharedPageSize(rowCount = board.grid.size, columnCount = board.grid.firstOrNull()?.size ?: 0)
             val document = PdfDocument()
             var isWritten = false
             try {
@@ -102,11 +103,11 @@ class BoardPrinter @Inject constructor(
     }
 
     /**
-     * Full resolution, not the halved display copy: the paper is sharper than the screen. Every image
-     * on the device was checked at 1024 px at most when written. Missing or unreadable: `null`, and
+     * Only the pixels the paper shows in a [pictureArea] of points ([printSampleSize]): every image of
+     * a full grid decoded in full ran a modest tablet out of memory. Missing or unreadable: `null`, and
      * the cell prints without it.
      */
-    private suspend fun decode(picture: Picture): Bitmap? {
+    private suspend fun decode(picture: Picture, pictureArea: Size): Bitmap? {
         val stream = try {
             open(picture)
         } catch (exception: IOException) {
@@ -121,7 +122,11 @@ class BoardPrinter @Inject constructor(
         return stream.use { input ->
             withContext(Dispatchers.IO) {
                 try {
-                    BitmapFactory.decodeStream(input).also { if (it == null) Log.w(TAG, "${describe(picture)} is unreadable") }
+                    val bytes = input.readBytes()
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val options = BitmapFactory.Options().apply { inSampleSize = printSampleSize(IntSize(bounds.outWidth, bounds.outHeight), pictureArea) }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options).also { if (it == null) Log.w(TAG, "${describe(picture)} is unreadable") }
                 } catch (exception: IOException) {
                     Log.w(TAG, "${describe(picture)} could not be read: ${exception.javaClass.simpleName}")
                     null
@@ -147,8 +152,13 @@ class BoardPrinter @Inject constructor(
     }
 }
 
-/** Each picture of the board decoded once; the ones [decode] could not read are left out. */
-internal suspend fun DisplayedBoard.decodedImages(decode: suspend (Picture) -> Bitmap?): Map<Picture, Bitmap> =
-    grid.flatten().mapNotNull { it?.picture }.distinct()
-        .mapNotNull { picture -> decode(picture)?.let { picture to it } }
+/**
+ * Each picture of the board decoded once, for the picture area of its cells on a page of [pageSize]
+ * points; the ones [decode] could not read are left out.
+ */
+internal suspend fun DisplayedBoard.decodedImages(pageSize: Size, decode: suspend (Picture, Size) -> Bitmap?): Map<Picture, Bitmap> {
+    val pictureSize = pictureArea(printedPage(pageSize, grid.size, grid.firstOrNull()?.size ?: 0).cell(0, 0)).size
+    return grid.flatten().mapNotNull { it?.picture }.distinct()
+        .mapNotNull { picture -> decode(picture, pictureSize)?.let { picture to it } }
         .toMap()
+}

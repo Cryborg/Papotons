@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
+import com.wobblebot.papotons.domain.BoardSize
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val FILE_NAME_MAX_BYTES = 255
+
+/** The largest image the device keeps (`MAX_DOWNLOADED_SIDE_PX`), decoded in ARGB_8888. */
+private const val LARGEST_IMAGE_SIDE = 1024
+private const val BYTES_PER_PIXEL = 4
+private const val PRINTED_PIXELS_PER_INCH = 300
+
+/** An eighth of a modest tablet's 256 MiB heap: a full decode took 224 MiB for the standard home. */
+private const val FULL_GRID_BUDGET_BYTES = 32L * 1024 * 1024
 
 class PrintedPageTest {
     @Test
@@ -87,5 +96,33 @@ class PrintedPageTest {
     @Test
     fun `a name made only of refused characters leaves the time alone, without a leading space`() {
         assertEquals("2026-11-30 14h05 09s.pdf", sharedPdfFileName("/:*", LocalDateTime.of(2026, 11, 30, 14, 5, 9)))
+    }
+
+    /** 40 points at 300 dpi need 167 pixels: 1024 / 4 = 256 keeps them, 1024 / 8 = 128 would not. */
+    @Test
+    fun `an image is decoded only as large as its printed picture needs`() {
+        assertEquals(4, printSampleSize(IntSize(1024, 1024), Size(40f, 40f)))
+        assertEquals(2, printSampleSize(IntSize(480, 480), Size(40f, 40f)))
+        assertEquals(1, printSampleSize(IntSize(300, 300), Size(200f, 200f)))
+    }
+
+    @Test
+    fun `an empty picture area or an unreadable size never loops nor divides by zero`() {
+        assertEquals(LARGEST_IMAGE_SIDE, printSampleSize(IntSize(LARGEST_IMAGE_SIDE, LARGEST_IMAGE_SIDE), Size(0f, 0f)))
+        assertEquals(1, printSampleSize(IntSize(-1, -1), Size(40f, 40f)))
+    }
+
+    @Test
+    fun `a home full of the largest photos decodes within a modest tablet's memory`() {
+        for (size in BoardSize.entries) {
+            val rowCount = size.homeRowCount
+            val columnCount = size.homeColumnCount
+            val page = sharedPageSize(rowCount, columnCount)
+            val picture = pictureArea(printedPage(Size(page.width.toFloat(), page.height.toFloat()), rowCount, columnCount).cell(0, 0))
+            val decodedSide = LARGEST_IMAGE_SIDE / printSampleSize(IntSize(LARGEST_IMAGE_SIDE, LARGEST_IMAGE_SIDE), picture.size)
+            val bytes = rowCount * columnCount * decodedSide.toLong() * decodedSide * BYTES_PER_PIXEL
+            assertTrue("$size: $bytes bytes", bytes <= FULL_GRID_BUDGET_BYTES)
+            assertTrue("$size: $decodedSide px", decodedSide >= minOf(picture.width, picture.height) * PRINTED_PIXELS_PER_INCH / POINTS_PER_INCH)
+        }
     }
 }
