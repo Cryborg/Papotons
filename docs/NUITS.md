@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-12
+
+- Tâches : tests unitaires et lint, verts en 26 s ; aucun schéma Room neuf. Le test instrumenté de la récupération (TODO-77) n'a pas tourné : il demande l'émulateur, en journée.
+- Part : 9 commits (TODO-77 : une première page abîmée ne fait plus perdre toutes les cases d'une copie aux ids hauts ; KDoc de launchApp ; constats TODO-78 et TODO-79 ; tranche tournante, état de la tournée cloud) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-11
 
 - Tâches : tests unitaires, lint et assemblage, verts en 51 s ; aucun schéma Room neuf.
