@@ -773,7 +773,7 @@ class BoardViewModel @Inject constructor(
         cellEditing.onEditorSave(content, asFolder, folderSize = displayedFolderSize())
     }
 
-    private fun displayedFolderSize(): BoardSize = uiState.value.boardSize ?: BoardSize.STANDARD
+    private fun displayedFolderSize(): BoardSize = uiState.value.newScreenSize
 
     fun onFolderChosen(choice: FolderChoice?) = cellEditing.onFolderChosen(choice)
 
