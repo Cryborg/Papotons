@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-16
+
+- Tâches : aucune, le lot ne touche ni code ni ressource.
+- Part : 10 commits (TODO nettoyé des entrées revenues par les fusions et de TODO-20, constat TODO-83 sur le passé composé, note d'impression sur le décodage des images, relevé des dépendances, tranche tournante, état de la tournée cloud) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-13
 
 - Tâches : tests unitaires et lint, verts en 44 s ; aucun schéma Room neuf.
