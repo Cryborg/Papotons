@@ -19,7 +19,7 @@ Fichiers :
 - `print/PrintedPage.kt` (nouveau) : géométrie pure de la page (zones du titre, de la grille, du pied ; parts d'une case ; image ajustée sans déformation ; choix de l'orientation). Points PDF (1/72 po), types `androidx.compose.ui.geometry`, réutilise `GridGeometry`.
 - `print/BoardPageDrawing.kt` (nouveau) : dessine la page sur le `Canvas` d'une page PDF, d'après `PrintedPage`.
 - `print/BoardPrintAdapter.kt` (nouveau) : le `PrintDocumentAdapter`. Une page ; dans `onWrite`, décode les images, dessine et écrit la page hors du fil principal, et répond une fois à chaque écriture (terminée, échouée ou annulée).
-- `print/BoardPrinter.kt` (nouveau) : singleton Hilt. `print(activity, board)` lance `PrintManager.print` sur A4 orienté ; décode les images en pleine résolution (`PictogramImages.open`, `files/photos/` comme `BoardBackup`).
+- `print/BoardPrinter.kt` (nouveau) : singleton Hilt. `print(activity, board)` lance `PrintManager.print` sur A4 orienté ; décode les images à 300 dpi pour la taille de leur case imprimée, `printSampleSize` (`PictogramImages.open`, `files/photos/` comme `BoardBackup`).
 - `ui/board/CommunicationGrid.kt` : la couleur d'une case sort de `CellCard` dans `cellBackground(cell, colorScheme)`, lue par l'écran et par la page.
 - `ui/board/CellFace.kt` : `PICTOGRAM_WEIGHT` et `LABEL_WEIGHT` deviennent `internal` (mêmes parts sur papier).
 - `ui/board/BoardAdultBar.kt` : paramètre `onPrintClick`, nul hors édition ; une `IconButton` (icône d'imprimante, description « Imprimer cette grille ») devant le prénom.
@@ -46,7 +46,7 @@ Invariants :
 - Libellé sur deux lignes (`StaticLayout`) : une ligne rapetissée suffit pour une V1 ; reporté.
 - Plusieurs pages, choix de la taille, impression de tous les écrans d'un coup : reporté.
 - Interface `BoardPrinter` pour les tests : rien à simuler, le dessin testable est la géométrie pure.
-- Images tirées des caches d'affichage (`image()`) : décodées à moitié (150 px pour un picto embarqué), floues sur papier. On relit les fichiers en pleine résolution (`PictogramImages.open`, `files/photos/` comme `BoardBackup`).
+- Images tirées des caches d'affichage (`image()`) : décodées à moitié (150 px pour un picto embarqué), floues sur papier. On relit les fichiers, réduits à 300 dpi pour la taille de la case imprimée (`printSampleSize`, `PictogramImages.open`, `files/photos/` comme `BoardBackup`).
 - Décodage borné en deux passes : tout picto sur l'appareil a été validé à 1024 px au plus à l'écriture, les photos font 480 px. Une `OutOfMemoryError` laisse la case sans image.
 
 ## Observabilité
