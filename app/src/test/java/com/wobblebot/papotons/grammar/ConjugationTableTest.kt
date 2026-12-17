@@ -49,6 +49,15 @@ class ConjugationTableTest {
     }
 
     @Test
+    fun `a compound label finds its own verb, not its auxiliary`() {
+        val manger = forms("ai mangé")
+
+        assertEquals("manger", manger.infinitive)
+        assertEquals("mangeait", manger.form(Tense.IMPERFECT, THIRD_SINGULAR))
+        assertEquals("sommes tombés", forms("vais tomber").form(Tense.PAST_COMPOUND, FIRST_PLURAL))
+    }
+
+    @Test
     fun `a phrase conjugates its first word and keeps the rest`() {
         val avoirBesoin = forms("avoir besoin")
 
@@ -184,6 +193,14 @@ class ConjugationTableTest {
         assertEquals("a besoin", table.formAt("ai besoin", THIRD_SINGULAR))
         assertEquals(" veut", table.formAt(" veux", THIRD_SINGULAR))
         assertEquals("Veut\u00a0pas !", table.formAt("Veux\u00a0pas !", THIRD_SINGULAR))
+    }
+
+    @Test
+    fun `a compound form agrees as a whole`() {
+        assertEquals("sommes tombés", table.formAt("est tombé", FIRST_PLURAL))
+        assertEquals("Est allé !", table.formAt("Sont allés !", THIRD_SINGULAR))
+        assertEquals("a mangé une pomme", table.formAt("ai mangé une pomme", THIRD_SINGULAR))
+        assertEquals("allons dormir", table.formAt("vais dormir", FIRST_PLURAL))
     }
 
     @Test
