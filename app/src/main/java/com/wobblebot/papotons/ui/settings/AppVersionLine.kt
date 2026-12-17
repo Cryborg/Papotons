@@ -26,7 +26,7 @@ private val VERSION_LINE_VERTICAL_PADDING = 16.dp
  * ou une capture d'écran passe une version figée, sinon elle changerait à chaque montée.
  */
 @Composable
-fun AppVersionLine(modifier: Modifier = Modifier, version: AppVersion = AppVersion.current) {
+fun AppVersionLine(modifier: Modifier = Modifier, version: AppVersion) {
     Text(
         text = stringResource(R.string.settings_version, version.versionName, version.versionCode),
         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
