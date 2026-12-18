@@ -6,12 +6,7 @@ import com.wobblebot.papotons.apps.AppsMenu
 import com.wobblebot.papotons.apps.AppsUiState
 import com.wobblebot.papotons.apps.AppsViewModel
 import com.wobblebot.papotons.backup.rememberBackupActions
-import com.wobblebot.papotons.backup.BackupWorkingDialog
-import com.wobblebot.papotons.backup.BackupUiState
 import com.wobblebot.papotons.backup.BackupViewModel
-import com.wobblebot.papotons.backup.PendingRestore
-import com.wobblebot.papotons.backup.RecoveryChoiceDialog
-import com.wobblebot.papotons.backup.RestoreConfirmDialog
 import com.wobblebot.papotons.caregiver.AdultGateDialog
 import com.wobblebot.papotons.caregiver.CaregiversViewModel
 import com.wobblebot.papotons.keyboard.KEYBOARD_TEST_TAG
@@ -24,7 +19,6 @@ import com.wobblebot.papotons.speech.VolumeLockedDialog
 import com.wobblebot.papotons.update.UpdateStatus
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -33,9 +27,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -82,24 +73,17 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.wobblebot.papotons.R
 import com.wobblebot.papotons.apps.isAppsButtonShown
-import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.layoutGrid
 import com.wobblebot.papotons.grammar.SentenceToken
 import com.wobblebot.papotons.grammar.VERB_FORMS_TEST_TAG
 import com.wobblebot.papotons.grammar.VerbFormsGrid
 import com.wobblebot.papotons.speech.SpeechStatus
-import com.wobblebot.papotons.ui.edit.CellEditorDialog
-import com.wobblebot.papotons.ui.edit.EditorSpeech
-import com.wobblebot.papotons.ui.edit.PictogramSearchDialog
 import com.wobblebot.papotons.ui.settings.PreferencesResetViewModel
 import com.wobblebot.papotons.ui.settings.ProfileFailure
 import com.wobblebot.papotons.ui.settings.ProfilesViewModel
-import com.wobblebot.papotons.ui.settings.ScreenDialog
-import com.wobblebot.papotons.ui.settings.ScreenDialogTarget
 import com.wobblebot.papotons.ui.settings.CREATION_FAILURES
 import com.wobblebot.papotons.ui.settings.EDIT_FAILURES
-import com.wobblebot.papotons.ui.settings.EditScreenDialog
 import com.wobblebot.papotons.ui.settings.ScreensViewModel
 import com.wobblebot.papotons.ui.settings.message
 import com.wobblebot.papotons.data.board.MAX_SCREENS
@@ -108,7 +92,6 @@ import com.wobblebot.papotons.ui.settings.openProfile
 import com.wobblebot.papotons.ui.settings.openProfileName
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 
 private const val TAG = "BoardScreen"
 
@@ -472,120 +455,6 @@ fun BoardRoute(
             areSettingsUnreachable = areSettingsUnreachable,
             onClose = { isSpeechDialogOpen = false },
         )
-    }
-}
-
-/** Éditeur de case et recherche de picto, avec l'appareil photo et la galerie qu'ils ouvrent. */
-@Composable
-private fun CellEditorDialogs(state: BoardUiState, viewModel: BoardViewModel) {
-    val context = LocalContext.current
-    val editorSpeech = remember(viewModel, state.speechStatus, state.isMuted) {
-        EditorSpeech(status = state.speechStatus, isMuted = state.isMuted, onListen = viewModel::onEditorListen)
-    }
-    val canTakePhoto = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
-    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCameraResult)
-    val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), viewModel::onPhotoResult)
-    state.editor?.let { editor ->
-        CellEditorDialog(
-            state = editor,
-            onSave = viewModel::onEditorSave,
-            onDelete = viewModel::onEditorDelete,
-            onSearchPictogram = viewModel::onSearchOpen,
-            onRemovePictogram = viewModel::onChosenPictogramRemoved,
-            onFolderChosen = viewModel::onFolderChosen,
-            onTakePhoto = if (canTakePhoto) {
-                {
-                    try {
-                        takePhoto.launch(viewModel.onCameraRequested())
-                    } catch (exception: ActivityNotFoundException) {
-                        Log.w(TAG, "No camera app", exception)
-                        viewModel.onPhotoRequestFailed()
-                    }
-                }
-            } else {
-                null
-            },
-            onChoosePhoto = {
-                try {
-                    viewModel.onGalleryRequested()
-                    choosePhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                } catch (exception: ActivityNotFoundException) {
-                    Log.w(TAG, "No photo picker", exception)
-                    viewModel.onPhotoRequestFailed()
-                }
-            },
-            onClose = viewModel::onEditorClose,
-            speech = editorSpeech,
-        )
-    }
-    state.pictogramSearch?.let { search ->
-        PictogramSearchDialog(
-            state = search,
-            onSearch = viewModel::onSearch,
-            onPick = viewModel::onSearchPick,
-            onClose = viewModel::onSearchClose,
-        )
-    }
-}
-
-/** The bar's « + »: a new screen, then shown. Never left open over the child's grid once the caregiver mode ends. */
-@Composable
-private fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, BoardSize) -> Unit, onClose: () -> Unit) {
-    LaunchedEffect(state.isCaregiverMode) { if (!state.isCaregiverMode) onClose() }
-    if (!state.isCaregiverMode) return
-    ScreenDialog(
-        target = ScreenDialogTarget.New(state.newScreenSize),
-        onSave = { name, size ->
-            onClose()
-            onCreate(name, size ?: state.newScreenSize)
-        },
-        onClose = onClose,
-    )
-}
-
-/** The edit banner's pencil: the open screen's name and size. Closed with editing, never left over the child's grid. */
-@Composable
-private fun EditScreenFromBannerDialog(
-    state: BoardUiState,
-    onEdit: (screenId: Long, name: String, size: BoardSize?) -> Unit,
-    loadBlockedSizes: suspend (screenId: Long) -> Map<BoardSize, String>,
-    onClose: () -> Unit,
-) {
-    val board = state.board
-    val screen = board?.screens?.firstOrNull { it.id == board.rootId }?.takeIf { state.isEditing }
-    LaunchedEffect(screen == null) { if (screen == null) onClose() }
-    if (screen == null) return
-    // One state per screen: never another one's draft.
-    key(screen.id) { EditScreenDialog(screen, onEdit, loadBlockedSizes, onClose) }
-}
-
-/** The confirmations of a restore or a recovery, over the Settings, where the backup lives. */
-@Composable
-private fun BackupDialogs(
-    isSettingsOpen: Boolean,
-    state: BackupUiState,
-    onChooseRecovery: (PendingRestore) -> Unit,
-    onCancelRecoveryChoice: () -> Unit,
-    onConfirmRestore: () -> Unit,
-    onCancelRestore: () -> Unit,
-) {
-    if (!isSettingsOpen) return
-    val pending = state.pendingRestore
-    if (state.isWorking) {
-        BackupWorkingDialog()
-    } else if (pending != null) {
-        RestoreConfirmDialog(
-            fileName = pending.fileName,
-            recovery = pending.recovery,
-            currentProfileNames = state.currentProfileNames,
-            restoredProfileNames = remember(pending) { pending.profileNames.toImmutableList() },
-            boardCount = pending.boardCount,
-            cellCount = pending.cellCount,
-            onConfirm = onConfirmRestore,
-            onCancel = onCancelRestore,
-        )
-    } else if (state.recoveryChoices.isNotEmpty()) {
-        RecoveryChoiceDialog(choices = state.recoveryChoices, onChoose = onChooseRecovery, onCancel = onCancelRecoveryChoice)
     }
 }
 
