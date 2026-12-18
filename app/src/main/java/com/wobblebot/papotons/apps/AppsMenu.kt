@@ -28,8 +28,9 @@ const val APPS_MENU_TEST_TAG = "apps_menu"
 fun AppsMenu(state: AppsUiState, onAppClick: (AppLink) -> Unit, modifier: Modifier = Modifier) {
     val availability = LocalAppAvailability.current
     BarMenu(title = stringResource(R.string.apps_menu_title), modifier = modifier, traversalIndex = READ_BEFORE_THE_BAR) { firstEntry ->
+        val opens: (AppLink) -> Boolean = { availability(it) == AppAvailability.Available && canLaunchFor(state.remainingMs(it)) }
         // A disabled line takes no focus: the keyboard lands on the first app that opens.
-        val focusedIndex = state.apps.indexOfFirst { availability(it) == AppAvailability.Available && canLaunchFor(state.remainingMs(it)) }.coerceAtLeast(0)
+        val focusedIndex = state.apps.indexOfFirst(opens).coerceAtLeast(0)
         state.apps.forEachIndexed { index, app ->
             val remainingMs = state.remainingMs(app)
             val isAvailable = availability(app) == AppAvailability.Available
@@ -41,7 +42,7 @@ fun AppsMenu(state: AppsUiState, onAppClick: (AppLink) -> Unit, modifier: Modifi
             }
             BarMenuEntry(
                 onClick = { onAppClick(app) },
-                enabled = isAvailable && hasTimeLeft,
+                enabled = opens(app),
                 modifier = if (index == focusedIndex) Modifier.focusRequester(firstEntry) else Modifier,
             ) {
                 AppIcon(app.packageName, Modifier.size(MENU_APP_ICON_SIZE))
