@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-18
+
+- Tâches : tests unitaires et lint, verts en 42 s ; aucun schéma Room modifié.
+- Part : 7 commits (une version par défaut morte retirée de la ligne de version des réglages, décisions du chantier du PC, tranche tournante, état de la tournée cloud) et ce relevé.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-17
 
 - Tâches : tests unitaires et lint, verts en 44 s ; aucun schéma Room modifié.
