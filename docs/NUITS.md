@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-19
+
+- Tâches : tests unitaires et lint, verts en 33 s ; aucun schéma Room modifié.
+- Part : 7 commits (les dialogues ouverts depuis la grille sortis de l'écran de la grille dans leur fichier, une seule règle pour la ligne ouverte et la ligne qui prend le focus dans le menu des applis, tranche tournante, état de la tournée cloud) et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-18
 
 - Tâches : tests unitaires et lint, verts en 42 s ; aucun schéma Room modifié.
