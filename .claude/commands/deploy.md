@@ -19,6 +19,7 @@ La commande choisit la version et écrit les notes. Le script fait le reste jusq
 
 - l'incohérence entre le dernier tag et la version du build (`INCOHÉRENCE` du précheck) ;
 - `RETARD` : `origin` a des commits absents d'ici ;
+- `NON MERGÉ` : une branche (locale ou sur `origin`) ou un worktree porte du travail absent de la branche publiée, commits ou modifications non commitées. Une session voisine a peut-être un correctif qu'on croit livré. C'est une question, pas un arrêt sec (voir l'étape 1) ; `NON VÉRIFIÉ` (base introuvable) se dit au compte rendu ;
 - `RIEN À PUBLIER` : aucun `feat`, `fix` ni `perf` depuis le dernier tag (sauf version forcée en argument) ;
 - `CLÉ ÉTRANGÈRE` : la clé de service appartient au projet GCP d'un autre jeu ;
 - un échec du script, d'un test, du lint ou d'un garde-fou de build : on ne relance pas avec une option qui le désarme ;
@@ -31,6 +32,7 @@ Un doute sur le contenu d'une note joueur n'est pas un STOP : on prend la versio
 ## Étapes
 
 1. **Pré-vol** : `bash .claude/scripts/deploy.sh precheck`. Lire chaque ligne en capitales : ce sont les STOP ci-dessus. Du diff dans la copie de travail vient sans doute d'une session voisine : il ne part pas dans le binaire (construit dans le worktree), on n'y touche pas, on le dit au compte rendu.
+   Une ligne `NON MERGÉ` : **STOP avant tout build** : présenter chaque ligne (branche ou worktree, commits hors de `main`, date, modifications non commitées) et demander par `AskUserQuestion` : « S'arrêter, je merge d'abord » ou « Publier sans ». Ne jamais merger, rebaser, supprimer ni nettoyer soi-même une branche ou un worktree pour faire passer le garde-fou. « Publier sans » se redit au compte rendu, avec la liste. Le worktree de release du déploiement n'y figure jamais (détaché sur un commit publié, ses fichiers non suivis ignorés).
 2. **Version** : celle donnée en argument, sinon d'après les règles plus bas. Garder la forme du projet (`X.Y.Z`, ou `X.Y` s'il n'a jamais eu de troisième chiffre). Le `versionCode` monte de 1 tout seul.
 3. **Notes** : les écrire en tête de `docs/RELEASE_NOTES.md` (ou le `NOTES_FILE` du conf), au format plus bas, une section par version, toutes les langues de `LOCALES`. Mettre à jour `docs/CHANGELOG.md` s'il existe (la section `[Non publié]` devient `[X.Y.Z] - date`, en rouvrir une vide, compléter avec les commits absents).
 4. **Annoncer** dans le fil la version et les notes en français. Avec `--ask`, les soumettre et attendre.
@@ -40,6 +42,7 @@ Un doute sur le contenu d'une note joueur n'est pas un STOP : on prend la versio
    bash .claude/scripts/deploy.sh release <version>
    ```
 
+   - Le script se lance **seul** dans la commande d'arrière-plan : ni redirection vers un journal, ni `| tee`, ni `; echo "exit: $?"`, ni `||`. Le code de sortie de la tâche doit être celui du script : enrobée, la tâche s'annonce « terminée, code 0 » même quand le script a refusé, et personne n'est prévenu (une version refusée pour ses notes est restée un jour « partie »). À la fin, lire la sortie de la tâche avant d'écrire quoi que ce soit : un code non nul, ou une ligne `ERREUR`, se dit à Franck dans le fil, tout de suite et en premier.
    - Les fichiers de la release que le jeu modifie en plus (une lettre aux joueurs, un écran de nouveautés...) s'ajoutent par `--fichier <chemin>` : ils entrent dans le commit de version, donc dans le binaire. Un fichier modifié mais oublié ici ne part PAS.
    - `--dry-run` s'arrête à l'AAB : aucun commit, aucun envoi, aucun tag. Le journal du site et la promotion se sautent aussi.
    - Sortie 75 : la file Gradle n'a jamais rendu la main, rien n'a été construit. Relancer plus tard.
@@ -55,7 +58,7 @@ Un doute sur le contenu d'une note joueur n'est pas un STOP : on prend la versio
 
    Elle promeut la version taguée depuis `internal` sans renvoyer l'AAB.
 8. **Étapes du projet après envoi** (journal public, rappels ponctuels...), décrites dans son CLAUDE.md ou `socle.md`. Ni avec `--dry-run`, ni après un échec.
-9. **Compte rendu** : version et versionCode, notes FR, tracks atteints, tag poussé, notes réparées ou non vérifiées, arbitrages pris seul, diff d'une session voisine laissé en place, étapes du projet faites ou reportées.
+9. **Compte rendu** : relire d'abord les tracks sur Play (`bash .claude/scripts/deploy.sh cle`) : « publié » ne s'écrit que si le versionCode de cette version y figure, sinon le compte rendu commence par l'échec. Puis : version et versionCode, notes FR, tracks atteints, tag poussé, notes réparées ou non vérifiées, arbitrages pris seul, diff d'une session voisine laissé en place, branches ou worktrees non mergés publiés sans, étapes du projet faites ou reportées.
 
 ## Règles de versioning
 
@@ -133,10 +136,11 @@ Le titre `## v<version>` (ou `## <version>`) doit être exactement la version pu
 
 Chaque garde-fou a été payé par un des jeux. Avant de simplifier le script, relire ceci.
 
+- **Les branches et worktrees non mergés se regardent avant le build** (`deploy-unmerged.sh`) : une session voisine travaille souvent dans son worktree ou pousse une branche depuis le cloud, et son correctif manquerait à la version sans que rien ne le dise. « Mergé » veut dire « n'apporte rien à la base » : un squash ou un rebase passent, ce que `git branch --merged` ne voit pas.
 - **Le build se fait dans un worktree** calé sur le commit publié. La copie de travail est partagée avec d'autres sessions : du code non commité est déjà entré dans un AAB pendant les minutes de R8, et un AAB qui ne correspond à aucun commit part sur un versionCode consommé pour toujours. La fenêtre court jusqu'à la fin de l'envoi, car `publishReleaseBundle` relance `bundleRelease`.
 - **Le tag pose le SHA publié**, jamais `HEAD` : la copie partagée a pu avancer pendant le build. Le push envoie ce SHA, pas la branche locale.
 - **Le commit de version est restreint à ses fichiers** : ce qu'une session voisine a mis dans l'index n'y entre pas.
-- **Les notes se vérifient avant le build** (langues, 500 caractères comptés en caractères UTF-8 et non en octets, tiret cadratin), et **se relisent en ligne après l'envoi** : quand le plugin envoie une liste vide, Play hérite en silence des notes de la version précédente, et un versionCode ne se renvoie pas.
+- **Les notes se vérifient avant le build** (langues, 500 unités UTF-16 comme Play les compte, un emoji 🔧 en vaut deux, tiret cadratin), et **se relisent en ligne après l'envoi** : quand le plugin envoie une liste vide, Play hérite en silence des notes de la version précédente, et un versionCode ne se renvoie pas.
 - **Les secrets sont vérifiés et copiés avant le build** : la clé Play n'est vérifiée par aucune tâche Gradle, son absence ne se voyait qu'après le build.
 - **Toujours `internal` d'abord, puis promotion.** Ne jamais changer `track` dans le bloc `play` pour envoyer ailleurs : « version code already used ».
 - **Le track de promotion est une propriété Gradle** (`-PpromoteTrack`), plus une ligne injectée par `sed` dans `build.gradle.kts` : une interruption la laissait dans l'arbre partagé, et le `sed` devenait muet au premier reformatage du bloc, la promotion partant alors vers le mauvais track.
