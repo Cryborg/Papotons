@@ -127,12 +127,7 @@ class AndroidSpeechEngine(
     }
 
     override fun configure(): EngineSetup {
-        textToSpeech.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
+        textToSpeech.setAudioAttributes(speechAudioAttributes())
         deleteQuestionFiles()
         textToSpeech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
@@ -358,9 +353,11 @@ class AndroidSpeechEngine(
 
     private fun switchVoice(voices: Set<Voice>?, name: String): Boolean {
         val voice = voices?.firstOrNull { it.name == name }
-        val result = voice?.let(textToSpeech::setVoice) ?: TextToSpeech.ERROR
-        if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Could not switch to offline voice $name (result $result)")
-        return result == TextToSpeech.SUCCESS
+        if (voice == null) {
+            Log.w(TAG, "Could not switch to offline voice $name: not installed")
+            return false
+        }
+        return setVoice(voice)
     }
 
     // Un moteur mis à jour ou tué peut lever ici (« Service not registered ») : la voix se
@@ -394,3 +391,9 @@ class AndroidSpeechEngine(
 }
 
 private fun String?.utteranceNumber(): Long? = this?.removePrefix(UTTERANCE_ID_PREFIX)?.toLongOrNull()
+
+/** Words and questions on the media stream, the one [MediaVolume] watches for the "sound off" alert. */
+internal fun speechAudioAttributes(): AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+    .build()

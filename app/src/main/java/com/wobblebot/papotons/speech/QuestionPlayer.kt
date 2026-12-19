@@ -1,6 +1,5 @@
 package com.wobblebot.papotons.speech
 
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
@@ -121,7 +120,7 @@ class AndroidQuestionPlayer @Inject constructor() : QuestionPlayer {
 
     private fun createTrack(audio: PcmAudio): AudioTrack {
         val created = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioAttributes(speechAudioAttributes())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(audio.sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(audio.samples.size * Short.SIZE_BYTES)
