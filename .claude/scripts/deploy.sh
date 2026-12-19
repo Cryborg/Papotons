@@ -186,10 +186,9 @@ check_notes() { # fichier version
   for locale in $LOCALES; do
     notes="$(notes_for "$1" "$2" "$locale")"
     [ -n "$notes" ] || fail "pas de bloc <$locale> pour la v$2 dans $1"
-    # ⚠️ La locale UTF-8 est OBLIGATOIRE : sans elle, `wc -m` compte des octets
-    # comme `wc -c`, les accents et les emojis gonflent le total, et un
-    # garde-fou qui crie au loup finit par ne plus être lu.
-    chars="$(printf '%s' "$notes" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
+    # Play counts UTF-16 code units: an emoji outside the BMP (🔧, 🐛) weighs 2.
+    # Counted as characters, 498 passed here and Play refused 503 after the build.
+    chars=$(( $(printf '%s' "$notes" | iconv -f UTF-8 -t UTF-16LE | wc -c) / 2 ))
     [ "$chars" -le "$NOTES_MAX_CHARS" ] ||
       fail "notes $locale de la v$2 : $chars caractères, Play en accepte $NOTES_MAX_CHARS"
     if printf '%s' "$notes" | grep -q '—'; then
@@ -408,6 +407,10 @@ precheck() {
   echo "(du diff ici ne part pas dans le binaire, construit dans le worktree ; il peut venir d'une session voisine)"
   echo
 
+  echo "--- BRANCHES ET WORKTREES ---"
+  bash "$MAIN/.claude/scripts/deploy-unmerged.sh" "$BRANCHE" || true
+  echo
+
   commits="$(git log --format='%h %s' "${tag:+$tag..}HEAD")"
   echo "--- COMMITS DEPUIS ${tag:-le début} ---"
   echo "$commits"
@@ -619,10 +622,22 @@ notes_cmd() {
     --version-code "$code" --track "$track" --notes-dir "$NOTES_TMP/$PLAY_NOTES_DIR" ${apply[@]+"${apply[@]}"}
 }
 
+# La session qui a lancé la publication peut ne plus être là quand elle finit
+# (tour interrompu, appli fermée) : le bureau est prévenu aussi, échec comme succès.
+notify_end() {
+  local status=$?
+  command -v notify-send >/dev/null 2>&1 || return 0
+  if [ "$status" -eq 0 ]; then
+    notify-send "Publication terminée" "$(package_name) : $1" || true
+  else
+    notify-send --urgency=critical "Publication ÉCHOUÉE (code $status)" "$(package_name) : $1" || true
+  fi
+}
+
 case "${1:-}" in
   precheck) precheck ;;
-  release) shift; release "$@" ;;
-  promote) shift; promote "$@" ;;
+  release) shift; trap 'notify_end "release $*"' EXIT; release "$@" ;;
+  promote) shift; trap 'notify_end "promote $*"' EXIT; promote "$@" ;;
   notes) shift; notes_cmd "$@" ;;
   cle) python3 "$SCRIPT_DIR/play-api.py" cle --cle "$(play_key_path)" --package "$(package_name)" ;;
   *) fail "usage : deploy.sh precheck | release <version> [--dry-run] [--fichier <chemin>]... | promote <track> [<version>] | notes [<track>] [--apply] | cle" ;;
