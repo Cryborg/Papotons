@@ -84,7 +84,7 @@ Ce que la reprise ne doit pas arrêter : rien. La page d'autorisation et l'appli
 | Processus de Papotons tué | Rare avec le service. `START_NOT_STICKY` : pas de relance (Android 15 la refuserait sans bulle visible [S2]). Plus de bulle ni de retour ; limite assumée. |
 | L'enfant arrête Papotons par le gestionnaire des tâches (Android 13+) | Même effet. Trou connu. |
 | Autorisation retirée pendant la session | Android retire la bulle ; le retour est bloqué (comme plus haut, sans bulle). `addView` qui lève (`BadTokenException`, `SecurityException`) : `Log.w`, le décompte continue sans bulle. À la reprise, la case passe indisponible. |
-| `startForeground` qui lève dans le service (`SecurityException`, type refusé) | `Log.w`, `stopSelf`, session arrêtée ; si l'appli est déjà lancée, pas de retour automatique. |
+| `startForeground` qui lève dans le service (`SecurityException`, type refusé) | `Log.w`, `stopSelf`, session arrêtée, et l'enfant est ramené dans Papotons (`returnToPapotonsIntent`). |
 | Appli désinstallée | Case indisponible ; appui sans effet ; l'éditeur le dit. |
 | Mode kiosque d'un gestionnaire d'appareil | Toutes les cases Appli indisponibles ; l'éditeur le dit. |
 | Mise à jour Play de Papotons pendant la session | Le processus redémarre : comme un processus tué. |

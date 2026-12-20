@@ -26,7 +26,7 @@ Cette livraison est la **première tranche** : la page des formes. Restent dans 
 Aucune donnée nouvelle en base : le verbe se retrouve depuis ce que dit la case (`Cell.spoken`), en minuscules, sans ponctuation finale.
 
 1. Premier mot = un infinitif de la table : c'est lui.
-2. Sinon, premier mot = une forme simple (présent, imparfait, futur) d'un verbe de la table : c'est lui. Ambiguïté (« suis » : être et suivre) : le premier verbe dans l'ordre de la table gagne ; la table est rangée par fréquence, être avant suivre.
+2. Sinon, les deux premiers mots (passé composé « ai mangé », futur proche « vais tomber »), à défaut le premier mot, sont une forme (présent, imparfait, futur, passé composé, futur proche) d'un verbe de la table : c'est lui. Ambiguïté (« suis » : être et suivre) : le premier verbe dans l'ordre de la table gagne ; la table est rangée par fréquence, être avant suivre.
 3. Le reste du libellé (« besoin ») suit chaque forme.
 
 « veux » donne vouloir, « aime » aimer, « vais » aller, « suis » être, « ai » avoir, « manger » manger.

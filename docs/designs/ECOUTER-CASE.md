@@ -52,4 +52,4 @@ Niveau standard : relecture contre le code, sans agent.
 - `speak` en `Unavailable` relance le moteur (`RecoveringSpeaker.speak`, `restart(pending = text)`) : vérifié.
 - `preview` ne fait rien hors `Ready` : vérifié (`RecoveringSpeaker.preview`).
 - La voix de l'utilisateur ouvert suit `useVoice` depuis `BoardViewModel` (flux des utilisateurs) ; la vitesse suivra le même flux (`VITESSE-PAROLE.md` § Parole) : vérifié dans le plan voisin.
-- Appelants de `CellEditorDialog` : `BoardScreen.CellEditorDialogs` seul, plus les tests instrumentés `ui/edit/` (à adapter).
+- Appelants de `CellEditorDialog` : `BoardDialogs.CellEditorDialogs` seul, plus les tests instrumentés `ui/edit/` (à adapter).

@@ -104,7 +104,7 @@ Une session de conjugaison a un worktree `feat/conjugaison` (IDEE-1, non commit�
 - Création, suppression, changement d'utilisateur : `Log.i` avec l'id et le nombre de grilles (jamais le nom). Échec d'écriture : `Log.e` avec l'exception, et un message dans les Réglages (« L'utilisateur n'a pas pu être créé. Réessayez. », etc.).
 - Utilisateur ouvert introuvable ou sans grille : `Log.w` avec l'id, repli. Écran de départ invalide : `Log.w` avec l'id, repli (gardé en base : l'effacer allumerait « non sauvegardé »).
 - Sauvegarde format 1 lue : `Log.i`. Refus de `validate` : raison détaillée au journal comme aujourd'hui.
-- Codes : jamais au journal. Mauvais code : `Log.i` sans le code. Code changé par « Code oublié ? » : `Log.i` avec l'id de l'accompagnant, et le repère visible dans les Réglages. Fichier des accompagnants illisible : `Log.e`, retour à l'addition.
+- Codes : jamais au journal. Mauvais code : `Log.i` sans le code. Code changé par « Code oublié ? » : `Log.i` avec l'id de l'accompagnant, et le repère visible dans les Réglages. Fichier des accompagnants illisible : `Log.e`, le texte est gardé à part (`caregivers_corrupted`), la liste repart vide et les Réglages le disent.
 
 ## Retries et limites
 
