@@ -110,10 +110,10 @@ class AppTimeService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
             true
         } catch (exception: IllegalStateException) {
-            Log.w(TAG, "Foreground service refused: no automatic return", exception)
+            Log.w(TAG, "Foreground service refused: bringing the child back", exception)
             false
         } catch (exception: SecurityException) {
-            Log.w(TAG, "Foreground service refused: no automatic return", exception)
+            Log.w(TAG, "Foreground service refused: bringing the child back", exception)
             false
         }
     }
