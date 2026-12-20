@@ -233,14 +233,6 @@ class BoardViewModel @Inject constructor(
     /** When Android's "display over other apps" page was requested; `null` otherwise. */
     private var overlayPermissionRequestedAtMs: Long? = null
 
-    /**
-     * The permission page, requested from the Settings, takes Papotons through `ON_STOP` without the
-     * adult leaving. Only within [OVERLAY_PAGE_START_WINDOW_MS]: with the app pinned it may never open,
-     * and a real departure later must end the caregiver mode.
-     */
-    val isAwaitingOverlayPermission: Boolean
-        get() = overlayPermissionRequestedAtMs?.let { elapsedRealtimeMs() - it <= OVERLAY_PAGE_START_WINDOW_MS } == true
-
     fun onOverlayPermissionRequested() {
         overlayPermissionRequestedAtMs = elapsedRealtimeMs()
     }

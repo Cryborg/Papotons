@@ -1461,16 +1461,16 @@ class BoardViewModelTest {
         val viewModel = startViewModel()
         viewModel.onOverlayPermissionRequested()
         nowMs += OVERLAY_PAGE_START_WINDOW_MS
-        assertTrue(viewModel.isAwaitingOverlayPermission)
+        assertTrue(viewModel.onStopped())
 
         nowMs += 1
 
-        assertFalse(viewModel.isAwaitingOverlayPermission)
+        assertFalse(viewModel.onStopped())
 
         viewModel.onOverlayPermissionRequested()
         viewModel.onOverlayPermissionRequestFailed()
 
-        assertFalse(viewModel.isAwaitingOverlayPermission)
+        assertFalse(viewModel.onStopped())
     }
 
     @Test
@@ -1531,7 +1531,7 @@ class BoardViewModelTest {
         nowMs += OVERLAY_PAGE_START_WINDOW_MS
 
         assertTrue(viewModel.onStopped())
-        assertTrue(viewModel.isAwaitingOverlayPermission)
+        assertTrue(viewModel.onStopped())
     }
 
     @Test

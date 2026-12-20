@@ -32,7 +32,7 @@ Pourquoi une case et pas un bouton d'une barre : la grille est ce que l'adulte p
 L'éditeur est déjà derrière le contrôle des adultes (on n'y entre qu'en édition) : c'est l'écran d'explication demandé, sans écran de plus.
 
 **Ouverture de la page d'Android** (`ACTION_MANAGE_OVERLAY_PERMISSION`) : par `rememberLauncherForActivityResult(StartActivityForResult())`, pour que son retour libère l'attente, sur le modèle de la photo :
-- drapeau `isAwaitingOverlayPermission` dans `CellEditing`, compté dans `isAwaitingOtherApp` de `BoardRoute` (sinon le passage par `ON_STOP` termine l'édition et ferme l'éditeur) ;
+- attente lue par `BoardViewModel.onStopped()`, compté dans `isAwaitingOtherApp` de `BoardRoute` (sinon le passage par `ON_STOP` termine l'édition et ferme l'éditeur) ;
 - remis à faux à chaque `ON_START` et au retour ; un retour plus de `PHOTO_REQUEST_TIMEOUT_MS` après la demande termine l'édition comme une photo tardive (l'adulte est peut-être parti) ;
 - l'autorisation se relit au retour et à chaque reprise ;
 - appli épinglée : la page s'ouvre-t-elle dans la tâche épinglée ? À vérifier sur l'émulateur. Si elle est bloquée (violation silencieuse de l'épinglage), l'encadré le dit : « Si rien ne s'ouvre, quittez Papotons par le bouton Bureau, puis ouvrez Paramètres > Applis > Accès spécial > Superposition. » `ActivityNotFoundException` : même texte.
