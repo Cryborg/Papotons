@@ -66,7 +66,6 @@ fun ParentalGateDialog(onPassed: () -> Unit, onClose: () -> Unit) {
                     onValueChange = { answer = it },
                     label = stringResource(R.string.parental_gate_answer),
                     onDone = submit,
-                    requestsFocus = true,
                 )
             }
         },

@@ -241,7 +241,6 @@ private fun RecoveryStep(onAnswered: (Boolean) -> Unit, onClose: () -> Unit) {
                     onValueChange = { answer = it },
                     label = stringResource(R.string.caregiver_recovery_answer),
                     onDone = submit,
-                    requestsFocus = true,
                 )
             }
         },
@@ -305,7 +304,7 @@ internal fun CodeError(@StringRes message: Int) {
 
 /** La réponse d'un calcul : des chiffres seulement, en clair. */
 @Composable
-internal fun AnswerField(value: String, onValueChange: (String) -> Unit, label: String, onDone: () -> Unit, requestsFocus: Boolean) {
+internal fun AnswerField(value: String, onValueChange: (String) -> Unit, label: String, onDone: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
     OutlinedTextField(
         value = value,
@@ -317,7 +316,7 @@ internal fun AnswerField(value: String, onValueChange: (String) -> Unit, label: 
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.focusRequester(focusRequester),
     )
-    if (requestsFocus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
 /**
