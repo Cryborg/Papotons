@@ -42,6 +42,7 @@ Toutes les tâches d'une gate dans UN seul appel Gradle (un tour de file et une 
 - R12 du scan mécanique sur `data/pictogram/ArasaacClient.kt` : le `launch` est le gardien qui ferme la connexion à l'annulation, enfant structuré du `withContext` qui l'attend.
 - R10 du scan mécanique sur `caregiver/ParentalGateDialog.kt` et `caregiver/CaregiverGateDialog.kt` : le toast « Réponse incorrecte » (ou « Code incorrect ») est voulu, TalkBack le lit et il survit à la fermeture du contrôle (une snackbar disparaîtrait avec lui).
 - R10 du scan mécanique sur `ui/board/BoardSharing.kt` et `ui/board/BoardScreen.kt` (échec du changement d'enfant ou de la création d'un écran) : le partage raté, sans appli de partage, le changement d'enfant raté depuis la liste des personnes ou l'écran pas créé depuis le « + » de la barre se disent par un toast, lu par TalkBack, qui passe au-dessus des Réglages ou de la grille (aucune snackbar n'y est posée).
+- Un seul accompagnant illisible fait mettre toute la liste de côté (`parseCaregivers`, ex-TODO-80) : limite acceptée par le chantier du PC le 2026-12-19. La liste est un seul texte que l'appli écrit en entier (`toJson`), donc un enregistrement abîmé seul dans un JSON resté valide demande une altération du disque à l'intérieur du fichier ; le texte d'origine est gardé (`caregivers_corrupted`), les Réglages le signalent, et un adulte garde l'accès par la question parentale.
 
 ## Plan
 

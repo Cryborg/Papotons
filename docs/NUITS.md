@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-20
+
+- Tâches : tests unitaires et lint, verts en 40 s ; aucun schéma Room modifié.
+- Part : 9 commits (une seule définition de la sortie audio de la voix et un seul changement de voix, le champ de réponse qui prend toujours le focus, son paramètre retiré, décisions du chantier du PC, une propriété morte de l'autorisation de superposition au TODO (TODO-84), tranche tournante, état de la tournée cloud) et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-19
 
 - Tâches : tests unitaires et lint, verts en 33 s ; aucun schéma Room modifié.
