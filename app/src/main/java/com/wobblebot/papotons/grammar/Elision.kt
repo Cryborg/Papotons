@@ -38,7 +38,7 @@ private val INFINITIVE_ENDINGS = listOf("er", "ir", "re")
  */
 private val CONSONANT_SOUND_STARTS = listOf(
     "hach", "hai", "haï", "halte", "hamac", "hamburger", "hamster", "hanche", "hand", "hangar", "hant", "hareng", "haricot",
-    "harp", "hasard", "hât", "haut", "hérisson", "héron", "héros", "hêtre", "hibou", "hiss", "hockey",
+    "harn", "harp", "hasard", "hât", "haut", "hérisson", "héron", "héros", "hêtre", "hibou", "hiss", "hoch", "hockey",
     "homard", "hont", "hoquet", "hors", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurl", "hutte",
     "onz", "oui",
 )

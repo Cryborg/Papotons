@@ -159,8 +159,8 @@ class ElisionTest {
     fun `each aspirated h start keeps its words whole, and no mute h word is taken`() {
         // One real word per start of the list, then mute h words close to a start (« honneur », « huile », « horloge »).
         val aspirated = listOf(
-            "hache", "haine", "haïr", "hamac", "hamburger", "hamster", "hanche", "handicap", "hangar", "hanter", "hareng", "haricot", "harpe",
-            "hasard", "hâte", "haut", "halte", "hérisson", "héron", "héros", "hêtre", "hibou", "hisser", "hockey", "homard",
+            "hache", "haine", "haïr", "hamac", "hamburger", "hamster", "hanche", "handicap", "hangar", "hanter", "hareng", "haricot", "harnais", "harpe",
+            "hasard", "hâte", "haut", "halte", "hérisson", "héron", "héros", "hêtre", "hibou", "hisser", "hochet", "hockey", "homard",
             "honte", "hoquet", "hors", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurler", "hutte",
         )
         for (word in aspirated) {
