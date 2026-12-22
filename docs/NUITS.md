@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-22
+
+- Tâches : tests unitaires et lint, verts en 48 s ; aucun schéma Room modifié.
+- Part : 5 commits (« harnais » et « hochet » gardent leur h aspiré, tranche tournante, état de la tournée cloud) et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-21
 
 - Tâches : tests unitaires et lint, verts en 43 s ; aucun schéma Room modifié.
