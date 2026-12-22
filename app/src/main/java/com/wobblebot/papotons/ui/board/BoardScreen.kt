@@ -1,7 +1,6 @@
 package com.wobblebot.papotons.ui.board
 
 import com.wobblebot.papotons.apps.AppLink
-import com.wobblebot.papotons.apps.APPS_MENU_TEST_TAG
 import com.wobblebot.papotons.apps.AppsMenu
 import com.wobblebot.papotons.apps.AppsUiState
 import com.wobblebot.papotons.apps.AppsViewModel
@@ -587,7 +586,7 @@ fun BoardScreen(
                     AppsMenu(
                         state = appsState,
                         onAppClick = actions.onAppClick,
-                        modifier = Modifier.align(Alignment.BottomStart).testTag(APPS_MENU_TEST_TAG),
+                        modifier = Modifier.align(Alignment.BottomStart),
                     )
                 }
                 if (openMenu == BarMenuKind.Adult) {
