@@ -17,8 +17,6 @@ import com.wobblebot.papotons.ui.board.READ_BEFORE_THE_BAR
 
 private val MENU_APP_ICON_SIZE = 32.dp
 
-const val APPS_MENU_TEST_TAG = "apps_menu"
-
 /**
  * The Apps button's menu, resting on the bottom bar, its left edge on the button's. One line per app:
  * its icon, its name and the time it has left today. An app that cannot open, or has no time left,
