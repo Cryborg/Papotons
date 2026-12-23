@@ -27,7 +27,8 @@ internal fun <K, V> Map<K, V>.plusEvictingOldest(key: K, value: V, maxSize: Int 
 /**
  * Marks [key] as an image that failed to decode, unless [file] was replaced since [modifiedAt]: a write
  * renames the good image over it, then clears the mark. Checked again once marked, so a write landing
- * between the check and the mark still wins. True if the mark stays.
+ * between the check and the mark still wins. True if this call set the mark and it stays; false if
+ * the key was already marked.
  */
 internal fun <K> MutableSet<K>.markUnreadableUnlessReplaced(key: K, file: File, modifiedAt: Long): Boolean {
     val isSameFile = { file.isFile && file.lastModified() == modifiedAt }
