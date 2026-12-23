@@ -293,8 +293,9 @@ fun BoardRoute(
     // Un vrai départ (écran éteint, autre appli) termine le mode accompagnant : la tablette rendue à
     // l'enfant n'y est jamais. Une rotation, qui passe aussi par ON_STOP, le garde.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        // L'appli photo, le sélecteur de document, le réglage de superposition, le dialogue d'impression
-        // et le sélecteur de partage font passer par ON_STOP sans que l'adulte soit parti.
+        // L'appli photo, le sélecteur de document, le réglage de superposition, le dialogue d'impression,
+        // le sélecteur de partage et les réglages de la voix ou du son font passer par ON_STOP sans que
+        // l'adulte soit parti.
         val isAwaitingOverlayPermission = viewModel.onStopped()
         val isAwaitingOtherApp = viewModel.isAwaitingPhoto || isAwaitingOverlayPermission ||
             backupViewModel.isAwaitingDocument || viewModel.isOtherAppOpen
@@ -405,7 +406,10 @@ fun BoardRoute(
         VolumeLockedDialog(
             onOpenSettings = {
                 // Aucun écran ouvert : la modale reste, la marche à suivre y est écrite.
-                if (openSoundSettings(context)) viewModel.onVolumeLockedDialogClose()
+                if (openSoundSettings(context)) {
+                    viewModel.onOtherAppOpened()
+                    viewModel.onVolumeLockedDialogClose()
+                }
             },
             onClose = viewModel::onVolumeLockedDialogClose,
         )
@@ -448,7 +452,10 @@ fun BoardRoute(
             onOpenSettings = {
                 // Aucun écran ouvert : la modale reste, avec la marche à suivre à la main.
                 areSettingsUnreachable = !openSpeechSettings(context)
-                if (!areSettingsUnreachable) isSpeechDialogOpen = false
+                if (!areSettingsUnreachable) {
+                    viewModel.onOtherAppOpened()
+                    isSpeechDialogOpen = false
+                }
             },
             areSettingsUnreachable = areSettingsUnreachable,
             onClose = { isSpeechDialogOpen = false },
