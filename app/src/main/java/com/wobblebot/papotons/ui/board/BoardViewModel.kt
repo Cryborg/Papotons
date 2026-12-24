@@ -207,10 +207,10 @@ class BoardViewModel @Inject constructor(
     /** Un choix de photo est en cours : l'appli passe par `ON_STOP` sans que l'adulte soit parti. */
     val isAwaitingPhoto: Boolean get() = cellEditing.isAwaitingPhoto
 
-    /** When the adult opened the print dialog or the share sheet; `null` while none is open. */
+    /** When the adult opened the print dialog, the share sheet or the voice or sound settings; `null` while none is open. */
     private var otherAppOpenedAtMs: Long? = null
 
-    /** The print dialog or share sheet covers the app: an `ON_STOP` meanwhile is no departure, within the photo's delay. */
+    /** The print dialog, share sheet or system settings cover the app: an `ON_STOP` meanwhile is no departure, within the photo's delay. */
     val isOtherAppOpen: Boolean get() = otherAppOpenedAtMs?.let { elapsedRealtimeMs() - it <= PHOTO_REQUEST_TIMEOUT_MS } == true
 
     fun onOtherAppOpened() {
@@ -225,7 +225,7 @@ class BoardViewModel @Inject constructor(
         val openedAtMs = otherAppOpenedAtMs ?: return
         otherAppOpenedAtMs = null
         if (elapsedRealtimeMs() - openedAtMs > PHOTO_REQUEST_TIMEOUT_MS) {
-            Log.i(TAG, "Print dialog or share sheet closed too late")
+            Log.i(TAG, "Print dialog, share sheet or settings closed too late")
             onAdultLeft()
         }
     }
