@@ -104,9 +104,6 @@ class InAppUpdateManager(activity: Activity) {
         }
     }
 
-    /** Retour du dialogue Play : une réponse de Play ne sert qu'une fois, on en redemande une. */
-    fun onUpdateFlowResult() = refreshStatus()
-
     /** Installe la mise à jour téléchargée : l'appli redémarre. */
     fun completeUpdate() {
         appUpdateManager.completeUpdate().addOnFailureListener { error ->
