@@ -89,7 +89,7 @@ internal fun NewScreenFromBarDialog(state: BoardUiState, onCreate: (String, Boar
         target = ScreenDialogTarget.New(state.newScreenSize),
         onSave = { name, size ->
             onClose()
-            onCreate(name, size ?: state.newScreenSize)
+            onCreate(name, checkNotNull(size) { "A new screen always has a size" })
         },
         onClose = onClose,
     )
