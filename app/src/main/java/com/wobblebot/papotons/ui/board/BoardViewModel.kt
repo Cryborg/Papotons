@@ -760,10 +760,7 @@ class BoardViewModel @Inject constructor(
 
     fun onSearchClose() = cellEditing.onSearchClose()
 
-    fun onEditorSave(content: CellContent, asFolder: Boolean) {
-        // À l'appui : à la taille des dossiers du jeu affiché, pas de celui ouvert quand l'écriture aboutit.
-        cellEditing.onEditorSave(content, asFolder, folderSize = displayedFolderSize())
-    }
+    fun onEditorSave(content: CellContent, asFolder: Boolean) = cellEditing.onEditorSave(content, asFolder)
 
     private fun displayedFolderSize(): BoardSize = uiState.value.newScreenSize
 
