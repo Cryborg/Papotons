@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-25
+
+- Tâches : aucun build, le lot ne touche ni code ni ressource ; aucun schéma Room modifié.
+- Part : 6 commits (la voix cassée reprise à chaque rotation, qui perd le premier mot, au TODO (TODO-85), tranche tournante et état de la tournée cloud) et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-24
 
 - Tâches : tests unitaires et lint, verts en 47 s ; aucun schéma Room modifié.
