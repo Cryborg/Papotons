@@ -168,7 +168,7 @@ class RecoveringSpeakerTest {
         speaker.recoverIfNeeded()
 
         engine(0).callbacks.onInit(true)
-        engine(0).callbacks.onUtteranceError(-1)
+        engine(0).callbacks.onUtteranceError(-1, utteranceNumber = null)
 
         assertEquals(SpeechStatus.Initializing, speaker.status.value)
     }
@@ -262,7 +262,7 @@ class RecoveringSpeakerTest {
         engine(0).callbacks.onInit(true)
         speaker.speak("pomme", interrupt = false)
 
-        engine(0).callbacks.onUtteranceError(-4)
+        engine(0).callbacks.onUtteranceError(-4, utteranceNumber = null)
 
         assertEquals(SpeechStatus.Unavailable, speaker.status.value)
         speaker.recoverIfNeeded()
@@ -297,7 +297,7 @@ class RecoveringSpeakerTest {
         engine(0).callbacks.onInit(true)
         speaker.speak("pomme", interrupt = false)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_NETWORK)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_NETWORK, utteranceNumber = null)
 
         assertEquals(SpeechStatus.LanguageMissing, speaker.status.value)
     }
@@ -309,7 +309,7 @@ class RecoveringSpeakerTest {
         engine(0).callbacks.onInit(true)
         speaker.speak("pomme", interrupt = false)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE, utteranceNumber = null)
         speaker.speak("pain", interrupt = false)
 
         assertEquals(2, factory.engines.size)
@@ -449,7 +449,7 @@ class RecoveringSpeakerTest {
         speaker.useVoice("fr-b")
         engine(0).callbacks.onInit(true)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
 
         assertEquals(SpeechStatus.Ready, speaker.status.value)
         assertEquals(listOf("fr-b", null), engine(0).usedVoices)
@@ -459,15 +459,102 @@ class RecoveringSpeakerTest {
         assertEquals(listOf("je"), engine(0).spoken)
     }
 
+    @Test
+    fun `a word failing with a chosen voice is said again in the automatic voice, with the words not finished yet`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+        speaker.speak("veux", interrupt = false)
+        speaker.speak("pomme", interrupt = false)
+
+        engine(0).finish("je")
+        engine(0).fail("veux")
+
+        assertEquals(listOf("je", "veux", "pomme", "veux", "pomme"), engine(0).spoken)
+        assertEquals(listOf("fr-b", null), engine(0).usedVoices)
+    }
+
+    @Test
+    fun `a word failing again in the automatic voice is not said a third time`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+        engine(0).fail("je")
+
+        engine(0).fail("je")
+
+        assertEquals(listOf("je", "je"), engine(0).spoken)
+        assertEquals(SpeechStatus.Unavailable, speaker.status.value)
+    }
+
+    @Test
+    fun `a word whose second try is refused then fails on the new engine makes speech unavailable`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+        engine(0).acceptsSpeech = false
+        engine(0).fail("je")
+        engine(1).callbacks.onInit(true)
+
+        engine(1).fail("je")
+
+        assertEquals(listOf("je"), engine(1).spoken)
+        assertEquals(2, factory.engines.size)
+        assertEquals(SpeechStatus.Unavailable, speaker.status.value)
+    }
+
+    @Test
+    fun `a word queued before the failed one is said again too, the fallback cut it`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+        speaker.speak("veux", interrupt = false)
+
+        engine(0).fail("veux")
+
+        assertEquals(listOf("je", "veux", "je", "veux"), engine(0).spoken)
+    }
+
+    @Test
+    fun `a word lost by an engine that reconnected does not come back with a later failure`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+        engine(0).callbacks.onInit(true)
+        speaker.speak("pomme", interrupt = false)
+
+        engine(0).fail("pomme")
+
+        assertEquals(listOf("je", "pomme", "pomme"), engine(0).spoken)
+    }
+
+    @Test
+    fun `an engine that does not say which word failed says none again`() {
+        val speaker = RecoveringSpeaker(factory, scheduler, player)
+        speaker.useVoice("fr-b")
+        engine(0).callbacks.onInit(true)
+        speaker.speak("je", interrupt = false)
+
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
+
+        assertEquals(listOf("je"), engine(0).spoken)
+        assertEquals(SpeechStatus.Ready, speaker.status.value)
+    }
+
     /** Le repli ne vaut qu'une fois : avec la voix automatique, l'échec est une panne du moteur. */
     @Test
     fun `a second failure after the fallback makes speech unavailable`() {
         val speaker = RecoveringSpeaker(factory, scheduler, player)
         speaker.useVoice("fr-b")
         engine(0).callbacks.onInit(true)
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
 
         assertEquals(SpeechStatus.Unavailable, speaker.status.value)
     }
@@ -477,7 +564,7 @@ class RecoveringSpeakerTest {
         val speaker = RecoveringSpeaker(factory, scheduler, player)
         speaker.useVoice("fr-b")
         engine(0).callbacks.onInit(true)
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
 
         speaker.useVoice("fr-a")
         speaker.useVoice("fr-b")
@@ -494,7 +581,7 @@ class RecoveringSpeakerTest {
         val speaker = RecoveringSpeaker(factory, scheduler, player)
         speaker.useVoice("fr-b")
         engine(0).callbacks.onInit(true)
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
 
         speaker.refreshVoices()
 
@@ -522,7 +609,7 @@ class RecoveringSpeakerTest {
         engine(0).callbacks.onInit(true)
         assertEquals(listOf("fr-a", "fr-b"), speaker.voices.value.map { it.name })
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE, utteranceNumber = null)
         assertEquals(emptyList<VoiceOption>(), speaker.voices.value)
     }
 

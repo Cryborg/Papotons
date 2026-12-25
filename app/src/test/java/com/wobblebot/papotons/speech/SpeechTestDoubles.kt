@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.speech
 
+import android.speech.tts.TextToSpeech
 import com.wobblebot.papotons.domain.SpeechRate
 import java.io.File
 import java.util.Locale
@@ -38,6 +39,11 @@ internal class FakeEngine(val callbacks: SpeechEngine.Callbacks) : SpeechEngine 
     /** The engine reports the end of the utterance that said [text] (its last one with that text). */
     fun finish(text: String) {
         callbacks.onUtteranceDone(utteranceNumbers[spoken.lastIndexOf(text)])
+    }
+
+    /** The engine reports that the utterance that said [text] (its last one with that text) failed. */
+    fun fail(text: String) {
+        callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumbers[spoken.lastIndexOf(text)])
     }
 
     override fun stop() {
