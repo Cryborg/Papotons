@@ -93,7 +93,7 @@ class InstalledApps @Inject constructor(@ApplicationContext private val context:
             try {
                 context.packageManager.getApplicationIcon(packageName).toBitmap(sizePx, sizePx).asImageBitmap()
             } catch (exception: PackageManager.NameNotFoundException) {
-                Log.w(TAG, "No icon: $packageName is not installed", exception)
+                Log.w(TAG, "No icon: app not installed", exception)
                 null
             }
         } ?: return
