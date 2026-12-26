@@ -329,7 +329,7 @@ class RecoveringSpeakerQuestionTest {
         speaker.ask(QUESTION)
         speaker.speak("oui", interrupt = false)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE, utteranceNumber = null)
         engine(0).synthesizeLast()
 
         assertEquals(SpeechStatus.Unavailable, speaker.status.value)

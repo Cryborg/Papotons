@@ -51,8 +51,11 @@ interface SpeechEngine {
     interface Callbacks {
         fun onInit(isSuccess: Boolean)
 
-        /** Un énoncé accepté et non coupé n'a pas pu être prononcé (voix absente, réseau exigé, moteur tombé). */
-        fun onUtteranceError(errorCode: Int)
+        /**
+         * Un énoncé accepté et non coupé n'a pas pu être prononcé (voix absente, réseau exigé, moteur tombé).
+         * [utteranceNumber] is `null` when the engine does not say which one.
+         */
+        fun onUtteranceError(errorCode: Int, utteranceNumber: Long?)
 
         /** The utterance numbered [utteranceNumber] by [speak] was said to its end. */
         fun onUtteranceDone(utteranceNumber: Long)

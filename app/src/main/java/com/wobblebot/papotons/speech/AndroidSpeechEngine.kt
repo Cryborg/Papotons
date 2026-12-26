@@ -168,7 +168,7 @@ class AndroidSpeechEngine(
                 // Certains moteurs ne donnent pas l'id : l'erreur compte alors.
                 val utteranceNumber = utteranceId.utteranceNumber()
                 mainHandler.post {
-                    if (utteranceNumber == null || utteranceNumber >= firstLiveUtterance) callbacks.onUtteranceError(errorCode)
+                    if (utteranceNumber == null || utteranceNumber >= firstLiveUtterance) callbacks.onUtteranceError(errorCode, utteranceNumber)
                 }
             }
         })

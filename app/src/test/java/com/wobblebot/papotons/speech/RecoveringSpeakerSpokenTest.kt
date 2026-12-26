@@ -129,7 +129,7 @@ class RecoveringSpeakerSpokenTest {
         val speaker = readySpeaker()
         speaker.speak("bonjour", interrupt = true)
         // A failure leaves the engine down; the sentence starts a new one, where it is number 1 too.
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE, utteranceNumber = null)
         speaker.speak(SENTENCE, interrupt = true, onSpoken)
         engine(1).callbacks.onInit(true)
 
@@ -208,7 +208,7 @@ class RecoveringSpeakerSpokenTest {
         speaker.useVoice("fr-b")
         speaker.speak(SENTENCE, interrupt = true, onSpoken)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SYNTHESIS, utteranceNumber = null)
         engine(0).finish(SENTENCE)
 
         assertEquals(listOf("fr-b", null), engine(0).usedVoices.takeLast(2))
@@ -216,11 +216,24 @@ class RecoveringSpeakerSpokenTest {
     }
 
     @Test
+    fun `a sentence said again after a broken chosen voice is reported once, at its own end`() {
+        val speaker = readySpeaker()
+        speaker.useVoice("fr-b")
+        speaker.speak(SENTENCE, interrupt = true, onSpoken)
+
+        engine(0).fail(SENTENCE)
+        assertEquals(0, endsHeard)
+        engine(0).finish(SENTENCE)
+
+        assertEquals(1, endsHeard)
+    }
+
+    @Test
     fun `a sentence cut by the engine going down is never reported`() {
         val speaker = readySpeaker()
         speaker.speak(SENTENCE, interrupt = true, onSpoken)
 
-        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE)
+        engine(0).callbacks.onUtteranceError(TextToSpeech.ERROR_SERVICE, utteranceNumber = null)
         engine(0).finish(SENTENCE)
 
         assertEquals(SpeechStatus.Unavailable, speaker.status.value)
