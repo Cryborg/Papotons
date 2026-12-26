@@ -75,7 +75,8 @@ class MainActivity : ComponentActivity() {
 
     private val updateResultLauncher: ActivityResultLauncher<IntentSenderRequest> =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { _ ->
-            inAppUpdateManager.onUpdateFlowResult()
+            // Une réponse de Play ne sert qu'une fois, on en redemande une.
+            inAppUpdateManager.refreshStatus()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {

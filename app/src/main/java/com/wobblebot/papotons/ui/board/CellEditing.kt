@@ -325,9 +325,11 @@ internal class CellEditing(
     }
 
     /** [asFolder] ne compte que pour une nouvelle case : une case existante garde son type ; un nouveau dossier prend [folderSize]. */
-    fun onEditorSave(content: CellContent, asFolder: Boolean, folderSize: BoardSize) {
+    fun onEditorSave(content: CellContent, asFolder: Boolean) {
         if (mutableEditor.value?.isImportingPhoto == true) return
         val chosenFolder = mutableEditor.value?.chosenFolder
+        // À l'appui : à la taille des dossiers du jeu affiché, pas de celui ouvert quand l'écriture aboutit.
+        val newFolderSize = folderSize()
         writeFromEditor { target, writeToken ->
             // La photo validée d'abord ; validation idempotente : un nouvel essai après un échec en
             // base réutilise le même fichier.
@@ -345,7 +347,7 @@ internal class CellEditing(
                 // Seule la photo choisie dans cet éditeur est à valider : une photo déjà dans la case l'est,
                 // et l'exiger bloquerait l'édition d'une case dont le fichier a disparu.
                 if (ownedPhoto != null && !photos.commit(ownedPhoto)) throw IOException("Photo could not be committed")
-                writeCellContent(target, content, asFolder, folderSize, chosenFolder)
+                writeCellContent(target, content, asFolder, newFolderSize, chosenFolder)
             } catch (exception: Exception) {
                 if (ownedPhoto != null) {
                     // Rendue à son éditeur s'il est toujours là ; sinon elle n'est plus à personne, et

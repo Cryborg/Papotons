@@ -143,7 +143,7 @@ class BackupViewModel @Inject constructor(
             return false
         }
         if (document == null) return true
-        work(failure = BackupMessage.SaveFailed, isRestoring = false) {
+        work(isRestoring = false) {
             val leftOut = store.export(document)
             section.update { it.copy(message = if (leftOut == 0) BackupMessage.Saved else BackupMessage.SavedWithoutSomeImages) }
         }
@@ -155,7 +155,7 @@ class BackupViewModel @Inject constructor(
         val isInTime = takeRequestInTime() ?: return true
         if (!isInTime) return false
         if (document == null) return true
-        analysis = work(failure = BackupMessage.RestoreFailed, isRestoring = true) {
+        analysis = work(isRestoring = true) {
             val pending = store.analyze(document)
             section.update { it.copy(pendingRestore = pending) }
         }
@@ -166,7 +166,7 @@ class BackupViewModel @Inject constructor(
     fun onRecoverRequested() {
         // Deux appuis avant que le bouton ne se grise : une seule lecture.
         if (section.value.isWorking) return
-        analysis = work(failure = BackupMessage.RestoreFailed, isRestoring = true) {
+        analysis = work(isRestoring = true) {
             val found = store.analyzeCorruptedCopies()
             section.update {
                 when (found.size) {
@@ -190,7 +190,7 @@ class BackupViewModel @Inject constructor(
     fun onConfirmRestore() {
         val pending = section.value.pendingRestore ?: return
         section.update { it.copy(pendingRestore = null, recoveryChoices = persistentListOf()) }
-        work(failure = BackupMessage.RestoreFailed, isRestoring = true) {
+        work(isRestoring = true) {
             val withoutImage = store.restore(pending)
             val message = when {
                 pending.recovery != null -> BackupMessage.Recovered
@@ -241,7 +241,8 @@ class BackupViewModel @Inject constructor(
     }
 
     /** [isRestoring] : un refus dit pourquoi la sauvegarde ne se restaure pas ; à l'export, c'est un échec. */
-    private fun work(failure: BackupMessage, isRestoring: Boolean, block: suspend () -> Unit): Job {
+    private fun work(isRestoring: Boolean, block: suspend () -> Unit): Job {
+        val failure = if (isRestoring) BackupMessage.RestoreFailed else BackupMessage.SaveFailed
         section.update { it.copy(isWorking = true, message = null) }
         return viewModelScope.launch {
             val message = try {
