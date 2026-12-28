@@ -471,7 +471,7 @@ abstract class BoardDao {
     @Transaction
     open suspend fun insertWord(cell: CellEntity): Long {
         requireSlotInside(cell)
-        if (countCells() >= MAX_CELLS) throw TooManyCellsException()
+        if (isOverCellLimit(addedCells = 1)) throw TooManyCellsException()
         return insertCell(cell)
     }
 
@@ -665,7 +665,7 @@ abstract class BoardDao {
     open suspend fun insertFolderLink(cell: CellEntity): Long {
         val folderBoardId = requireNotNull(cell.linkedBoardId) { "A folder link opens a board" }
         val profileId = requireSlotInside(cell).profileId
-        if (countCells() >= MAX_CELLS) throw TooManyCellsException()
+        if (isOverCellLimit(addedCells = 1)) throw TooManyCellsException()
         val folder = board(folderBoardId) ?: throw FolderNotLinkableException(folderBoardId, "missing")
         if (folder.profileId != profileId) throw FolderNotLinkableException(folderBoardId, "other profile")
         if (folder.screenPosition != null) throw FolderNotLinkableException(folderBoardId, "screen")
@@ -682,9 +682,13 @@ abstract class BoardDao {
 
     /** [seed] copiée à partir de [firstBoardId] ferait refuser la base par la sauvegarde (invariant 4). */
     private suspend fun isOverExportLimits(seed: VocabularySeed, firstBoardId: Long): Boolean =
-        countBoards() + seed.boards.size > MAX_BOARDS ||
-            countCells() + seed.cells.size > MAX_CELLS ||
-            firstBoardId + seed.boards.size - 1 > MAX_BOARD_ID
+        isOverBoardLimits(addedBoards = seed.boards.size, lastBoardId = firstBoardId + seed.boards.size - 1) ||
+            isOverCellLimit(addedCells = seed.cells.size)
+
+    private suspend fun isOverBoardLimits(addedBoards: Int, lastBoardId: Long): Boolean =
+        countBoards() + addedBoards > MAX_BOARDS || lastBoardId > MAX_BOARD_ID
+
+    private suspend fun isOverCellLimit(addedCells: Int): Boolean = countCells() + addedCells > MAX_CELLS
 
     /**
      * Une nouvelle grille et la case-dossier qui l'ouvre, ensemble ou pas du tout. La case tombe dans
@@ -698,8 +702,8 @@ abstract class BoardDao {
         val profileId = requireSlotInside(folderCell).profileId
         val newId = nextUserBoardId()
         // Comme les écrans et les utilisateurs : l'export doit rester possible (invariant 4).
-        if (countBoards() >= MAX_BOARDS || newId > MAX_BOARD_ID) throw TooManyBoardsException()
-        if (countCells() >= MAX_CELLS) throw TooManyCellsException()
+        if (isOverBoardLimits(addedBoards = 1, lastBoardId = newId)) throw TooManyBoardsException()
+        if (isOverCellLimit(addedCells = 1)) throw TooManyCellsException()
         val boardId = insertBoard(board.copy(id = newId, profileId = profileId, coreBoardId = null))
         insertCell(folderCell.copy(linkedBoardId = boardId))
         return boardId
