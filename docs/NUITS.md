@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-28
+
+- Tâches : tests unitaires et lint, verts en 44 s ; aucun schéma Room modifié.
+- Part : le lot du cloud (une seule source pour les plafonds d'export (TODO-86), le design de la voix à jour, tranche tournante et état de la tournée cloud) et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-27
 
 - Tâches : tests unitaires et lint, verts en 39 s ; aucun schéma Room modifié.
