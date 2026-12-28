@@ -23,8 +23,8 @@ Les tests internes ne passent pas par l'examen de Google et n'attendent en princ
 
 ## Politique de confidentialité
 
-- Source : `docs/confidentialite.html`, ici. Le site du studio l'héberge sans la posséder : on la corrige ici, jamais sur le site.
-- Adresse : `https://wobblebotstudio.com/legal/papotons/privacy.html`, comme les pages légales des autres projets (celle que cite la modale « À propos », `about_privacy`).
+- Source : `docs/confidentialite.html` et sa traduction anglaise `docs/privacy-policy-en.html`, à corriger ensemble, ici. Le site du studio l'héberge sans la posséder : on la corrige ici, jamais sur le site.
+- Adresse : `https://wobblebotstudio.com/legal/papotons/privacy.html`, comme les pages légales des autres projets (celle que cite la modale « À propos », `about_privacy`). En anglais : `https://wobblebotstudio.com/legal/papotons/en/privacy.html`.
 - Mise en ligne : `python3 tools/publish_legal_pages.py` (`--dry-run` pour voir sans envoyer), à relancer à chaque changement de la page. Vérifier la page servie avec un `?v=` quelconque : le cache ressert l'ancienne.
 - Play Console > Contenu de l'application > Règles de confidentialité : coller cette adresse.
 - Contact : la page renvoie aux tickets GitHub (publics, avec un compte). Google demande un point de contact pour la confidentialité : mettre de préférence une adresse e-mail dédiée, la même que celle de la fiche Play, dans la section « Contact » de la page.
