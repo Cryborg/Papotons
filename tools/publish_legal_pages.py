@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Publie la page legale de Papotons, et rien d'autre.
 
+Elle existe en francais et en anglais : une correction se fait dans les deux.
+
 La politique de confidentialite, que la fiche Play et la modale « A propos »
 designent, rangee comme celles des autres projets du studio sous
 `legal/papotons/` sur wobblebotstudio.com. La page vit ici, dans le depot qui
@@ -31,6 +33,7 @@ REMOTE_ROOT = "/www"
 # Les seuls fichiers que ce script sait publier : source locale -> nom distant.
 FILES = [
     ("docs/confidentialite.html", "legal/papotons/privacy.html"),
+    ("docs/privacy-policy-en.html", "legal/papotons/en/privacy.html"),
 ]
 
 
