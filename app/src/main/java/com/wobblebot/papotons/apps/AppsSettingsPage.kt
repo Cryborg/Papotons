@@ -72,7 +72,7 @@ data class AppsSettingsActions(
 )
 
 /**
- * The apps the open user's child launches from the More menu, in the order of their page: one card per
+ * The apps the open user's child launches from the bottom bar's Apps button, in the order of their page: one card per
  * app (its time, removing it), then adding one, up to [MAX_APPS_PER_PROFILE].
  */
 @Composable
