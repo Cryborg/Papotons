@@ -28,6 +28,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.captionBar
@@ -36,7 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -466,6 +467,7 @@ fun BoardRoute(
 /** The bottom bar's menus: one open at a time. */
 private enum class BarMenuKind { Adult, Apps }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardScreen(
     state: BoardUiState,
@@ -528,7 +530,11 @@ fun BoardScreen(
         // En écran partagé ou en fenêtre, Android ne la masque pas : elle couvrirait la barre des
         // adultes, sa place est réservée.
         val navigationInsets = if (isInMultiWindow) WindowInsets.navigationBars else WindowInsets(0)
-        val insets = WindowInsets.statusBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        // Hidden in a low window, the status bar comes back over the board too. Elsewhere its room is kept while it slides
+        // back in: otherwise the cells glide down after a rotation to portrait.
+        val isStatusBarHidden = childBarMetrics().isCompact && !isInMultiWindow
+        val statusInsets = if (isStatusBarHidden) WindowInsets(0) else WindowInsets.statusBarsIgnoringVisibility
+        val insets = statusInsets.union(WindowInsets.captionBar).union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         Column(modifier = Modifier.windowInsetsPadding(insets.union(navigationInsets))) {
             Box(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.fillMaxSize().then(if (isMenuOpen) CoveredByBarMenu else Modifier)) {

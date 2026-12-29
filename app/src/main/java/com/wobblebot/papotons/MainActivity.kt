@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -38,12 +39,14 @@ import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.data.photo.CellPhotos
 import com.wobblebot.papotons.print.BoardPrinter
 import com.wobblebot.papotons.ui.board.DisplayedBoard
+import com.wobblebot.papotons.ui.board.isCompactHeight
 import com.wobblebot.papotons.ui.board.LocalPhotoImages
 import com.wobblebot.papotons.ui.board.LocalPhotoLoader
 import com.wobblebot.papotons.ui.board.LocalPictogramImages
 import com.wobblebot.papotons.ui.board.LocalPictogramLoader
 import com.wobblebot.papotons.ui.applySystemBarAppearance
 import com.wobblebot.papotons.ui.hideNavigationBar
+import com.wobblebot.papotons.ui.setStatusBarHidden
 import com.wobblebot.papotons.ui.splash.StudioSplashScreen
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import com.wobblebot.papotons.ui.theme.ThemeViewModel
@@ -71,6 +74,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var inAppUpdateManager: InAppUpdateManager
 
+    private var isStatusBarHidden = false
+
     private val themeViewModel: ThemeViewModel by viewModels()
 
     private val updateResultLauncher: ActivityResultLauncher<IntentSenderRequest> =
@@ -87,9 +92,9 @@ class MainActivity : ComponentActivity() {
         // death (no card): the first frame is in the retained theme, not a flash of light.
         val theme = themeViewModel.theme
         splashScreen.setKeepOnScreenCondition { theme.value == null }
-        // Chaque écran consomme ensuite ses insets (la grille : barre d'état et encoche seulement).
+        // Each screen then consumes its own insets.
         enableEdgeToEdge()
-        hideSystemNavigationBar()
+        applySystemBars()
         // Les touches de volume règlent la voix (flux média), pas la sonnerie, même quand rien ne joue.
         volumeControlStream = AudioManager.STREAM_MUSIC
         inAppUpdateManager = InAppUpdateManager(this)
@@ -98,6 +103,11 @@ class MainActivity : ComponentActivity() {
             val isDark = (chosenTheme ?: ThemeChoice.LIGHT).isDark(isSystemInDarkTheme())
             val view = LocalView.current
             SideEffect { applySystemBarAppearance(window, view, isDark) }
+            val isWindowLow = isCompactHeight(LocalWindowInfo.current.containerDpSize.height)
+            SideEffect {
+                isStatusBarHidden = isWindowLow
+                applySystemBars()
+            }
             PapotonsTheme(isDark) {
                 CompositionLocalProvider(
                     LocalPictogramImages provides pictogramImages::image,
@@ -127,11 +137,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // Avant Android 11, la barre masquée revient pour de bon au retour d'une autre fenêtre.
-        if (hasFocus) hideSystemNavigationBar()
+        // Before Android 11, a hidden bar comes back for good when another window gives the focus back.
+        if (hasFocus) applySystemBars()
     }
 
-    private fun hideSystemNavigationBar() = hideNavigationBar(WindowCompat.getInsetsController(window, window.decorView))
+    private fun applySystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        hideNavigationBar(controller)
+        setStatusBarHidden(controller, isStatusBarHidden)
+    }
 
     override fun onDestroy() {
         super.onDestroy()

@@ -124,6 +124,8 @@ private const val LARGE_CELLS_ROWS = 3
 private const val LARGE_CELLS_COLUMNS = 4
 // Une barre de navigation à trois boutons, ou plus.
 private const val NAVIGATION_BAR_HEIGHT_PX = 200
+// Taller than the emulator's cutout, low enough to leave the simulated window a board.
+private const val STATUS_BAR_HEIGHT_PX = 200
 private const val INSET_TOLERANCE_DP = 0.5f
 // Téléphone moyen couché, et tablette couchée : l'une prend la barre basse, l'autre garde la sienne.
 private val LANDSCAPE_MEDIUM_PHONE_SIZE = DpSize(914.dp, 411.dp)
@@ -266,6 +268,30 @@ class BoardScreenLayoutTest {
         val layout = textLayoutOf(composeRule.onNodeWithText("manger", useUnmergedTree = true))
 
         assertFalse("text of ${layout.multiParagraph.height} px in ${layout.size}", layout.hasVisualOverflow)
+    }
+
+    @Test
+    fun aPortraitPhoneCutsNoWordOfTheHome() {
+        assertNoWordIsCutOnAPortraitPhone(fontScale = 1f)
+    }
+
+    @Test
+    fun aPortraitPhoneCutsNoWordOfTheHomeWithALargeFont() {
+        assertNoWordIsCutOnAPortraitPhone(LARGE_FONT_SCALE)
+    }
+
+    private fun assertNoWordIsCutOnAPortraitPhone(fontScale: Float) {
+        val words = listOf(LONG_LABEL, "Personnes", "toilettes", "beaucoup", "veux")
+        showInWindow(
+            DpSize(PORTRAIT_PHONE_WIDTH, PORTRAIT_PHONE_HEIGHT),
+            homeWithPictograms { index -> words.getOrElse(index) { "mot$index" } },
+            fontScale,
+        )
+
+        for (word in words) {
+            val layout = textLayoutOf(composeRule.onNodeWithText(word, useUnmergedTree = true))
+            assertFalse("$word cut in ${layout.size}", layout.hasVisualOverflow)
+        }
     }
 
     private fun textLayoutOf(text: SemanticsNodeInteraction): TextLayoutResult {
@@ -1224,6 +1250,58 @@ class BoardScreenLayoutTest {
             },
         )
         composeRule.setContent { PapotonsTheme { BoardScreen(state = state, actions = extraActions(actions)) } }
+    }
+
+    /** Hidden on a landscape phone, the status bar comes back over the board (dialog); in split screen and on a tablet, its room is kept, even before it is back. */
+    @Test
+    fun theStatusBarComingBackOnALandscapePhoneMovesNoCell() {
+        lateinit var view: View
+        lateinit var activity: Activity
+        var statusBarTop = 0
+        var isInMultiWindow by mutableStateOf(false)
+        var windowSize by mutableStateOf(LANDSCAPE_MEDIUM_PHONE_SIZE)
+        composeRule.setContent {
+            view = LocalView.current
+            activity = checkNotNull(LocalActivity.current)
+            statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(windowSize)) {
+                PapotonsTheme { BoardScreen(state = homeState, actions = noActions, isInMultiWindow = isInMultiWindow) }
+            }
+        }
+        // Same precautions as theNavigationBarComingBackMovesNoCell, so that the injected insets hold.
+        composeRule.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(activity.window, false) }
+        composeRule.waitUntil {
+            statusBarTop == checkNotNull(ViewCompat.getRootWindowInsets(view)).getInsets(WindowInsetsCompat.Type.statusBars()).top
+        }
+        fun setStatusBar(isVisible: Boolean, fullHeightPx: Int = STATUS_BAR_HEIGHT_PX) {
+            val heightPx = if (isVisible) fullHeightPx else 0
+            val insets = WindowInsetsCompat.Builder(checkNotNull(ViewCompat.getRootWindowInsets(view)))
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, heightPx, 0, 0))
+                .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars(), Insets.of(0, fullHeightPx, 0, 0))
+                .setVisible(WindowInsetsCompat.Type.statusBars(), isVisible)
+                .build()
+            composeRule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, insets) }
+            composeRule.waitForIdle()
+            assertEquals("injected status bar", heightPx, statusBarTop)
+        }
+        setStatusBar(isVisible = false)
+        val original = cellBounds("Manger")
+
+        setStatusBar(isVisible = true)
+        assertEquals("status bar back", original, cellBounds("Manger"))
+
+        isInMultiWindow = true
+        composeRule.waitForIdle()
+        assertTrue("room kept in split screen", cellBounds("Manger").top > original.top)
+
+        isInMultiWindow = false
+        windowSize = LANDSCAPE_TABLET_SIZE
+        setStatusBar(isVisible = true)
+        val tablet = cellBounds("Manger")
+        setStatusBar(isVisible = false)
+        assertEquals("status bar not back yet on a tablet", tablet, cellBounds("Manger"))
+        setStatusBar(isVisible = true, fullHeightPx = 0)
+        assertTrue("room kept on a tablet", tablet.top > cellBounds("Manger").top)
     }
 
     /**

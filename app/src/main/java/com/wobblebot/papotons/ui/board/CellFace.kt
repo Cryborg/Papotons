@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -43,9 +44,10 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.domain.Picture
 
 private val CELL_CONTENT_PADDING = 6.dp
-// Case basse (téléphone couché) : chaque dp de marge est pris au picto.
-private val LOW_CELL_CONTENT_PADDING = 3.dp
-private val LOW_CELL_MAX_HEIGHT = 56.dp
+// Low cell (phone in landscape) or narrow one (portrait): each dp of margin is taken from the picture and the word.
+// Not less than a folder's outline, which is drawn over the content.
+private val SMALL_CELL_CONTENT_PADDING = 3.dp
+private val SMALL_CELL_MAX_SIDE = 56.dp
 // Case au moins aussi large que ce rapport à sa hauteur : picto à gauche et libellé à droite (dessus, le
 // picto n'aurait que quelques dp de haut). L'accueil d'une tablette de 1280 × 800 dp couchée reste en dessous.
 private const val WIDE_CELL_RATIO = 2f
@@ -61,9 +63,9 @@ internal const val PICTOGRAM_WEIGHT = 0.68f
 internal const val LABEL_WEIGHT = 0.32f
 
 // Libellé
-// Bas : un mot rapetissé reste un mot, un mot coupé (« finish… ») n'en est plus un. Le plancher grossit
-// avec la police système ; il n'est atteint que dans les cases étroites du téléphone (MVP-8).
-private val LABEL_MIN_FONT_SIZE = 8.sp
+// Low: a shrunk word is still a word, a cut one (« finish… ») is not. In dp, not sp: a floor that grows with
+// the system font cut even « veux » on a phone with a large font.
+private val LABEL_MIN_FONT_HEIGHT = 6.dp
 internal val LABEL_MAX_FONT_SIZE = 40.sp
 // Sous un picto, un plafond bas : les mots courts ont tous la même taille (une grille régulière se
 // lit mieux), seuls les longs rapetissent.
@@ -84,7 +86,7 @@ internal data class CellFaceLayout(val isWide: Boolean, val contentPadding: Dp)
 
 internal fun cellFaceLayout(cellSize: DpSize): CellFaceLayout = CellFaceLayout(
     isWide = cellSize.height > 0.dp && cellSize.width >= cellSize.height * WIDE_CELL_RATIO,
-    contentPadding = if (cellSize.height < LOW_CELL_MAX_HEIGHT) LOW_CELL_CONTENT_PADDING else CELL_CONTENT_PADDING,
+    contentPadding = if (minOf(cellSize.width, cellSize.height) < SMALL_CELL_MAX_SIDE) SMALL_CELL_CONTENT_PADDING else CELL_CONTENT_PADDING,
 )
 
 /** Posé par [CellGridBox] ; ailleurs, le dessin d'une case haute. */
@@ -257,7 +259,7 @@ internal fun CellLabel(label: String, maxFontSize: TextUnit, modifier: Modifier)
             // jamais un mot trop haut, et le bas des lettres sortait des cases basses de la tablette.
             overflow = TextOverflow.Clip,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = LABEL_MIN_FONT_SIZE,
+                minFontSize = with(LocalDensity.current) { LABEL_MIN_FONT_HEIGHT.toSp() },
                 maxFontSize = maxFontSize,
                 stepSize = LABEL_FONT_STEP,
             ),
