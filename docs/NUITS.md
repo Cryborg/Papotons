@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2026-12-29
+
+- Tâches : aucun build, le lot ne touche ni code ni ressource ; aucun schéma Room modifié.
+- Part : l'entrée du TODO sur la souplesse morte de `asScreen` (TODO-87), tranche tournante et état de la tournée cloud, et ce relevé. `docs/quick-wins.md`, modifié sur le disque par une session, ne part pas.
+- Rien réparé ni annulé.
+
 ## Gate du 2026-12-28
 
 - Tâches : tests unitaires et lint, verts en 44 s ; aucun schéma Room modifié.
