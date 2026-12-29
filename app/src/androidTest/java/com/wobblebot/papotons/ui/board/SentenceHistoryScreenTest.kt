@@ -34,6 +34,7 @@ import com.wobblebot.papotons.speech.SpeechStatus
 import com.wobblebot.papotons.ui.theme.PapotonsTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,7 +47,8 @@ class SentenceHistoryScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
     private val history = persistentListOf(said(1, "je", "veux"), said(2, "eau"), said(3, "maman"))
     private val homeState = BoardUiState(
         board = DisplayedBoard(id = 1, name = "Accueil", grid = layoutGrid(1, 1, listOf(Cell(id = 1, row = 0, column = 0, label = "chat", linkedBoardId = null))), canGoBack = false),
@@ -92,6 +94,13 @@ class SentenceHistoryScreenTest {
     }
 
     private fun entry(text: String) = composeRule.onNode(hasClickAction() and hasContentDescription(text))
+
+    /** A clickable takes the focus only out of touch mode, which a real key press leaves but the keys and touches of a test do not. */
+    private fun useKeyboardMode() = instrumentation.setInTouchMode(false)
+
+    /** The touch mode is the device's, not the activity's: left off, it would change the tests that follow. */
+    @After
+    fun backToTouchMode() = instrumentation.setInTouchMode(true)
 
     @Test
     fun aLongPressOnAnEmptyLineOpensTheSentencesAlreadySaid() {
@@ -147,6 +156,7 @@ class SentenceHistoryScreenTest {
 
     @Test
     fun afterACrossTheFocusMovesToTheNextSentence() {
+        useKeyboardMode()
         showRemovable()
         line().performTouchInput { longClick() }
 
@@ -158,6 +168,7 @@ class SentenceHistoryScreenTest {
 
     @Test
     fun afterTheLastSentenceIsRemovedTheFocusMovesToTheOneBefore() {
+        useKeyboardMode()
         showRemovable()
         line().performTouchInput { longClick() }
 
