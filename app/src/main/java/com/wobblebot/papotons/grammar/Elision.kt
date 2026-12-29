@@ -189,7 +189,7 @@ private fun SentenceWord.elidesBefore(next: SentenceWord): Boolean {
 }
 
 private fun SentenceWord.startsAfterPronoun(): Boolean =
-    category == WordCategory.LITTLE_WORD && splitWords(wholeLowercase).first() in LITTLE_WORDS_AFTER_PRONOUN
+    category != WordCategory.NOUN && splitWords(wholeLowercase).first() in LITTLE_WORDS_AFTER_PRONOUN
 
 private fun SentenceWord.liaisonFormBefore(next: SentenceWord): String? {
     if (!isGrammatical || !startsWithVowelSound(next.label)) return null
