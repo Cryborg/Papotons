@@ -48,6 +48,9 @@ private val GRAMMATICAL_CATEGORIES = setOf(WordCategory.PEOPLE, WordCategory.LIT
 
 /** Lose their vowel before a vowel sound: « la » « eau » → « l'eau ». */
 private val ELIDING_WORDS = setOf("le", "la", "de", "ne", "que", "me", "te", "se")
+private val LE_OR_LA = setOf("le", "la")
+/** Before these, « le » or « la » can only be a pronoun after its verb, kept whole: « donner la à maman », « mets le ici ». */
+private val LITTLE_WORDS_AFTER_PRONOUN = setOf("à", "au", "aux", "avec", "avant", "après", "aussi", "encore", "et", "ici", "ou", "où")
 private const val DEMONSTRATIVE = "ce"
 private val DEMONSTRATIVE_LIAISON_CATEGORIES = setOf(WordCategory.NOUN, WordCategory.DESCRIPTOR)
 private const val CONDITIONAL = "si"
@@ -180,10 +183,13 @@ private fun SentenceWord.elidesBefore(next: SentenceWord): Boolean {
         CONDITIONAL -> next.wholeLowercase in ELIDING_CONDITIONAL_BEFORE
         // « ce » « est » → « c'est »; before a noun « cet », its liaison form.
         DEMONSTRATIVE -> next.isElidingVerb()
-        in ELIDING_WORDS -> startsWithVowelSound(next.label)
+        in ELIDING_WORDS -> startsWithVowelSound(next.label) && !(tail in LE_OR_LA && next.startsAfterPronoun())
         else -> false
     }
 }
+
+private fun SentenceWord.startsAfterPronoun(): Boolean =
+    category == WordCategory.LITTLE_WORD && splitWords(wholeLowercase).first() in LITTLE_WORDS_AFTER_PRONOUN
 
 private fun SentenceWord.liaisonFormBefore(next: SentenceWord): String? {
     if (!isGrammatical || !startsWithVowelSound(next.label)) return null
