@@ -16,6 +16,12 @@ class BoardSizeTest {
         assertNull(BoardSize.ofHome(4, 6))
     }
 
+    @Test
+    fun `a new user starts on the medium size below 600 dp, on the standard one from there`() {
+        assertEquals(BoardSize.MEDIUM, BoardSize.forNewProfile(599))
+        assertEquals(BoardSize.STANDARD, BoardSize.forNewProfile(600))
+    }
+
     /** Décision du 2026-12-04 : les tailles denses n'ont pas de vocabulaire de base, et leurs dossiers ont les dimensions de l'écran. */
     @Test
     fun `the dense sizes have no core vocabulary and folders as big as their home`() {

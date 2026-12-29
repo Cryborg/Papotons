@@ -21,8 +21,8 @@ Choix de Franck (2026-11-07) :
 Ordre de grandeur pour les grandes cases sur un téléphone couché de 360 dp de haut : 360 − 24 (barre d'état) − 104 (barre du haut) − 48 (barre des adultes) − marges de la grille, soit environ 50 dp par ligne sur 3 lignes, juste au-dessus de la cible de 48 dp. Calcul fait à la main, à revoir sur un vrai téléphone : c'est la raison du rail qui tombe, pas une mesure.
 
 **Barre de navigation masquée, cases immobiles.**
-- `MainActivity` cache `navigationBars()` (la barre d'état reste) avec `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, dès `onCreate` et de nouveau à chaque `onWindowFocusChanged(true)` (avant Android 11, le retour d'une autre fenêtre la réaffiche).
-- La disposition **n'écoute plus la barre de navigation** : la colonne prend la barre d'état et l'encoche, la barre des adultes l'encoche seulement. Quand la barre système revient (glissement, modale qui prend le focus, clavier), elle passe **par-dessus** : la barre des adultes sur une tablette, la dernière colonne de cases sur un téléphone couché en navigation à trois boutons. Aucune case ne bouge (invariant 3) ; pendant une modale, la grille ne se touche pas de toute façon.
+- `MainActivity` cache `navigationBars()` (la barre d'état reste, sauf sur un téléphone couché depuis le 2026-12-29) avec `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, dès `onCreate` et de nouveau à chaque `onWindowFocusChanged(true)` (avant Android 11, le retour d'une autre fenêtre la réaffiche).
+- La disposition **n'écoute plus la barre de navigation** : la colonne prend la barre d'état (sauf sur un téléphone couché, où elle est masquée) et l'encoche, la barre des adultes l'encoche seulement. Quand la barre système revient (glissement, modale qui prend le focus, clavier), elle passe **par-dessus** : la barre des adultes sur une tablette, la dernière colonne de cases sur un téléphone couché en navigation à trois boutons. Aucune case ne bouge (invariant 3) ; pendant une modale, la grille ne se touche pas de toute façon.
 - **Écran partagé ou fenêtre** (`isInMultiWindowMode`) : Android ne masque pas la barre, qui couvrirait la roue pour de bon ; sa place est alors réservée. L'activité est recréée en entrant dans ce mode.
 - Les Réglages (fenêtre plein écran à part) la masquent aussi, dans le `SideEffect` qui règle déjà leurs barres ; leur contenu garde `safeDrawingPadding`.
 - Écarté : réserver toujours la place de la barre masquée (`navigationBarsIgnoringVisibility`), qui laisserait une bande vide de 48 dp en navigation à trois boutons.
@@ -72,7 +72,7 @@ Même chose (ou « Effacer les données » dans Android) sur la tablette et le t
 ## Envisagé et écarté
 
 - Garder le rail en paysage : écarté par Franck.
-- Masquer aussi la barre d'état : non demandé (heure et batterie utiles à l'adulte).
+- Masquer aussi la barre d'état : non demandé (heure et batterie utiles à l'adulte). Révisé le 2026-12-29 pour un téléphone couché seulement, où sa hauteur revient aux cases (`TELEPHONE-PAYSAGE.md`).
 - Bouton protégé sans épinglage : un glissement depuis le bas rend le bouton Accueil du système. Écarté par Franck.
 - Désépingler en édition : verrouille la tablette protégée par un code et termine l'édition (vérifié sur l'émulateur).
 - Désépingler quand l'option se décoche : même verrouillage, Réglages fermés sous les yeux de l'adulte.

@@ -13,7 +13,9 @@ import com.wobblebot.papotons.data.board.BoardEntity
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.TABLET_SMALLEST_WIDTH_DP
 import com.wobblebot.papotons.data.board.TestDatabases
+import com.wobblebot.papotons.data.board.deviceResources
 import com.wobblebot.papotons.data.pictogram.PictogramResult
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.domain.BoardSize
@@ -80,6 +82,7 @@ class BoardViewModelTest {
     private val onlineQuestions = OnlineQuestionsStore(preferences)
     private val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
+        every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
         // Aucune copie de base corrompue, sauf dans un test qui en pose.
         every { filesDir } answers { filesDirectory }
     }

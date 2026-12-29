@@ -52,7 +52,7 @@ Proposition, à valider (la décision t'appartient : Google compte comme « coll
 
 ## Appareils
 
-- Tablettes et téléphones : sur téléphone, les Réglages proposent les moyennes (debout) et les grandes cases (même couché). La standard reste pensée pour la tablette.
+- Tablettes et téléphones : un téléphone démarre avec les moyennes, et les Réglages proposent aussi les grandes cases. La standard reste pensée pour la tablette.
 
 ## Public cible et Familles
 

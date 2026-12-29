@@ -39,6 +39,7 @@ class BoardProfilesTest {
 
     private val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
+        every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
         every { filesDir } answers { folder.root }
     }
     private val preferences = FakePreferences()
@@ -56,6 +57,26 @@ class BoardProfilesTest {
         assertEquals(HOME_BOARD_ID, freshRepository(dao).openProfileId.value?.let { dao.homeOf(it) })
         assertEquals(listOf(FIRST_PROFILE_ID), dao.profiles.value.map { it.id })
         assertTrue(dao.boards.value.all { it.profileId == FIRST_PROFILE_ID && it.coreBoardId == it.id })
+    }
+
+    /** On a phone, the standard home's cells are too small to read. */
+    @Test
+    fun `on a phone the first profile and the next ones start on the medium home and its folders`() = runTest {
+        every { context.resources } returns deviceResources(PHONE_SMALLEST_WIDTH_DP)
+        val dao = FakeBoardDao()
+        val repository = freshRepository(dao)
+
+        val anna = repository.createProfile("Anna")
+
+        val mediumHome = BoardSize.MEDIUM.coreHomeId
+        val mediumBoardIds = CoreVocabulary.build { "label$it" }.subtree(mediumHome).boards.map { it.id }
+        for (profileId in listOf(FIRST_PROFILE_ID, anna)) {
+            assertEquals(mediumBoardIds, dao.boards.value.filter { it.profileId == profileId }.map { it.coreBoardId })
+            val screen = dao.screensOf(profileId).single()
+            assertEquals(mediumHome, screen.coreBoardId)
+            assertEquals(BoardSize.MEDIUM, BoardSize.ofHome(screen.rowCount, screen.columnCount))
+        }
+        assertEquals(mediumHome, repository.ensureHomeBoard())
     }
 
     /** Le défaut grave : un nouvel utilisateur qui s'ouvrirait sur les grilles du premier. */

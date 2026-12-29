@@ -16,12 +16,21 @@ import com.wobblebot.papotons.ui.theme.LocalIsDarkTheme
 private const val TAG = "SystemBars"
 
 /**
- * Masque la barre de navigation d'une fenêtre : elle revient le temps d'un glissement depuis le bord,
- * par-dessus l'appli, puis repart. La barre d'état reste (heure, batterie).
+ * Hides a window's navigation bar: a swipe from the edge brings it back over the app for a moment.
+ * The status bar is decided apart ([setStatusBarHidden]).
  */
 fun hideNavigationBar(controller: WindowInsetsControllerCompat) {
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     controller.hide(WindowInsetsCompat.Type.navigationBars())
+}
+
+/**
+ * In a low window (phone in landscape), the status bar's height goes to the cells: it swipes back over the
+ * app like the navigation bar. The board does not reserve its room there.
+ */
+fun setStatusBarHidden(controller: WindowInsetsControllerCompat, isHidden: Boolean) {
+    val statusBars = WindowInsetsCompat.Type.statusBars()
+    if (isHidden) controller.hide(statusBars) else controller.show(statusBars)
 }
 
 /** System bar icons follow the app's theme, not Android's: dark on light, light on dark. */

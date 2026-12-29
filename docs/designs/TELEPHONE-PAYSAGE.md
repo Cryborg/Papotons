@@ -9,7 +9,7 @@ Téléphone moyen couché (914 × 411 dp), accueil 7 × 8 :
 - marge de grille 2 × 8 dp, espacement 6 × 8 dp : cases de 28 × 105 dp, contenu de 16 dp de haut après la marge de 6 dp ;
 - picto à 68 % et libellé à 32 % de la hauteur : 11 dp d'image, 5 dp de texte, rien de lisible.
 
-Limite qu'aucune disposition ne lève : sept rangées de cibles de 48 dp et leurs espacements demandent 384 dp, plus que la hauteur d'un téléphone couché. L'accueil standard y reste petit ; la taille « Grandes cases » (3 × 4) est celle qui convient à un téléphone.
+Limite qu'aucune disposition ne lève : sept rangées de cibles de 48 dp et leurs espacements demandent 384 dp, plus que la hauteur d'un téléphone couché. L'accueil standard y reste petit : depuis le 2026-12-29, un nouvel utilisateur sur téléphone démarre avec les moyennes (5 × 6), et la taille « Grandes cases » (3 × 4) reste proposée pour des cases encore plus hautes.
 
 ## Contrat et fichiers touchés
 
@@ -17,7 +17,8 @@ Limite qu'aucune disposition ne lève : sept rangées de cibles de 48 dp et leur
 
 En fenêtre basse :
 - barre du haut de 64 dp au lieu de 104 (carte de la phrase de 48 dp, la cible minimale ; marges 4 et 12 au lieu de 6 et 20, le bas restant plus grand que le haut pour la même raison : un appui qui dépasse une case du haut tombe dans le vide, pas sur « Tout effacer ») ;
-- l'espacement entre cases reste de 8 dp (`TARGET_SPACING` : un appui qui tremble ne doit pas toucher la voisine) ; seule la marge interne d'une case basse (moins de 56 dp de haut) passe de 6 à 3 dp.
+- l'espacement entre cases reste de 8 dp (`TARGET_SPACING` : un appui qui tremble ne doit pas toucher la voisine) ; seule la marge interne d'une case basse (moins de 56 dp de haut) passe de 6 à 3 dp. Depuis le 2026-12-29, une case étroite (moins de 56 dp de large : téléphone tenu droit) la prend aussi, et le plancher du libellé est en dp : il ne grossit plus avec la police système, qui coupait les mots.
+- depuis le 2026-12-29, la barre d'état est masquée et sa place revient aux cases (épinglée, l'appli la montrait vide) : cases de l'accueil de 34 dp de haut au lieu de 30 à 411 dp, 26 au lieu de 23 à 360 dp. Elle revient par-dessus, sans bouger la grille ; en écran partagé, sa place reste réservée. Plus petit écran pris en compte : 360 dp.
 
 Grille de l'exemple : 411 − 64 − 48 = 299 dp, moins 16 de marge et 6 × 8 d'espacement : cases de 34 × 105 dp, contenu de 28 dp de haut (barre d'état affichée, environ 24 dp de moins : cases de 30 dp, picto de 24 dp).
 

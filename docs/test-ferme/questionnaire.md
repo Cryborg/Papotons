@@ -10,7 +10,7 @@
 
 ## Le vocabulaire de base
 
-4. L'ordre des colonnes de l'accueil (pronoms, verbes, actions, petits mots, qualificatifs, mots sociaux et questions, dossiers) vous paraît-il bon ? Que changeriez-vous ?
+4. L'ordre des colonnes de l'accueil (pronoms, verbes, actions, petits mots, qualificatifs (sur tablette seulement), mots sociaux et questions, dossiers) vous paraît-il bon ? Que changeriez-vous ?
 5. Un mot de l'accueil est-il mal placé, inutile, ou trouvé difficilement ?
 6. Parmi `c'est`, `on`, `moi`, `là`, `mettre`, `ouvrir`, `qui ?`, lesquels ajouter à l'accueil, et où (ligne du bas, ou à la place d'un autre) ?
 7. Quels autres mots manquent, à l'accueil ou dans un dossier ?

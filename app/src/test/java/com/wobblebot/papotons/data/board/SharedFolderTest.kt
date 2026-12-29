@@ -29,6 +29,7 @@ class SharedFolderTest {
 
     private val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
+        every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
         every { filesDir } answers { folder.root }
     }
 

@@ -11,6 +11,8 @@ import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.CellEntity
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.deviceResources
+import com.wobblebot.papotons.data.board.TABLET_SMALLEST_WIDTH_DP
 import com.wobblebot.papotons.ui.board.PHOTO_REQUEST_TIMEOUT_MS
 import io.mockk.every
 import io.mockk.mockk
@@ -150,6 +152,7 @@ class BackupViewModelTest {
     @Test
     fun `the current profile names are known and follow changes`() = runTest(dispatcher) {
         val labels = mockk<Context> {
+            every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
             every { getString(any()) } answers { "label${firstArg<Int>()}" }
             every { filesDir } answers { context.filesDir }
         }

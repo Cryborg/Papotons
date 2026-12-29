@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.deviceResources
+import com.wobblebot.papotons.data.board.TABLET_SMALLEST_WIDTH_DP
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.grammar.Conjugations
 import com.wobblebot.papotons.grammar.FakeConjugations
@@ -20,6 +22,7 @@ import java.io.File
 internal fun fixtureRepository(dao: FakeBoardDao, dispatcher: TestDispatcher): BoardRepository {
     val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
+        every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
         every { filesDir } answers { File("build/tmp/no-files") }
     }
     return BoardRepository(dao, FakePreferences(), context).also { it.fileDispatcher = dispatcher }

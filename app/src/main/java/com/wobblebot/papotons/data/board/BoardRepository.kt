@@ -25,7 +25,6 @@ import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.Cell
 import com.wobblebot.papotons.domain.CellContent
 import com.wobblebot.papotons.domain.FolderChoice
-import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.Picture
 import com.wobblebot.papotons.domain.Profile
 import com.wobblebot.papotons.domain.Screen
@@ -187,8 +186,9 @@ class BoardRepository @Inject constructor(
         if (isDatabaseEmpty || isDatabaseReplaced) wasFoundEmpty = true
         raiseLostBoardsIfNeeded(isDatabaseEmpty, isDatabaseReplaced)
         databaseReplacementsSeen.set(databaseReplacementCount)
-        val seed = homeVocabulary()
-        val isSeeded = boardDao.seedIfEmpty(seed, context.getString(R.string.profile_default_name))
+        val homeCoreBoardId = newProfileHomeId()
+        val seed = homeVocabulary(homeCoreBoardId)
+        val isSeeded = boardDao.seedIfEmpty(seed, homeCoreBoardId, context.getString(R.string.profile_default_name))
         if (isSeeded) {
             wasFoundEmpty = true
             Log.i(TAG, "Core vocabulary inserted: ${seed.boards.size} boards, ${seed.cells.size} cells")
@@ -202,8 +202,13 @@ class BoardRepository @Inject constructor(
         return openableStartBoard(profileId)
     }
 
-    /** Le vocabulaire du premier écran d'un utilisateur : l'accueil standard. */
-    private fun homeVocabulary() = CoreVocabulary.build(context::getString).subtree(HOME_BOARD_ID)
+    /** The home, in `CoreVocabulary`, that a new user gets a copy of on this device. */
+    private fun newProfileHomeId(): Long {
+        val size = BoardSize.forNewProfile(context.resources.configuration.smallestScreenWidthDp)
+        return checkNotNull(size.homeBoardId) { "No core vocabulary for $size" }
+    }
+
+    private fun homeVocabulary(homeCoreBoardId: Long) = CoreVocabulary.build(context::getString).subtree(homeCoreBoardId)
 
     /** [savedProfileId] s'il a des grilles, sinon le plus petit utilisateur qui en a, retenu pour la suite. */
     private suspend fun openableProfile(savedProfileId: Long?): Long {
@@ -256,11 +261,12 @@ class BoardRepository @Inject constructor(
         }
     }
 
-    /** Un nouvel utilisateur avec un vocabulaire de base neuf, en taille standard ; il ne devient pas l'utilisateur ouvert. */
+    /** A new user with a fresh core vocabulary, sized for the device; they do not become the open user. */
     suspend fun createProfile(name: String): Long {
         require(isValidProfileName(name)) { "Invalid profile name" }
-        val seed = homeVocabulary()
-        val profileId = write { boardDao.insertProfileWithCoreVocabulary(name, seed) }
+        val homeCoreBoardId = newProfileHomeId()
+        val seed = homeVocabulary(homeCoreBoardId)
+        val profileId = write { boardDao.insertProfileWithCoreVocabulary(name, seed, homeCoreBoardId) }
         Log.i(TAG, "Profile $profileId created with ${seed.boards.size} boards")
         return profileId
     }

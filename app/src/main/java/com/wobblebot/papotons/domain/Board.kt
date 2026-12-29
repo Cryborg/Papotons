@@ -5,9 +5,9 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * L'accueil standard dans `CoreVocabulary` : chaque utilisateur en reçoit une copie à sa création
- * (`core_board_id`) ; celle de la graine ou de la migration garde cet id. La racine d'un écran standard
- * créé vide porte aussi ce `core_board_id`, sans être une copie.
+ * The standard home in `CoreVocabulary`: on a tablet, each user gets a copy of it when created
+ * (`core_board_id`); the seed's or the migration's copy keeps this id. The root of a standard screen
+ * created empty also carries this `core_board_id`, without being a copy.
  */
 const val HOME_BOARD_ID = 1L
 

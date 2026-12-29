@@ -25,10 +25,12 @@ class CellFaceLayoutTest {
     }
 
     @Test
-    fun `only a low cell gives its margin to the picture`() {
-        val tall = cellFaceLayout(DpSize(100.dp, 56.dp)).contentPadding
+    fun `a low or narrow cell gives its margin to its content`() {
+        val regular = cellFaceLayout(DpSize(56.dp, 56.dp)).contentPadding
         val low = cellFaceLayout(DpSize(100.dp, 55.dp)).contentPadding
-        assertTrue(low < tall)
+        val narrow = cellFaceLayout(DpSize(55.dp, 100.dp)).contentPadding
+        assertTrue(low < regular)
+        assertTrue(narrow < regular)
     }
 
     @Test
