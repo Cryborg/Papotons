@@ -28,7 +28,7 @@ Ce dossier :
 
 1. Envoyer `invitation.md` avec les images de `grilles/`.
 2. Ajouter les volontaires comme testeurs dans la Play Console (Tests fermés : liste d'adresses e-mail, ou un groupe Google), puis leur envoyer le lien d'inscription.
-3. Tablette ou téléphone : sur téléphone, proposer les moyennes (debout) ou les grandes cases.
+3. Tablette ou téléphone : un téléphone démarre avec les cases moyennes, une tablette avec la grille standard. Pour des cases encore plus grandes sur téléphone, proposer les grandes cases.
 4. Deux à quatre semaines d'usage, puis le questionnaire.
 5. Reporter les retours dans `docs/TODO.md` : un mot à ajouter va dans la ligne libre de l'accueil ou dans un dossier ; un mot à déplacer n'est possible que tant que rien n'est publié (`tools/arasaac/fetch_pictograms.py`, voir sa documentation sur l'instantané des positions).
 

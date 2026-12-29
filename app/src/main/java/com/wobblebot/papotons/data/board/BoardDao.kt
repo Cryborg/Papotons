@@ -22,7 +22,6 @@ import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import com.wobblebot.papotons.data.profile.ProfileEntity
 import com.wobblebot.papotons.domain.BoardSize
 import com.wobblebot.papotons.domain.FolderChoice
-import com.wobblebot.papotons.domain.HOME_BOARD_ID
 import com.wobblebot.papotons.domain.isInsideGrid
 import com.wobblebot.papotons.grammar.SentenceWord
 import kotlinx.coroutines.flow.Flow
@@ -114,16 +113,16 @@ abstract class BoardDao {
     abstract suspend fun insertAll(boards: List<BoardEntity>, cells: List<CellEntity>)
 
     /**
-     * Insère [seed] (le sous-arbre de l'accueil standard, ids fixes de `CoreVocabulary`) si aucune
-     * grille n'existe encore, chez le plus petit utilisateur, créé sous le nom [defaultProfileName]
-     * s'il n'y en a aucun ; l'accueil devient son premier écran. Vrai si l'insertion a eu lieu.
+     * Inserts [seed] (the subtree of the home [homeCoreBoardId], fixed ids of `CoreVocabulary`) if no board
+     * exists yet, for the user with the lowest id, created as [defaultProfileName] if there is none; the home
+     * becomes their first screen. True if the insertion took place.
      */
     @Transaction
-    open suspend fun seedIfEmpty(seed: VocabularySeed, defaultProfileName: String): Boolean {
+    open suspend fun seedIfEmpty(seed: VocabularySeed, homeCoreBoardId: Long, defaultProfileName: String): Boolean {
         if (countBoards() > 0) return false
         val profileId = smallestProfileId() ?: insertProfile(ProfileEntity(FIRST_PROFILE_ID, defaultProfileName, startBoardId = null))
         val boards = seed.boards.map { it.copy(profileId = profileId, coreBoardId = it.id) }
-        insertAll(boards.asScreen(rootCoreBoardId = HOME_BOARD_ID, position = FIRST_SCREEN_POSITION, name = null), seed.cells)
+        insertAll(boards.asScreen(rootCoreBoardId = homeCoreBoardId, position = FIRST_SCREEN_POSITION, name = null), seed.cells)
         // Les autres, restés sans grille (base abîmée), ne s'ouvriraient jamais et rendraient l'export impossible.
         val removed = deleteProfilesWithoutBoards()
         if (removed > 0) Log.w(TAG, "$removed profiles without boards removed while reseeding")
@@ -277,17 +276,17 @@ abstract class BoardDao {
         }
 
     /**
-     * Un nouvel utilisateur et sa copie du vocabulaire de base ([seed], ids de `CoreVocabulary`),
-     * ensemble ou pas du tout ; jamais au-delà de [MAX_PROFILES]. Rend son id.
+     * A new user and their copy of the core vocabulary ([seed], the subtree of the home [homeCoreBoardId],
+     * ids of `CoreVocabulary`), together or not at all; never beyond [MAX_PROFILES]. Returns their id.
      */
     @Transaction
-    open suspend fun insertProfileWithCoreVocabulary(name: String, seed: VocabularySeed): Long {
+    open suspend fun insertProfileWithCoreVocabulary(name: String, seed: VocabularySeed, homeCoreBoardId: Long): Long {
         // Au-delà, la sauvegarde refuserait la base : l'export doit rester possible (invariant 4).
         val firstBoardId = nextUserBoardId()
         if (countProfiles() >= MAX_PROFILES || isOverExportLimits(seed, firstBoardId)) throw TooManyProfilesException()
         val profileId = insertProfile(ProfileEntity(name = name, startBoardId = null))
         val copy = seed.forProfile(profileId, firstBoardId)
-        insertAll(copy.boards.asScreen(rootCoreBoardId = HOME_BOARD_ID, position = FIRST_SCREEN_POSITION, name = null), copy.cells)
+        insertAll(copy.boards.asScreen(rootCoreBoardId = homeCoreBoardId, position = FIRST_SCREEN_POSITION, name = null), copy.cells)
         return profileId
     }
 

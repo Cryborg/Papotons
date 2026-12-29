@@ -13,7 +13,7 @@
     <string name="profile_edit_description">Modifier %1$s</string>
     <string name="profile_new_title">Nouvel utilisateur</string>
     <string name="profile_edit_title">Modifier l\'utilisateur</string>
-    <string name="profile_new_explanation">Il reçoit le vocabulaire de base, en taille standard.</string>
+    <string name="profile_new_explanation">Il reçoit le vocabulaire de base.</string>
     <string name="profile_name">Prénom</string>
     <string name="profile_name_missing">Écrivez un prénom.</string>
     <string name="profile_save">Enregistrer</string>

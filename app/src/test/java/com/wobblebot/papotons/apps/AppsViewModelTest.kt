@@ -5,6 +5,8 @@ import android.content.Intent
 import com.wobblebot.papotons.data.FakePreferences
 import com.wobblebot.papotons.data.board.BoardRepository
 import com.wobblebot.papotons.data.board.FakeBoardDao
+import com.wobblebot.papotons.data.board.TABLET_SMALLEST_WIDTH_DP
+import com.wobblebot.papotons.data.board.deviceResources
 import com.wobblebot.papotons.data.profile.FIRST_PROFILE_ID
 import com.wobblebot.papotons.data.profile.ProfileAppEntity
 import io.mockk.every
@@ -34,6 +36,7 @@ class AppsViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val context = mockk<Context> {
         every { getString(any()) } answers { "label${firstArg<Int>()}" }
+        every { resources } returns deviceResources(TABLET_SMALLEST_WIDTH_DP)
         every { filesDir } answers { File("build/tmp/no-files") }
     }
     private val dao = FakeBoardDao()

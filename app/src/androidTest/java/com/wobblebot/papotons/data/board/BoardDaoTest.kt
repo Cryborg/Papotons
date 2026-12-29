@@ -58,8 +58,8 @@ class BoardDaoTest {
 
     @Test
     fun seedingFillsAnEmptyDatabaseOnlyOnce() = runBlocking {
-        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder)), "Léo"))
-        assertFalse(boardDao.seedIfEmpty(VocabularySeed(listOf(home.copy(id = 3)), emptyList()), "Léo"))
+        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home, folderBoard), listOf(word(0, 0, "je"), folder)), HOME_BOARD_ID, "Léo"))
+        assertFalse(boardDao.seedIfEmpty(VocabularySeed(listOf(home.copy(id = 3)), emptyList()), 3, "Léo"))
 
         val stored = checkNotNull(boardDao.observeBoard(home.id).first())
         assertEquals(setOf("je", "folder"), stored.cells.map { it.label }.toSet())
@@ -77,11 +77,11 @@ class BoardDaoTest {
     @Test
     fun aFailedSeedLeavesNothingBehindAndCanBeRetried() = runBlocking {
         assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "a"), word(0, 0, "b"))), "Léo") }
+            runBlocking { boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "a"), word(0, 0, "b"))), HOME_BOARD_ID, "Léo") }
         }
 
         assertEquals(0, boardDao.countBoards())
-        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "a"))), "Léo"))
+        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "a"))), HOME_BOARD_ID, "Léo"))
     }
 
     @Test
@@ -298,10 +298,10 @@ class BoardDaoTest {
     fun aProfileIsCreatedWithItsVocabularyAndDeletedWithAllItsBoards() = runBlocking {
         val vocabulary = CoreVocabulary.build { "label$it" }
         val seed = vocabulary.subtree(HOME_BOARD_ID)
-        assertTrue(boardDao.seedIfEmpty(seed, "Léo"))
+        assertTrue(boardDao.seedIfEmpty(seed, HOME_BOARD_ID, "Léo"))
         val leoBoards = boardDao.allBoards()
 
-        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", seed)
+        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", seed, HOME_BOARD_ID)
         val annaHome = checkNotNull(boardDao.firstScreenOf(anna))
         boardDao.insertScreen(anna, "Maison", BoardSize.LARGE_CELLS)
         val nested = boardDao.insertFolder(BoardEntity(name = "dossier", rowCount = 1, columnCount = 1), word(6, 7, "dossier").copy(boardId = annaHome))
@@ -326,8 +326,8 @@ class BoardDaoTest {
     @Test
     fun screenQueriesStayWithinTheProfile() = runBlocking {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
-        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID))
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
+        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID)
         val annaHome = checkNotNull(boardDao.firstScreenOf(anna))
         val annaHouse = boardDao.insertScreen(anna, "Maison", BoardSize.LARGE_CELLS)
         val annaHouseFolder = boardDao.insertFolder(BoardEntity(name = "repas", rowCount = 2, columnCount = 3), word(0, 0, "repas").copy(boardId = annaHouse))
@@ -349,7 +349,7 @@ class BoardDaoTest {
     @Test
     fun screensMoveUnderTheUniqueIndexAndNeverShareAPlace() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
         val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
 
         val school = boardDao.insertScreen(LEO.id, "École", BoardSize.LARGE_CELLS)
@@ -366,7 +366,7 @@ class BoardDaoTest {
     @Test
     fun aScreenMoveThatFailsHalfwayKeepsTheOrder() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
         val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
         database.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_last_screen_write BEFORE UPDATE OF screen_position ON boards " +
@@ -382,7 +382,7 @@ class BoardDaoTest {
     @Test
     fun aScreenResizeThatFailsHalfwayChangesNeitherNameNorSize() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
         val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
         val folder = BoardEntity(name = "repas", rowCount = BoardSize.LARGE_CELLS.folderRowCount, columnCount = BoardSize.LARGE_CELLS.folderColumnCount)
         boardDao.insertFolder(folder, word(0, 0, "repas").copy(boardId = house))
@@ -401,8 +401,8 @@ class BoardDaoTest {
     @Test
     fun cellSlotsAreThoseOfTheProfileOnly() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
-        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID))
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
+        val anna = boardDao.insertProfileWithCoreVocabulary("Anna", vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID)
         val annaBoards = boardDao.boardsOfProfile(anna).map { it.id }.toSet()
 
         val expected = boardDao.allCells().filter { it.boardId in annaBoards }.map { CellSlot(it.boardId, it.row, it.column) }.toSet()
@@ -441,7 +441,7 @@ class BoardDaoTest {
     @Test
     fun aScreenIsDeletedWithItsNestedFoldersOnly() = runBlocking<Unit> {
         val vocabulary = CoreVocabulary.build { "label$it" }
-        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), "Léo")
+        boardDao.seedIfEmpty(vocabulary.subtree(HOME_BOARD_ID), HOME_BOARD_ID, "Léo")
         val leoBoards = boardDao.allBoards()
         val house = boardDao.insertScreen(LEO.id, "Maison", BoardSize.LARGE_CELLS)
         val houseFood = boardDao.insertFolder(BoardEntity(name = "repas", rowCount = 2, columnCount = 3), word(0, 0, "repas").copy(boardId = house))
@@ -463,7 +463,7 @@ class BoardDaoTest {
         val clashing = VocabularySeed(listOf(home), listOf(word(0, 0, "a"), word(0, 0, "b")))
 
         assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { boardDao.insertProfileWithCoreVocabulary("Anna", clashing) }
+            runBlocking { boardDao.insertProfileWithCoreVocabulary("Anna", clashing, HOME_BOARD_ID) }
         }
 
         assertEquals(listOf(LEO), boardDao.allProfiles())
@@ -486,7 +486,7 @@ class BoardDaoTest {
     fun reseedingRemovesOnlyTheProfilesLeftWithoutBoards() = runBlocking {
         boardDao.insertProfile(ProfileEntity(id = 5, name = "Anna", startBoardId = null))
 
-        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "je"))), "Léo"))
+        assertTrue(boardDao.seedIfEmpty(VocabularySeed(listOf(home), listOf(word(0, 0, "je"))), HOME_BOARD_ID, "Léo"))
 
         assertEquals(listOf(LEO), boardDao.allProfiles())
         assertTrue(boardDao.allBoards().all { it.profileId == LEO.id })
