@@ -46,6 +46,7 @@ Toutes les tâches d'une gate dans UN seul appel Gradle (un tour de file et une 
 - La recherche de pictos (`ui/edit/PictogramSearchDialog.kt`, `rememberSaveable` de `query` sans `key` d'ouverture) peut reprendre, après un processus tué pendant qu'elle était ouverte, le texte tapé pour une autre case : rien ne part sans « Chercher » et aucune case ne change. Il faut que l'appli soit tuée la modale ouverte. Accepté le 2026-12-22 par la relecture du code.
 - Sur une tablette en écran partagé, `BoardSize.forNewProfile` peut lire le petit côté de la fenêtre et donner la grille moyenne à un nouvel utilisateur : il faut faire le premier lancement ou ajouter un utilisateur en écran partagé, rien n'est perdu, et l'adulte peut recréer l'utilisateur en plein écran. Accepté le 2026-12-29 par la relecture du code.
 - Sur téléphone, la reprise d'une base abîmée peut choisir un écran « Standard » vide comme premier écran (`legacyFirstScreenOf` préfère `HOME_BOARD_ID` à l'accueil moyen) : il faut une base abîmée dont tous les rangs d'écran se relisent vides et un écran standard créé à la main, et les grilles restent dans la base et dans l'export. Accepté le 2026-12-29 par la relecture du code.
+- La ligne de mise à jour des Réglages (`update/InAppUpdateManager.kt`, `refreshStatus`) garde son état d'avant si Play ne répond pas juste après une annulation ou un téléchargement raté : rien n'est perdu, et le retour suivant dans l'appli la remet d'aplomb. Accepté le 2026-12-29 par la relecture du code.
 
 ## Plan
 
