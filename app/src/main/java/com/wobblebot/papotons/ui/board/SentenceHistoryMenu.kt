@@ -1,5 +1,6 @@
 package com.wobblebot.papotons.ui.board
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,7 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,8 +42,8 @@ private val HISTORY_WORD_SPACING = 12.dp
 /**
  * The sentences already said, newest first, under the top bar. Touching one puts it back in the line;
  * its cross, a target of its own beside it, removes it. The keyboard and switch focus lands on the first
- * sentence (or on the empty notice), and after a removal on the sentence that took its place, else on the
- * one before, never back at the top of the screen.
+ * sentence (or on the empty notice), and after a removal, TalkBack's too, on the sentence that took its
+ * place, else on the one before, never back at the top of the screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,6 +56,9 @@ internal fun SentenceHistoryMenu(
     // One per place in the list: after a removal the focus goes to a place, whichever sentence holds it.
     val focusRequesters = remember { List(MAX_HISTORY_SENTENCES) { FocusRequester() } }
     var removedIndex by remember { mutableStateOf<Int?>(null) }
+    val accessibilityManager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    // TalkBack works in touch mode, where a clickable refuses the focus: it would go back to the top of the screen.
+    var takesFocusInTouchMode by remember { mutableStateOf(false) }
     val barMetrics = childBarMetrics()
     // The sentences hold pictograms: light, like the cells and the sentence line.
     LightCellColors {
@@ -86,6 +92,7 @@ internal fun SentenceHistoryMenu(
                         onClick = { onChosen(sentence.id) },
                         modifier = Modifier
                             .weight(1f)
+                            .focusProperties { if (takesFocusInTouchMode) canFocus = true }
                             .then(focusRequesters.getOrNull(index)?.let { Modifier.focusRequester(it) } ?: Modifier)
                             .then(if (index == 0) Modifier.focusRequester(firstEntry) else Modifier),
                     ) {
@@ -101,6 +108,7 @@ internal fun SentenceHistoryMenu(
                     IconButton(
                         onClick = {
                             removedIndex = index
+                            takesFocusInTouchMode = accessibilityManager.isTouchExplorationEnabled
                             onRemoved(sentence.id)
                         },
                     ) {
