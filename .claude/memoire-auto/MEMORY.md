@@ -2,3 +2,4 @@
 - [Écrire dans les données de l'appli par adb](adb-run-as-ecrire-fichier.md) — toute la commande entre doubles guillemets, chemin absolu /data/data/…, mkdir -p
 - [Tests instrumentés après les sessions](tests-instrumentes-apres-les-sessions.md) — en vague parallèle, aucune session ne lance l'émulateur ; une passe unique à la fin
 - [Serveur adb tué par Godot](adb-server-killed-by-godot.md) — test instrumenté en échec sans message : lire /tmp/adb.1000.log avant de soupçonner le test
+- [Aucun utilisateur à ce jour](no-current-users.md) — ni migration, ni legacy, ni rétrocompatibilité (2026-12-29) ; à revérifier après le test fermé
