@@ -122,7 +122,7 @@ abstract class BoardDao {
         if (countBoards() > 0) return false
         val profileId = smallestProfileId() ?: insertProfile(ProfileEntity(FIRST_PROFILE_ID, defaultProfileName, startBoardId = null))
         val boards = seed.boards.map { it.copy(profileId = profileId, coreBoardId = it.id) }
-        insertAll(boards.asScreen(rootCoreBoardId = homeCoreBoardId, position = FIRST_SCREEN_POSITION, name = null), seed.cells)
+        insertAll(boards.asFirstScreen(homeCoreBoardId), seed.cells)
         // Les autres, restés sans grille (base abîmée), ne s'ouvriraient jamais et rendraient l'export impossible.
         val removed = deleteProfilesWithoutBoards()
         if (removed > 0) Log.w(TAG, "$removed profiles without boards removed while reseeding")
@@ -286,7 +286,7 @@ abstract class BoardDao {
         if (countProfiles() >= MAX_PROFILES || isOverExportLimits(seed, firstBoardId)) throw TooManyProfilesException()
         val profileId = insertProfile(ProfileEntity(name = name, startBoardId = null))
         val copy = seed.forProfile(profileId, firstBoardId)
-        insertAll(copy.boards.asScreen(rootCoreBoardId = homeCoreBoardId, position = FIRST_SCREEN_POSITION, name = null), copy.cells)
+        insertAll(copy.boards.asFirstScreen(homeCoreBoardId), copy.cells)
         return profileId
     }
 

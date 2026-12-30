@@ -76,13 +76,12 @@ class ProfileVocabularyTest {
     }
 
     @Test
-    fun `only the copy of the root becomes a screen, under its new name`() {
+    fun `only the copy of the root becomes a screen, the first one, and no board is renamed`() {
         val copy = seed.subtree(BoardSize.LARGE_CELLS.coreHomeId).forProfile(profileId = 2, firstBoardId = 1_000)
 
-        val boards = copy.boards.asScreen(BoardSize.LARGE_CELLS.coreHomeId, position = 3, name = "Maison")
+        val boards = copy.boards.asFirstScreen(BoardSize.LARGE_CELLS.coreHomeId)
 
-        assertEquals(listOf(3, null), boards.map { it.screenPosition })
-        assertEquals("Maison", boards.first().name)
-        assertEquals(copy.boards.last().name, boards.last().name)
+        assertEquals(listOf(FIRST_SCREEN_POSITION, null), boards.map { it.screenPosition })
+        assertEquals(copy.boards.map { it.name }, boards.map { it.name })
     }
 }

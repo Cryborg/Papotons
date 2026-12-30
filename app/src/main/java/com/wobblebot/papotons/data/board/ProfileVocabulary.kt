@@ -30,12 +30,12 @@ fun VocabularySeed.subtree(rootId: Long): VocabularySeed {
 }
 
 /**
- * La copie de [rootCoreBoardId] (reconnue à son `coreBoardId`) devient un écran au rang [position],
- * nommée [name] si donné ; les autres grilles restent des dossiers.
+ * La copie de [rootCoreBoardId] (reconnue à son `coreBoardId`) devient le premier écran ; les autres
+ * grilles restent des dossiers.
  */
-fun List<BoardEntity>.asScreen(rootCoreBoardId: Long, position: Int, name: String?): List<BoardEntity> {
+fun List<BoardEntity>.asFirstScreen(rootCoreBoardId: Long): List<BoardEntity> {
     check(count { it.coreBoardId == rootCoreBoardId } == 1) { "Screen root $rootCoreBoardId not found once" }
     return map { board ->
-        if (board.coreBoardId == rootCoreBoardId) board.copy(screenPosition = position, name = name ?: board.name) else board.copy(screenPosition = null)
+        board.copy(screenPosition = if (board.coreBoardId == rootCoreBoardId) FIRST_SCREEN_POSITION else null)
     }
 }
