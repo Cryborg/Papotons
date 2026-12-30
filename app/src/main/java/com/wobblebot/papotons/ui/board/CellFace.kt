@@ -219,7 +219,7 @@ internal fun Pictogram(pictogramId: Long, modifier: Modifier) {
 }
 
 /**
- * Descend l'image d'un dossier ou d'une tuile d'appli sous la marque du coin, seulement s'il la toucherait : dans une case
+ * Descend l'image d'un dossier sous la marque du coin, seulement s'il la toucherait : dans une case
  * plate (accueil d'une tablette couchée), le picto carré centré passe à côté, et le descendre l'effaçait presque.
  */
 private fun Modifier.clearOfCornerMark() = layout { measurable, constraints ->

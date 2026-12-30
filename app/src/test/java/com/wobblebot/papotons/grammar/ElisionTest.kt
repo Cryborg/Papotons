@@ -146,6 +146,16 @@ class ElisionTest {
     }
 
     @Test
+    fun `le or la after its verb stays whole before a preposition or an adverb`() {
+        assertEquals(listOf("donner", "la", "à", "maman"), texts(listOf(verb("donner"), little("la"), little("à"), word("maman", WordCategory.PEOPLE))))
+        assertEquals(listOf("mets", "le", "ici"), texts(listOf(verb("mets"), word("le", WordCategory.PEOPLE), little("ici"))))
+        assertEquals(listOf("mets", "la", "à côté"), texts(listOf(verb("mets"), little("la"), little("à côté"))))
+        assertEquals(listOf("mets", "le", "où ?"), texts(listOf(verb("mets"), little("le"), word("où ?", WordCategory.QUESTION))))
+        assertEquals(listOf("l'autre"), texts(listOf(little("le"), little("autre"))))
+        assertEquals(listOf("l'avant"), texts(listOf(little("le"), noun("avant"))))
+    }
+
+    @Test
     fun `an aspirated h, a y before a vowel, onze and oui keep the word whole`() {
         assertEquals(listOf("le", "hibou"), texts(listOf(little("le"), noun("hibou"))))
         assertEquals(listOf("le", "hiboux"), texts(listOf(little("le"), noun("hiboux"))))
