@@ -20,7 +20,7 @@ internal class ScreenDrag {
     var screenId by mutableStateOf<Long?>(null)
         private set
 
-    /** Since the press, in pixels. Changes every frame: read only in `graphicsLayer`. */
+    /** Since the press, in pixels. Changes every frame: read only in `graphicsLayer`, a `derivedStateOf` and on drop. */
     var offset by mutableFloatStateOf(0f)
 
     /** Dropped on another rank: the row keeps its offset until the new order, or it would come back one frame to its place. */

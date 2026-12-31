@@ -33,7 +33,7 @@ private val BANNER_SPACING = 8.dp
 private const val BANNER_MAX_LINES = 2
 
 /**
- * « Terminer », the only way out of editing, stays written as long as it leaves room for a pencil (the
+ * « Terminer », the only visible way out of editing, stays written as long as it leaves room for a pencil (the
  * folder's title, or the screen's button beside « Terminer »): pencil, button margins and spacing make
  * the fixed part; the word grows with the font.
  */
