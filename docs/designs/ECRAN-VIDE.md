@@ -66,4 +66,4 @@ Manuel (émulateur, puis tablette) : créer un écran sans cocher (grille vide, 
 
 ## Relecture du plan (niveau standard, sans agent)
 
-Vérifié dans le code : seul `ScreensViewModel.onCreate` appelle `createScreen` dans `main/` ; `ScreenActions.onCreate` reçoit `screensViewModel::onCreate` (`BoardScreen.kt:380`), référence qui suit la signature sans modifier ce fichier ; `insertScreen` n'exige qu'une grille de `core_board_id` égal à la racine (`asFirstScreen` : `check(count == 1)`) ; `forProfile` accepte une graine sans case ; `isOverExportLimits` compte grilles et cases de la graine.
+Vérifié dans le code : seul `ScreensViewModel.onCreate` appelle `createScreen` dans `main/` ; `ScreenActions.onCreate` reçoit `screensViewModel::onCreate` (`BoardScreen.kt:380`), référence qui suit la signature sans modifier ce fichier ; `insertScreen` n'exige qu'une grille de `core_board_id` égal à la racine (`asScreen` : `check(count == 1)` ; depuis le 2026-12-04, `insertScreen` pose lui-même la racine vide, sans graine) ; `forProfile` accepte une graine sans case ; `isOverExportLimits` compte grilles et cases de la graine.
