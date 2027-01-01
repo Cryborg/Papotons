@@ -11,7 +11,7 @@
 
 ## Invariant 1 (zéro collecte)
 
-- Rien de neuf ce jour. Aucune bibliothèque du catalogue n'embarque de pub, d'analytics, de crash reporting, de paiement ni de Firebase (`mockk`, `org.json` et `turbine` sont des bibliothèques de test). Seule dépendance Google : Play In-App Updates (`app-update-ktx`). Seule permission réseau : `INTERNET`. Seul réseau du code : `data/pictogram/ArasaacClient.kt` (api.arasaac.org, static.arasaac.org).
+- Rien de neuf ce jour. Aucune bibliothèque du catalogue n'embarque de pub, d'analytics, de crash reporting, de paiement ni de Firebase (`mockk` et `org.json` sont des bibliothèques de test). Seule dépendance Google : Play In-App Updates (`app-update-ktx`). Seule permission réseau : `INTERNET`. Seul réseau du code : `data/pictogram/ArasaacClient.kt` (api.arasaac.org, static.arasaac.org).
 - Le graphe transitif complet n'a pas été lu (pas de Gradle ce jour). Le relevé du 2026-11-15 n'y voyait rien d'autre. À revoir si une montée tire une bibliothèque neuve.
 - Point ouvert (inchangé) : le mot tapé dans la recherche ARASAAC part vers api.arasaac.org. À trancher avant la fiche « Sécurité des données » (voir relevé du 2026-11-15).
 
@@ -32,7 +32,7 @@
 | mockk (tests) | 1.14.11 | 1.14.13 (Maven Central) | 2 patchs | nul | très faible |
 | org.json (tests) | 20240303 | 20261213 (Maven Central) | près de 3 ans | nul (test JVM) | très faible |
 | Compose BOM | 2026.08.00 | 2026.08.00 (blog Android, août 2026) | à jour | | |
-| kotlinx-coroutines 1.11.0, kotlinx-collections-immutable 0.5.2, turbine 1.2.1, JUnit 4.13.2 | | | à jour (Maven Central) | | |
+| kotlinx-coroutines 1.11.0, kotlinx-collections-immutable 0.5.2, JUnit 4.13.2 | | | à jour (Maven Central) | | |
 | AndroidX et Google : core-ktx 1.19.0, activity-compose 1.13.0, lifecycle 2.11.0, datastore 1.2.1, core-splashscreen 1.2.0, exifinterface 1.4.2, app-update-ktx 2.1.0, hilt-lifecycle-viewmodel-compose 1.4.0, espresso 3.7.0, androidx test ext 1.3.0 | | | non vérifié (dl.google.com refusé) | | à confirmer sur le PC |
 
 ## APIs dépréciées et points de code (fichier:ligne)

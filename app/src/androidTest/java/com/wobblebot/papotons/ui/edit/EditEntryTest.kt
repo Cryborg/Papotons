@@ -19,7 +19,6 @@ import com.wobblebot.papotons.R
 import com.wobblebot.papotons.ui.board.clickAdultMenuEntry
 import com.wobblebot.papotons.ui.board.BoardViewModel
 import com.wobblebot.papotons.ui.refusePinConfirmation
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
