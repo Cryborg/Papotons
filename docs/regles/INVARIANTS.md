@@ -49,4 +49,4 @@ Pourquoi : condition de la licence CC BY-NC-SA.
 
 Gardes :
 - `CreditStringsTest` : le crédit nomme l'auteur, l'origine, la licence et le propriétaire, dans chaque langue de l'appli.
-- Fiche Play : vérifiée à la main à chaque publication (pas de garde automatique).
+- Fiche Play : `CreditStringsTest` vérifie le crédit dans chaque description longue du dépôt.

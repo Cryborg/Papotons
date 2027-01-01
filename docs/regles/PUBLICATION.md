@@ -33,7 +33,7 @@ Les tests internes ne passent pas par l'examen de Google et n'attendent en princ
 
 - Textes : `app/src/main/play/listings/fr-FR/` (titre 30 caractères au plus, description courte 80, longue 4 000), publiés par Gradle Play Publisher (`publishListing`), jamais par une session de code.
 - Le crédit ARASAAC (invariant 5) est à la fin de la description longue : ne pas le retirer.
-- Captures et image de présentation : à ajouter dans `graphics/` (non fournies).
+- Captures, icône et image de présentation : dans `graphics/`.
 
 ## Formulaire « Sécurité des données »
 
