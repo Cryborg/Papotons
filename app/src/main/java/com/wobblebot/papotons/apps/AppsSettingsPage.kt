@@ -56,7 +56,7 @@ import kotlinx.collections.immutable.toImmutableList
 
 /** Always a time: no keyboard nor value to check, 48 dp targets. */
 private val APP_MINUTES_CHOICES = persistentListOf(5, 10, DEFAULT_APP_MINUTES, 20, 30, 45, ONE_HOUR_MINUTES)
-private val APP_ICON_SIZE = 40.dp
+private val APP_ICON_SIZE = ICON_SIZE_DP.dp
 private val APP_ROW_MIN_HEIGHT = 56.dp
 private val ITEM_SPACING = 8.dp
 

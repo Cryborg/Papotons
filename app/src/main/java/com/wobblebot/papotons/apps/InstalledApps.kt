@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 private const val TAG = "InstalledApps"
 
 /** The largest size an icon is shown at (the Settings): not kept at full resolution. */
-private const val ICON_SIZE_DP = 40
+internal const val ICON_SIZE_DP = 40
 
 @Immutable
 data class InstalledApp(val packageName: String, val label: String)
