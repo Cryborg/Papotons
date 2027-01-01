@@ -54,6 +54,7 @@ data class BackupActions(val onSave: () -> Unit, val onRestore: () -> Unit, val 
 fun rememberBackupActions(viewModel: BackupViewModel, onTooLate: () -> Unit): BackupActions {
     val fileNamePattern = stringResource(R.string.backup_file_name)
     val savedTooLate = stringResource(R.string.backup_save_too_late)
+    val restoredTooLate = stringResource(R.string.backup_restore_too_late)
     val context = LocalContext.current
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { document ->
         if (!viewModel.onSaveDocument(document)) {
@@ -63,7 +64,10 @@ fun rememberBackupActions(viewModel: BackupViewModel, onTooLate: () -> Unit): Ba
         }
     }
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { document ->
-        if (!viewModel.onRestoreDocument(document)) onTooLate()
+        if (!viewModel.onRestoreDocument(document)) {
+            if (document != null) Toast.makeText(context, restoredTooLate, Toast.LENGTH_LONG).show()
+            onTooLate()
+        }
     }
     return remember(viewModel, fileNamePattern) {
         BackupActions(
