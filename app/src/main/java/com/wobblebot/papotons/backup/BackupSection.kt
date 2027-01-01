@@ -2,6 +2,7 @@ package com.wobblebot.papotons.backup
 
 import android.content.ActivityNotFoundException
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -51,8 +53,14 @@ data class BackupActions(val onSave: () -> Unit, val onRestore: () -> Unit, val 
 @Composable
 fun rememberBackupActions(viewModel: BackupViewModel, onTooLate: () -> Unit): BackupActions {
     val fileNamePattern = stringResource(R.string.backup_file_name)
+    val savedTooLate = stringResource(R.string.backup_save_too_late)
+    val context = LocalContext.current
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { document ->
-        if (!viewModel.onSaveDocument(document)) onTooLate()
+        if (!viewModel.onSaveDocument(document)) {
+            // A toast: the Settings close with the caregiver mode, and their message with them.
+            if (document != null) Toast.makeText(context, savedTooLate, Toast.LENGTH_LONG).show()
+            onTooLate()
+        }
     }
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { document ->
         if (!viewModel.onRestoreDocument(document)) onTooLate()
