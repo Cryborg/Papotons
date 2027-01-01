@@ -26,7 +26,7 @@
 | Kotlin (partagé) | 2.4.20 | 2.5.0 (stable sur Maven Central) ; 2.4.21 existe | 1 mineure | Moyen : compilateur et plugin Compose, KSP à aligner | sur les 4 projets |
 | KSP (partagé) | 2.3.12 | 2.3.15 (portail Gradle) | 3 patchs | Faible. KSP doit suivre la version de Kotlin retenue (non vérifié pour Kotlin 2.5.0) | faible |
 | Hilt | 2.60.1 | 2.61 (Maven Central) | 1 mineure | Faible | faible |
-| kotlinx-serialization-bom | 1.8.1 | 1.13.0 | sans objet : aucune bibliothèque kotlinx-serialization n'est utilisée dans `app/` (ligne morte du catalogue et de `app/build.gradle.kts`) | nul | la retirer |
+| kotlinx-serialization-bom | 1.8.1 | 1.13.0 | sans usage direct : la BOM aligne la version tirée par `lifecycle` sur celle qu'exige `room-testing` (commentaire du catalogue) | nul | la garder, la monter avec Room |
 | Room | 2.8.5 | 2.8.5 en 2.x ; le relevé précédent cite Room 3.0.3 (non revérifié) | non revérifié | Room 3 change de paquet et de migrations : une montée lit ses notes de migration de schéma, et `app/schemas/` (versions 3, 7 et 10) sert à prouver l'absence de perte (invariant 4) | ne pas monter sans sujet dédié |
 | play-publisher | 4.1.1 | 4.1.2 (relevé précédent, non revérifié) | patch | faible | très faible |
 | mockk (tests) | 1.14.11 | 1.14.13 (Maven Central) | 2 patchs | nul | très faible |

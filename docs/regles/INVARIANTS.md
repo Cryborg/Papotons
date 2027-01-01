@@ -7,7 +7,7 @@ Les invariants sont définis dans le `CLAUDE.md` (numérotés, jamais renumérot
 Pourquoi : la fiche « Sécurité des données » à « aucune donnée collectée », les règles Familles de Google et la licence ARASAAC (usage non commercial) en dépendent. Exception décidée le 2026-12-01 : la voix en ligne pour les questions (les voix locales de Google n'en ont pas l'intonation), éteinte tant qu'un adulte ne l'allume pas ; c'est le moteur de synthèse qui envoie la phrase, pas l'appli.
 
 Gardes :
-- `InvariantsTest` : permissions du manifeste limitées au réseau ; aucune bibliothèque de pub, de mesure d'audience, de rapport de plantage, de paiement ou de compte dans le catalogue de versions ni dans `app/build.gradle.kts` ; aucune adresse dans le code hors des hôtes d'ARASAAC.
+- `InvariantsTest` : permissions du manifeste limitées au réseau et aux trois du décompte des applis de l'enfant (superposition, service de premier plan, décision du 2026-11-30) ; aucune bibliothèque de pub, de mesure d'audience, de rapport de plantage, de paiement ou de compte dans le catalogue de versions ni dans `app/build.gradle.kts` ; aucune adresse dans le code hors des hôtes d'ARASAAC.
 - `OnlineQuestionsStoreTest` : la voix en ligne est éteinte tant qu'on ne l'allume pas, et quand le réglage est illisible.
 - `RecoveringSpeakerQuestionTest` : le réglage arrive au moteur avec chaque question, y compris au moteur recréé. Ne servir qu'aux questions tient à la forme : seul `SpeechEngine.synthesizeQuestion` reçoit le réglage, `speak` ne l'a pas.
 - Sans garde automatique : la fiche Play « Sécurité des données » est à revoir par Franck avant la publication de l'option (le texte d'une question part chez l'éditeur du moteur quand un adulte l'allume).
