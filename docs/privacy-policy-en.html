@@ -70,10 +70,10 @@
 <body>
 <main>
     <h1>Papotons: privacy policy</h1>
-    <p class="updated">Last updated: November 30, 2026<br><a href="/legal/papotons/privacy.html" hreflang="fr" lang="fr">Version française</a></p>
+    <p class="updated">Last updated: January 2, 2027<br><a href="/legal/papotons/privacy.html" hreflang="fr" lang="fr">Version française</a></p>
 
     <div class="summary">
-        <p><strong>In short: Papotons sends nothing to its publisher.</strong> No account, no ads, no statistics, no crash reports, no server. Boards, photos and sentences stay on the device, except in Android's automatic backup and in the backup files an adult chooses to save. Only a pictogram search, started by an adult in edit mode, contacts the public ARASAAC service.</p>
+        <p><strong>In short: Papotons sends nothing to its publisher.</strong> No account, no ads, no statistics, no crash reports, no server. Boards, photos and sentences stay on the device, except in Android's automatic backup, in the backup files an adult chooses to save and in the boards an adult chooses to share or print. Only a pictogram search, started by an adult in edit mode, contacts the public ARASAAC service.</p>
     </div>
 
     <h2>Who publishes Papotons</h2>
@@ -83,15 +83,18 @@
     <p>Everything the app keeps is stored on the device, in the app's private storage:</p>
     <ul>
         <li>the boards, their cells, their labels and what they say;</li>
-        <li>the photos taken or chosen for a cell (copied into the app, reduced in size, never sent);</li>
+        <li>the photos taken or chosen for a cell (copied into the app, reduced in size, never sent by the app on its own);</li>
         <li>the pictograms downloaded from ARASAAC;</li>
+        <li>the last ten sentences spoken by each user, so that they can be said again (each one can be removed from the list);</li>
+        <li>the users' first names, the caregivers' names and their codes (kept in a scrambled form, never in plain text);</li>
+        <li>the apps an adult has chosen for the child, and how long they were used that day;</li>
         <li>a few settings (for example, the fact that some changes have not been backed up yet);</li>
         <li>if the board database gets damaged, a rescue copy of the damaged database, to try to recover the boards.</li>
     </ul>
     <p>The sentence being composed is not written to the app's storage: Android keeps it in memory while the app is open, even in the background, and erases it when the app is closed from the recent apps screen or when the device restarts.</p>
     <p>The voice is produced by the device's text-to-speech engine. If no French voice is installed, that engine may use an online voice: its publisher (Google, for example) then receives the spoken text. Papotons points this out and suggests installing a French voice, which works offline.</p>
     <p>An option, off by default and reserved for adults (in the app: "Réglages", then "Voix"), has questions spoken by the engine's online voice, which gives them a better intonation: only sentences that end with a question mark are then sent to the engine's publisher (Google, for example), which applies its own privacy policy. When the option is off, or without an internet connection, the question is spoken offline.</p>
-    <p>Papotons reads the list of installed apps so that an adult can choose one for an "Appli" cell; this list never leaves the device. To bring the child back to Papotons when an app's time is up, Papotons asks to display over other apps (granted by the adult in Android's settings) and runs a visible service during the countdown.</p>
+    <p>Papotons reads the list of installed apps so that an adult can choose the ones the child may open (in the app: "Réglages", then "Applis"); this list never leaves the device. To bring the child back to Papotons when an app's time is up, Papotons asks to display over other apps (granted by the adult in Android's settings) and runs a visible service during the countdown.</p>
     <p>Apart from that, Papotons asks for no permission except internet access (for the pictogram search). Photos go through the system's camera app or image picker: the app asks for neither camera access nor file access.</p>
 
     <h2>What leaves the device, and who receives it</h2>
@@ -108,10 +111,13 @@
     <p>The app asks Google Play whether an update is available, through Google Play's in-app update service. Google Play then receives the name and version of the installed app, and nothing that it contains; it applies its own privacy policy.</p>
 
     <h3>Android's automatic backup</h3>
-    <p>If Android backup is turned on for the device, Android may copy the app's data (boards, photos, downloaded pictograms) to the backup storage of the user's Google account, to restore it on a new device. Android makes this copy and encrypts it, and the publisher of Papotons has no access to it. It can be turned off in the device settings.</p>
+    <p>If Android backup is turned on for the device, Android may copy everything the app keeps (boards, photos, downloaded pictograms, last spoken sentences, first names, settings) to the backup storage of the user's Google account, to restore it on a new device. Android makes this copy and encrypts it, and the publisher of Papotons has no access to it. It can be turned off in the device settings.</p>
 
     <h3>Backup files (.obz)</h3>
-    <p>An adult can save a backup of the boards to a file, in the location they choose (device storage, Drive, memory card, email). This file contains the boards and their images, including photos: the adult decides where it goes. Papotons never sends it anywhere by itself.</p>
+    <p>An adult can save a backup of the boards to a file, in the location they choose (device storage, Drive, memory card, email). This file contains the boards and their images, including photos, the users' first names, their settings and the apps chosen for them. If the board database has been damaged, it also contains the rescue copy of that database, which may hold the last spoken sentences. The adult decides where it goes: Papotons never sends it anywhere by itself.</p>
+
+    <h3>Sharing and printing a board</h3>
+    <p>An adult can share the displayed board, or print it, from the settings. Papotons then turns it into a document, including its photos and pictograms, and hands it to the app or print service the adult chooses, which applies its own privacy policy.</p>
 
     <h2>Children</h2>
     <p>Papotons is also meant for children who do not speak, or do not speak enough to be understood. The app sends no data about them to its publisher, shows no ads and offers no purchases. Editing boards, photos, the pictogram search and backups are reserved for adults, behind a check question.</p>
