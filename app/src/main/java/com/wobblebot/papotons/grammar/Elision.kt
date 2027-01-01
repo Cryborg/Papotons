@@ -38,19 +38,19 @@ private val INFINITIVE_ENDINGS = listOf("er", "ir", "re")
  */
 private val CONSONANT_SOUND_STARTS = listOf(
     "hach", "hai", "haï", "halte", "hamac", "hamburger", "hamster", "hanche", "hand", "hangar", "hant", "hareng", "haricot",
-    "harn", "harp", "hasard", "hât", "haut", "hérisson", "héron", "héros", "hêtre", "hibou", "hiss", "hoch", "hockey",
-    "homard", "hont", "hoquet", "hors", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurl", "hutte",
+    "harcel", "harcèl", "harn", "harp", "hasard", "hât", "haut", "hérisson", "héron", "héros", "hêtre", "heurt", "hibou", "hip-hop", "hiss", "hoch", "hockey",
+    "homard", "hont", "hoquet", "hors", "hot dog", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurl", "hutte",
     "onz", "oui",
 )
 
 /** Only these words change their form: a « la » cell filed as a noun (the musical note) stays. */
-private val GRAMMATICAL_CATEGORIES = setOf(WordCategory.PEOPLE, WordCategory.LITTLE_WORD, WordCategory.NEGATION)
+private val GRAMMATICAL_CATEGORIES = setOf(WordCategory.PEOPLE, WordCategory.LITTLE_WORD, WordCategory.NEGATION, WordCategory.QUESTION)
 
 /** Lose their vowel before a vowel sound: « la » « eau » → « l'eau ». */
 private val ELIDING_WORDS = setOf("le", "la", "de", "ne", "que", "me", "te", "se")
 private val LE_OR_LA = setOf("le", "la")
 /** Before these, « le » or « la » can only be a pronoun after its verb, kept whole: « donner la à maman », « mets le ici ». */
-private val LITTLE_WORDS_AFTER_PRONOUN = setOf("à", "au", "aux", "avec", "avant", "après", "aussi", "encore", "et", "ici", "ou", "où")
+private val LITTLE_WORDS_AFTER_PRONOUN = setOf("à", "au", "aux", "avec", "avant", "après", "aussi", "en", "encore", "et", "ici", "ou", "où")
 private const val DEMONSTRATIVE = "ce"
 private val DEMONSTRATIVE_LIAISON_CATEGORIES = setOf(WordCategory.NOUN, WordCategory.DESCRIPTOR)
 private const val CONDITIONAL = "si"
@@ -94,7 +94,7 @@ data class SentenceToken(val text: String, val pictures: ImmutableList<Picture>)
  *   (« j'ai »). Before an infinitive (« je aller ») or another word (« je eau ») nothing changes:
  *   the voice must say what was touched. A form of the forms page elides before a mute h too
  *   (« j'habite ») and in -re (« j'ouvre »); « je » also elides before « en » and « y ».
- * - A pronoun, a little word or a negation elides before a vowel sound (« l'eau », « parce
+ * - A pronoun, a little word, a negation or a question word elides before a vowel sound (« l'eau », « parce
  *   qu'il », « s'il »), merges (« au parc », « des chats ») or takes its liaison form (« mon
  *   école », « cet avion »). Elision comes before merging: « à l'arbre ».
  * A merged word keeps the picture of each touched cell that has one.
@@ -141,8 +141,9 @@ fun isQuestion(text: String): Boolean = text.trimEnd().endsWith(QUESTION_MARK)
  * (« yaourt ») and the starts of [CONSONANT_SOUND_STARTS] sound like a consonant.
  */
 internal fun startsWithVowelSound(text: String): Boolean {
-    val word = splitWords(text).first().lowercase(Locale.FRENCH)
-    if (CONSONANT_SOUND_STARTS.any(word::startsWith)) return false
+    val lowercase = text.lowercase(Locale.FRENCH)
+    if (CONSONANT_SOUND_STARTS.any(lowercase::startsWith)) return false
+    val word = splitWords(lowercase).first()
     return when (word.firstOrNull()) {
         null -> false
         LETTER_H -> true

@@ -149,6 +149,7 @@ class ElisionTest {
     fun `le or la after its verb stays whole before a preposition or an adverb`() {
         assertEquals(listOf("donner", "la", "à", "maman"), texts(listOf(verb("donner"), little("la"), little("à"), word("maman", WordCategory.PEOPLE))))
         assertEquals(listOf("mets", "le", "ici"), texts(listOf(verb("mets"), word("le", WordCategory.PEOPLE), little("ici"))))
+        assertEquals(listOf("mets", "la", "en haut"), texts(listOf(verb("mets"), little("la"), little("en haut"))))
         assertEquals(listOf("mets", "la", "à côté"), texts(listOf(verb("mets"), little("la"), little("à côté"))))
         assertEquals(listOf("mets", "le", "où ?"), texts(listOf(verb("mets"), little("le"), word("où ?", WordCategory.QUESTION))))
         assertEquals(listOf("l'autre"), texts(listOf(little("le"), little("autre"))))
@@ -169,9 +170,9 @@ class ElisionTest {
     fun `each aspirated h start keeps its words whole, and no mute h word is taken`() {
         // One real word per start of the list, then mute h words close to a start (« honneur », « huile », « horloge »).
         val aspirated = listOf(
-            "hache", "haine", "haïr", "hamac", "hamburger", "hamster", "hanche", "handicap", "hangar", "hanter", "hareng", "haricot", "harnais", "harpe",
-            "hasard", "hâte", "haut", "halte", "hérisson", "héron", "héros", "hêtre", "hibou", "hisser", "hochet", "hockey", "homard",
-            "honte", "hoquet", "hors", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurler", "hutte",
+            "hache", "haine", "haïr", "hamac", "hamburger", "hamster", "hanche", "handicap", "hangar", "hanter", "harceler", "harcèle", "hareng", "haricot", "harnais", "harpe",
+            "hasard", "hâte", "haut", "halte", "hérisson", "héron", "héros", "hêtre", "heurter", "hibou", "hip-hop", "hisser", "hochet", "hockey", "homard",
+            "honte", "hoquet", "hors", "hot dog", "hot-dog", "hotte", "housse", "houx", "hublot", "huit", "hurler", "hutte",
         )
         for (word in aspirated) {
             assertEquals(word, listOf("le", word), texts(listOf(little("le"), noun(word))))
@@ -180,6 +181,14 @@ class ElisionTest {
         for (word in mute) {
             assertEquals(word, listOf("l'$word"), texts(listOf(little("le"), noun(word))))
         }
+    }
+
+    @Test
+    fun `a question word elides like a little word`() {
+        val pronoun = word("il", WordCategory.PEOPLE)
+
+        assertEquals(listOf("est-ce qu'il", "veut"), texts(listOf(word("est-ce que", WordCategory.QUESTION), pronoun, verb("veut"))))
+        assertEquals(listOf("où ?", "il"), texts(listOf(word("où ?", WordCategory.QUESTION), pronoun)))
     }
 
     @Test
