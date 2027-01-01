@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Structure du 2027-01-01
+
+- Livré : `BoardRoute` (branchement sur les ViewModels) et l'ouverture des réglages d'Android sortent de `ui/board/BoardScreen.kt` vers `ui/board/BoardRoute.kt`. Code déplacé tel quel ; `BoardScreen.kt` ne garde que l'affichage.
+- Mesure (commits des 60 derniers jours × lignes, avant la découpe) : `BoardViewModel` 59 × 953, `BoardScreen` 64 × 773, `BoardRepository` 44 × 822, `BoardDao` 40 × 755, `SettingsDialog` 32 × 599.
+- Candidats non livrés : `BoardViewModel`, premier au classement, couture autour de la navigation (pile, accueil, grille affichée), mais son état est partagé avec l'édition et le mode accompagnant : pas mécanique (effort moyen). `BoardRepository`, couture autour du ménage des images orphelines, qui lit l'état de la base : pas mécanique (effort moyen). `BoardDao` ne se touche pas ici (Room).
+
 ## Gate du 2026-12-31
 
 - Tâches : tests unitaires et lint, verts en 55 s ; aucun schéma Room modifié.
