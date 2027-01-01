@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +72,18 @@ internal fun CellGridBox(rowCount: Int, columnCount: Int, modifier: Modifier, co
             content()
         }
     }
+}
+
+/** A row of cells, as high as the others of its page. */
+@Composable
+internal fun ColumnScope.CellRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
+        content = content,
+    )
 }
 
 // Glisser-déposer, en édition : la place d'origine de la case portée reste visible, en pâle.
@@ -124,12 +138,7 @@ fun CommunicationGrid(
                     verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
                 ) {
                     for ((rowIndex, row) in grid.withIndex()) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
-                        ) {
+                        CellRow {
                             for ((columnIndex, cell) in row.withIndex()) {
                                 val slot = GridSlot(rowIndex, columnIndex)
                                 Box(
