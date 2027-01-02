@@ -13,7 +13,7 @@
 Environ **1 000 mots** à terme dans la taille standard, en deux lots :
 
 - **Lot 1, avant le test fermé** : le noyau complet (ligne 6 de l'accueil, page « Plus de mots » et ses dossiers de verbes et de qualificatifs) et les cinq dossiers existants (Nourriture, Jeux, Personnes, Émotions, Lieux), enrichis et agrandis (§ 5).
-- **Lot 2, après les retours du test fermé** : les nouveaux thèmes (§ 5), choisis selon ce que les testeurs réclament. Il arrive dans les copies neuves (nouvel écran avec le vocabulaire de base, nouvel utilisateur, première installation), pas dans les grilles déjà installées (§ 8).
+- **Lot 2, après les retours du test fermé** : les nouveaux thèmes (§ 5), choisis selon ce que les testeurs réclament. Il arrive dans les copies neuves (nouvel utilisateur, première installation), pas dans les grilles déjà installées (§ 8).
 
 Pourquoi ce partage (Franck, 2026-12-01) : l'adulte n'ajoute pas les mots-outils (« sur », « parce que »), qui font l'essentiel de ce qui se dit ; les noms d'un thème, il les trouve lui-même, et le test fermé dira quels thèmes manquent. Reprendre un mot existant en créant une case (MVP-14) rendra ces noms plus faciles à poser.
 

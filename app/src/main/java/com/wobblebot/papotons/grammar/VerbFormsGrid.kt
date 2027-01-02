@@ -5,12 +5,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +35,7 @@ import com.wobblebot.papotons.ui.board.CELL_SPACING
 import com.wobblebot.papotons.ui.board.CellFace
 import com.wobblebot.papotons.ui.board.CellGridBox
 import com.wobblebot.papotons.ui.board.CellLabel
+import com.wobblebot.papotons.ui.board.CellRow
 import com.wobblebot.papotons.ui.board.GRID_PADDING
 import com.wobblebot.papotons.ui.board.LABEL_MAX_FONT_SIZE
 import com.wobblebot.papotons.ui.theme.LightCellColors
@@ -90,7 +88,7 @@ fun VerbFormsGrid(page: VerbFormsPage, onFormClick: (String) -> Unit, modifier: 
                     .padding(GRID_PADDING),
                 verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
             ) {
-                FormsRow {
+                CellRow {
                     val infinitiveDescription = stringResource(R.string.conjugation_infinitive_description, forms.infinitive)
                     FormButton(
                         text = forms.infinitive,
@@ -103,7 +101,7 @@ fun VerbFormsGrid(page: VerbFormsPage, onFormClick: (String) -> Unit, modifier: 
                 }
                 for (person in GrammaticalPerson.entries) {
                     val personText = stringResource(personName(person))
-                    FormsRow {
+                    CellRow {
                         Header(personText)
                         for (tense in Tense.entries) {
                             val form = forms.form(tense, person)
@@ -120,18 +118,6 @@ fun VerbFormsGrid(page: VerbFormsPage, onFormClick: (String) -> Unit, modifier: 
             }
         }
     }
-}
-
-/** Une ligne de la page, de même hauteur que les autres. */
-@Composable
-private fun ColumnScope.FormsRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
-        content = content,
-    )
 }
 
 /** Un en-tête de ligne ou de colonne : du texte, pas une cible. */

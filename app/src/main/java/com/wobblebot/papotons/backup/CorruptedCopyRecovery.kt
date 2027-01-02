@@ -63,7 +63,8 @@ class CopyTables(
 
 /**
  * Ce qui revient d'une copie. [leftOut] : les lignes relues mais écartées, par règle ; [degraded] :
- * les cases revenues sans une partie (picto, photo, catégorie, phrase). Des comptes, pour le journal.
+ * ce qui est revenu incomplet (case sans picto, photo, catégorie ou phrase ; utilisateur ou grille au
+ * nom de repli ; utilisateur refait). Des comptes, pour le journal.
  */
 class RecoveredCopy(val content: BackupContent, val leftOut: Map<String, Int>, val degraded: Map<String, Int>)
 

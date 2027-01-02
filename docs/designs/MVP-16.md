@@ -10,7 +10,7 @@ Choix d'interface pris par défaut (question posée à Franck le 2026-12-03, san
 
 - Par utilisateur ; changer d'utilisateur montre le sien.
 - Au plus 10 phrases ; la 11e fait tomber la plus ancienne. Une phrase égale (égalité de `List<SentenceWord>` : libellé, catégorie, image, forme conjuguée) à une phrase de l'historique la remplace en tête.
-- Gardé dans la base de l'appareil, pas dans le `.obz`. La base part dans la sauvegarde Android complète (décision actée, `InvariantsTest`), comme les grilles : c'est le compte Google de la famille, pas un serveur de l'appli. Une restauration `.obz`, une base remplacée ou une copie corrompue récupérée repartent d'un historique vide (volontaire : l'historique est accessoire).
+- Gardé dans la base de l'appareil, pas dans les grilles du `.obz` (après une base abîmée, sa copie de secours, jointe au `.obz`, peut contenir des phrases). La base part dans la sauvegarde Android complète (décision actée, `InvariantsTest`), comme les grilles : c'est le compte Google de la famille, pas un serveur de l'appli. Une restauration `.obz`, une base remplacée ou une copie corrompue récupérée repartent d'un historique vide (volontaire : l'historique est accessoire).
 - La liste se ferme par : une phrase choisie, un appui (simple ou long) sur la ligne (sans rien dire), le retour arrière, toute autre action de la barre du haut (Retour, Accueil, « ? », effacer, alertes, Modifier), l'entrée en édition, l'ouverture d'un menu de la barre du bas. Un voile couvre la grille seulement (la barre du haut reste active) et avale les appuis : un appui à côté ne ferme rien (règle des menus et des modales).
 - Mode édition : pas de ligne de phrase (bandeau d'édition), donc pas d'historique.
 

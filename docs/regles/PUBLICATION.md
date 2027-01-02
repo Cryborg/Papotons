@@ -33,7 +33,7 @@ Les tests internes ne passent pas par l'examen de Google et n'attendent en princ
 
 - Textes : `app/src/main/play/listings/fr-FR/` (titre 30 caractères au plus, description courte 80, longue 4 000), publiés par Gradle Play Publisher (`publishListing`), jamais par une session de code.
 - Le crédit ARASAAC (invariant 5) est à la fin de la description longue : ne pas le retirer.
-- Captures et image de présentation : à ajouter dans `graphics/` (non fournies).
+- Captures, icône et image de présentation : dans `graphics/`.
 
 ## Formulaire « Sécurité des données »
 
@@ -47,7 +47,7 @@ Proposition, à valider (la décision t'appartient : Google compte comme « coll
 - Chiffrement en transit : **oui** (HTTPS).
 - Suppression des données à la demande : l'éditeur ne reçoit et ne garde rien, il n'y a donc pas de mécanisme de demande ; répondre selon ce que propose le formulaire (les données locales s'effacent en désinstallant l'appli).
 - Bibliothèque de mise à jour Google Play (Play Core) : lire la page de Google sur ce qu'elle traite avant de remplir le formulaire, et l'ajouter si elle demande une déclaration.
-- Photos, contacts, position, identifiants : **non** (les photos ne quittent l'appareil que dans un fichier de sauvegarde que l'adulte range lui-même).
+- Photos, contacts, position, identifiants : **non** (les photos ne quittent l'appareil que par un geste de l'adulte : un fichier de sauvegarde, une grille partagée ou imprimée).
 - Sauvegarde automatique d'Android : faite par le système vers le compte de l'utilisateur, hors du formulaire.
 
 ## Appareils

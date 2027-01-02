@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prépare le vocabulaire de base de Papotons : choisit et télécharge les pictos ARASAAC,
-puis génère CoreVocabulary.kt, les chaînes fr/en et l'instantané des positions.
+puis génère CoreVocabulary.kt, les chaînes françaises et l'instantané des positions.
 
-Seul code du projet qui touche le réseau (invariant 1) : il tourne à la main, sur le poste,
+Il touche le réseau : il tourne à la main, sur le poste,
 jamais dans l'appli. Dépend de Pillow. Les fichiers produits sont versionnés tels quels.
 
 Usage :

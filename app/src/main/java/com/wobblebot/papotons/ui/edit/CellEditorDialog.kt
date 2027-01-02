@@ -79,7 +79,8 @@ private const val MAX_SPOKEN_TEXT_LENGTH = 200
 /** Bien en dessous de ce qu'une sauvegarde accepte : un texte collé ne doit jamais rendre l'export impossible. */
 private const val MAX_LABEL_LENGTH = 200
 
-private val WHITESPACE_RUN = Regex("\\s+")
+/** Not `\s`: on Android it also matches the no-break space of « quoi ? », which keeps the « ? » on its line. */
+private val WHITESPACE_RUN = Regex("[ \\t\\r\\n]+")
 
 private val NEW_CELL_KIND_LABELS = persistentListOf(
     NewCellKind.Word to R.string.editor_kind_word,

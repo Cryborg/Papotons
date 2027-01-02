@@ -86,7 +86,7 @@ fun ScreensPage(screens: ImmutableList<Screen>, state: ScreensUiState, newScreen
     var deletedScreenId by remember { mutableLongStateOf(NO_SCREEN) }
     var orderBeforeMove by remember { mutableStateOf<ImmutableList<Screen>?>(null) }
     val drag = remember { ScreenDrag() }
-    // Measured heights, divider included: read only on drop.
+    // Measured heights, divider included: read during the drag and on drop.
     val rowHeights = remember { mutableMapOf<Long, Int>() }
     val canMove = canMoveScreens(state.isWorking, orderBeforeMove, screens)
     SideEffect { if (canMove && drag.isDropped) drag.clear() }

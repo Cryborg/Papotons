@@ -4,7 +4,7 @@
 
 ## Ce qui existe
 
-- `grammar/Elision.kt` : modèle de la phrase (`SentenceWord`, `SentenceToken`, `sentenceTokens`, `sentenceText`), détection des questions (`isQuestion`, lue aussi par la voix). « je » devient « j' » devant un verbe conjugué à voyelle (ou en h pour une forme de la page des formes). Rien d'autre ne s'élide. `VOWELS` compte `y` comme une voyelle.
+- `grammar/Elision.kt` : modèle de la phrase (`SentenceWord`, `SentenceToken`, `sentenceTokens`, `sentenceText`), détection des questions (`isQuestion`, lue aussi par la voix). Élisions, contractions et formes de liaison : § G1 ; verbe accordé au sujet (`grammar/Agreement.kt`) : § G3.
 - `grammar/Conjugation.kt` (table), `grammar/Conjugations.kt` (chargement) et `assets/conjugations.tsv` (122 verbes, générés par verbecc) : cinq temps, six personnes, passé composé au masculin. Ni pronominaux ni impersonnels : le générateur refuse un infinitif à espace, et `parse` écarte une ligne à forme vide.
 - `SentenceWord.isConjugated` : posé pour une forme de la page, pas pour l'infinitif du coin (`BoardViewModel.onVerbFormClick`).
 - Principe tenu depuis MVP-2 : **la voix dit ce que la barre affiche** ; une transformation n'invente jamais un mot, elle ne change que la forme d'un mot touché.
@@ -38,7 +38,7 @@ Le lot 1 apporte le, la, les, un, une, de, à, mon, ma, mes, « parce que » : s
 - **Élision** devant un début vocalique : le, la → l', sauf devant une préposition ou un adverbe (« donner la à maman », « mets le ici ») ; de → d' ; ne → n' ; que → qu' ; me, te, se → m', t', s' ; si devant il, ils → s'. Le dernier mot d'une case de plusieurs mots s'élide aussi : « parce que » « il » → « parce qu'il ». « je » s'élide en plus devant « en » et « y » (« j'en veux », « j'y vais »).
 - **Contractions** : à le → au, à les → aux, de le → du, de les → des, sauf si le mot suivant est un verbe (« à le faire », « de les voir » restent). L'élision passe d'abord : « à le arbre » → « à l'arbre ».
 - **Formes de liaison** : ma, ta, sa → mon, ton, son devant un début vocalique (« mon école ») ; ce → cet (« cet avion »).
-- **Qui change** : seulement un mot des catégories mots-outils, pronoms ou négation. Une case « la » rangée en nom (la note de musique) ne bouge pas.
+- **Qui change** : seulement un mot des catégories mots-outils, pronoms, négation ou questions (« est-ce qu'il »). Une case « la » rangée en nom (la note de musique) ne bouge pas.
 - La capitale du premier mot reste (« Au parc », « L'eau »). L'apostrophe typographique tapée par l'adulte (’) vaut l'apostrophe droite.
 - Un mot fusionné garde les images de chaque case touchée (comme « j'ai ») ; « Effacer le dernier mot » retire toujours le dernier mot touché.
 - Fichiers : `grammar/Elision.kt` et ses tests ; `ConjugationTableTest` lit la liste des h aspirés au lieu de figer « tout h est muet ».

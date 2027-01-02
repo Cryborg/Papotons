@@ -429,12 +429,7 @@ class FakeBoardDao(
     /** Retient la prochaine écriture de rang d'écran tant qu'il n'est pas complété, une seule fois. */
     var screenPositionGate: CompletableDeferred<Unit>? = null
 
-    /** Écritures de rang d'écran : un échange en fait trois. */
-    var screenPositionWrites = 0
-        private set
-
     override suspend fun setScreenPosition(boardId: Long, position: Int) {
-        screenPositionWrites++
         screenPositionGate?.let { gate ->
             screenPositionGate = null
             gate.await()

@@ -53,8 +53,8 @@ fun NameField(
 }
 
 /**
- * La confirmation d'une suppression ouverte depuis le corps d'une modale. Le texte défile (police
- * agrandie) ; « Supprimer » à droite, loin du « Supprimer » du corps qui a ouvert la confirmation.
+ * La confirmation d'une suppression, demandée depuis le corps d'une modale ou la ligne d'un écran. Le
+ * texte défile (police agrandie) ; « Supprimer » à droite, loin du « Supprimer » du corps d'une modale.
  */
 @Composable
 fun ConfirmDeleteDialog(title: String, text: String, deleteLabel: String, cancelLabel: String, onConfirm: () -> Unit, onCancel: () -> Unit) {

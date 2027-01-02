@@ -28,8 +28,8 @@ import kotlin.math.roundToInt
 
 private const val TAG = "InstalledApps"
 
-/** Enough for a large tile on a tablet, without keeping the icon at full resolution. */
-private const val ICON_SIZE_DP = 96
+/** The largest size an icon is shown at (the Settings): not kept at full resolution. */
+internal const val ICON_SIZE_DP = 40
 
 @Immutable
 data class InstalledApp(val packageName: String, val label: String)

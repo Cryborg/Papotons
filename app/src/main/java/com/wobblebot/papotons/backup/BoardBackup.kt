@@ -572,7 +572,7 @@ class BoardBackup @Inject constructor(
             val copies = CorruptedDatabaseCopies(context.filesDir).copyDirectories().sortedByDescending { it.name }
             var failures = 0
             val found = copies.mapNotNull { copy ->
-                // Une lecture abandonnée (fin d'édition) rend le verrou : une restauration attendrait sinon.
+                // Une lecture abandonnée (Réglages fermés) rend le verrou : une restauration attendrait sinon.
                 currentCoroutineContext().ensureActive()
                 try {
                     analyzeCopy(copy)

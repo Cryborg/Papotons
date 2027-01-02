@@ -19,7 +19,7 @@ class InvariantsTest {
     private val allowedPermissions = setOf(
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
-        // Cases Appli (décision du 2026-11-30) : retour à Papotons à la fin du temps, local, sans coût ni collecte.
+        // Applis de l'enfant (décision du 2026-11-30) : retour à Papotons à la fin du temps, local, sans coût ni collecte.
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
@@ -32,7 +32,7 @@ class InvariantsTest {
     )
 
     @Test
-    fun `invariant 1 - the manifest asks for no permission beyond the network`() {
+    fun `invariant 1 - the manifest asks for no permission beyond the network and the app countdown`() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         val permissions = Regex("""<uses-permission[^>]*android:name="([^"]+)"""").findAll(manifest).map { it.groupValues[1] }.toSet()
 

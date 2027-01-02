@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,6 +42,7 @@ import com.wobblebot.papotons.ui.board.BOARD_CARD_BORDER_WIDTH
 import com.wobblebot.papotons.ui.board.BoardCardShape
 import com.wobblebot.papotons.ui.board.CELL_SPACING
 import com.wobblebot.papotons.ui.board.CellLabel
+import com.wobblebot.papotons.ui.board.CellRow
 import com.wobblebot.papotons.ui.board.GRID_PADDING
 import com.wobblebot.papotons.ui.board.LABEL_MAX_FONT_SIZE
 import com.wobblebot.papotons.ui.theme.DISABLED_ALPHA
@@ -110,7 +110,7 @@ fun KeyboardPage(
                 for (row in layout.letterRows) {
                     KeyRow(row, input.variantsOf, onKey = { key -> onInput { it.type(key) } }, onLongKey = { key -> onInput { it.longPress(key) } })
                 }
-                KeyboardRow {
+                CellRow {
                     val switchLabel = stringResource(if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical else R.string.keyboard_switch_to_azerty)
                     val switchDescription = stringResource(
                         if (layout == KeyboardLayout.AZERTY) R.string.keyboard_switch_to_alphabetical_description else R.string.keyboard_switch_to_azerty_description,
@@ -132,18 +132,6 @@ fun KeyboardPage(
             }
         }
     }
-}
-
-/** Every row of the page has the same height. */
-@Composable
-private fun ColumnScope.KeyboardRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
-        content = content,
-    )
 }
 
 /** Text only, not a target. The end stays visible: the last letter typed is the one to check. */
@@ -176,7 +164,7 @@ private fun ColumnScope.WordInProgress(text: String) {
 @Composable
 private fun ColumnScope.KeyRow(keys: List<Char>, variantsOf: Char?, onKey: (Char) -> Unit, onLongKey: (Char) -> Unit) {
     val sideGap = (KEYBOARD_COLUMN_COUNT - keys.size) / 2f
-    KeyboardRow {
+    CellRow {
         if (sideGap > 0) Spacer(modifier = Modifier.weight(sideGap))
         for (key in keys) {
             CharacterKey(
@@ -193,7 +181,7 @@ private fun ColumnScope.KeyRow(keys: List<Char>, variantsOf: Char?, onKey: (Char
 /** In place of the digits: the letter, its variants, and a key that brings the digits back. */
 @Composable
 private fun ColumnScope.VariantsRow(variants: List<Char>, onChoose: (Char) -> Unit, onClose: () -> Unit) {
-    KeyboardRow {
+    CellRow {
         for (variant in variants) {
             CharacterKey(variant, onClick = { onChoose(variant) })
         }

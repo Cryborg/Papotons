@@ -8,7 +8,7 @@ Ce fichier ne porte que ce qui change le code qu'on écrit. Le « pourquoi » vi
 
 - Kotlin 2.4.20, Jetpack Compose (Material 3), Hilt, DataStore, Room (schéma exporté dans `app/schemas/`, versionné). minSdk 26, targetSdk 37. Paquet `com.wobblebot.papotons`.
 - Conventions et pièges de la stack : skill `socle-android:kotlin-compose`. Ce fichier l'emporte en cas de conflit.
-- Briques de l'atelier posées : `gradle`, `appli`, `splash`, `mise-a-jour`, `version`, `file-gradle`, `scan-mecanique`.
+- Briques de l'atelier posées : `gradle`, `appli`, `splash`, `mise-a-jour`, `version`, `file-gradle`, `scan-mecanique`, `deploiement`, `pages-legales`.
 
 ## Commandes
 
