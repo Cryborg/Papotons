@@ -2,6 +2,12 @@
 
 Relevés de la tournée du gate (vérification et envoi du travail des routines), le plus récent en tête.
 
+## Gate du 2027-01-02
+
+- Tâches : tests unitaires, lint et assemblage, verts en 1 min 34 ; aucun schéma Room modifié.
+- Part : l'audit du mois et la relecture du code (élisions, sauvegarde ou restauration trop tardive qui le dit, icônes d'applis plus légères, espace de « quoi ? » et « où ? », politique de confidentialité), la découpe de l'écran de la grille, l'état de la tournée cloud et ce relevé.
+- Rien réparé ni annulé.
+
 ## Structure du 2027-01-01
 
 - Livré : `BoardRoute` (branchement sur les ViewModels) et l'ouverture des réglages d'Android sortent de `ui/board/BoardScreen.kt` vers `ui/board/BoardRoute.kt`. Code déplacé tel quel ; `BoardScreen.kt` ne garde que l'affichage.
